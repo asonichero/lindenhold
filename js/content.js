@@ -82,7 +82,11 @@ const STREAMS = {
 // ── Waiting (docs/design.md §8): patience P = PATIENCE_K × W × temper; green to 0.4 P, amber to P, red after. W (the median wait, game
 // seconds) is set by tools/simulate.js. ──
 // W measured by tools/simulate.js (balanced play, 14 days × 3 seeds): a median of 64 minutes on the bench.
-const WAIT = { K: 1.75, W: 64 * M, green: 0.4, temperLo: 0.6, temperHi: 1.5 };
+// W grows with the house: more guests, longer queues (tools/simulate.js, balanced play: 67, 77 and 87 minutes at 8, 10 and 12 guests).
+const WAIT = { K: 1.75, W: 66 * M, perGuest: 5 * M, at: 8, green: 0.4, temperLo: 0.6, temperHi: 1.5 };
+// The house grows from 8 to 12 by the start of week 3: one at a time, alternating streams, arriving at the morning muster (and, like any
+// arrival, restless at first: TUNING.settle).
+const INTAKE = { start: 8, cap: 12, arrivals: [{ day: 8, stream: 'referred' }, { day: 10, stream: 'elective' }, { day: 12, stream: 'referred' }, { day: 15, stream: 'elective' }] };
 
 // ── Your responses. secs: game seconds of your time; the passing smack is one real second. ──
 // A defiance marker shows for markerSecs of play; a smack up to lateSecs after it fades counts half (docs/design.md §7).
@@ -99,7 +103,7 @@ const TUNING = {
   answer: { immediate: 1.6, day: 1.0, evening: 0.65 },
 };
 
-const api = { TUNING, H, M, CLOCK, DAY, STEWARD, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
+const api = { TUNING, INTAKE, H, M, CLOCK, DAY, STEWARD, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Content = api;
 })(typeof window !== 'undefined' ? window : globalThis);

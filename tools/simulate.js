@@ -2,14 +2,14 @@
 // Linden Hold: whole days and weeks, headless, with a bot Warden (js/bot.js), to tune the balance and to set W, the median bench wait that
 // everyone's patience is built from (docs/design.md §8).
 //
-//   node tools/simulate.js [days=14] [seeds=4] [policy|all] [order=amber] [--json] [--log] [--tempt=1 (a multiplier on every temptation)] [--guests=8]
+//   node tools/simulate.js [days=14] [seeds=4] [policy|all] [order=amber] [--json] [--log] [--tempt=1 (a multiplier on every temptation)] [--guests=N (a fixed house of N)] [--fixed (8, not growing)]
 'use strict';
 const Sim = require('../js/sim.js');
 const Bot = require('../js/bot.js');
 const C = require('../js/content.js');
 
-function run(policy, days, seed, order, guests) {
-  const S = Sim.create({ seed, guests });
+function run(policy, days, seed, order, guests, grow) {
+  const S = Sim.create({ seed, guests, grow });
   const ctl = Bot.make(policy, { order });
   const end = C.CLOCK.dayStart + days * 24 * C.H;
   while (S.t < end) Sim.step(S, 10, ctl);
@@ -35,6 +35,7 @@ function summary(runs) {
     medianWaitMin: +median(waits).toFixed(1), waitsSeen: waits.length,
     standingFirstWeek: +mean(runs.map(S => mean(S.standing.slice(0, 7)))).toFixed(1), standingLastWeek: +mean(lastWeek).toFixed(1),
     habitEnd: +mean(runs.map(S => S.days[S.days.length - 1].meanHabit)).toFixed(3), trustEnd: +mean(runs.map(S => S.days[S.days.length - 1].trust)).toFixed(3),
+    guestsEnd: +mean(runs.map(S => S.guests.filter(g => g.present).length)).toFixed(1),
     movedOn: +mean(runs.map(S => S.movedOn.length)).toFixed(2), left: +mean(runs.map(S => S.left.length)).toFixed(2),
   };
 }
@@ -42,18 +43,18 @@ function summary(runs) {
 if (require.main === module) {
   const args = process.argv.slice(2), flags = args.filter(a => a.startsWith('--')), pos = args.filter(a => !a.startsWith('--'));
   const tf = flags.find(a => a.startsWith('--tempt=')); if (tf) Sim.setTempt(+tf.split('=')[1]);
-  const gf = flags.find(a => a.startsWith('--guests=')), guests = gf ? +gf.split('=')[1] : 8;
+  const gf = flags.find(a => a.startsWith('--guests=')), guests = gf ? +gf.split('=')[1] : 8, grow = !flags.includes('--fixed') && !gf;
   const days = +pos[0] || 14, seeds = +pos[1] || 4, which = pos[2] || 'all', order = pos[3] || 'amber';
   const policies = which === 'all' ? Bot.POLICIES : [which];
   const out = {};
   for (const p of policies) {
-    const runs = []; for (let s = 1; s <= seeds; s++) runs.push(run(p, days, s, order, guests));
+    const runs = []; for (let s = 1; s <= seeds; s++) runs.push(run(p, days, s, order, guests, grow));
     out[p] = summary(runs);
     if (flags.includes('--log')) for (const l of runs[0].log.slice(-60)) console.log(`d${l.day} ${Sim.hhmm(l.t)} ${l.text}`);
   }
   if (flags.includes('--json')) { console.log(JSON.stringify(out, null, 2)); return; }
   const keys = Object.keys(out[policies[0]]);
-  console.log(`${guests} guests, ${days} days × ${seeds} seeds, Reckoning order: ${order}. Per day unless marked.\n`);
+  console.log(`${grow ? 'From 8 guests, growing to 12 by day 15' : guests + ' guests, fixed'}, ${days} days × ${seeds} seeds, Reckoning order: ${order}. Per day unless marked.\n`);
   console.log('measure'.padEnd(20) + policies.map(p => p.padStart(10)).join(''));
   for (const k of keys) console.log(k.padEnd(20) + policies.map(p => String(out[p][k]).padStart(10)).join(''));
 }

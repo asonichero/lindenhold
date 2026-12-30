@@ -42,7 +42,10 @@ measure.
 ## 2. Cast and staff
 
 - **8 residents** (4 elective, 4 referred), **generated procedurally** (`js/guests.js`): name, age within their stream's range
-  (never under 18), trait, starting stats, habits, pain tolerance, friendships and Accord. When one moves on or leaves, a new arrival takes the
+  (never under 18), trait, starting stats, habits, pain tolerance, friendships and Accord.
+- **The house grows from 8 to 12** by the start of week 3: one arrival on each of days 8, 10, 12 and 15, alternating
+  referred and elective. Like every arrival, they come in restless and settle over their first fortnight. The median
+  wait *W* (§8) grows with the house, by 5 minutes a guest past 8, so patience grows with it. When one moves on or leaves, a new arrival takes the
   bed, so the cast never grows.
 - **The Steward.** Never wanders: always in the Steward's Suite, except at lunch. Corrects only where a
   resident's Accord names the Steward. Slower than you (about 1.5–2× per case), fair for the breach, but weaker

@@ -134,3 +134,31 @@ What changed:
 The sim costs nothing worth counting: a step takes 26 µs with 8 guests, 34 µs with 12, 39 µs with 16, and 51 µs
 with 24. That's about 0.2–0.3 ms of a frame at 1× speed, so the guest count is limited by rendering and by the
 player's attention, not by the sim.
+
+## Round 3: the house grows from 8 to 12
+
+- One arrival on each of days 8, 10, 12 and 15, alternating referred and elective, each with a friend or two among
+  those already there (`INTAKE` in `js/content.js`).
+- The median wait grows with the house: W = 66 min + 5 min for each guest past 8. That makes 66, 76 and 86 minutes
+  at 8, 10 and 12 guests, near what balanced play measured (67, 77, 87). Patience follows it: a typical guest turns
+  resentful after about 1 h 55 min at 8 guests and 2 h 30 min at 12.
+- `npm run sim` grows the house by default. Pass `--fixed` for a house of 8 that never grows, or `--guests=N` for a
+  fixed house of N.
+
+Week by week, 3 seeds (breaches a day / evening queue / undisciplined / resentful on the bench / Standing):
+
+| Week | Balanced | Writes everything up for the evening |
+|---|---|---|
+| 1 (8 guests) | 40.6 / 0.1 / 0.4 / 1.9 / 31 | 52.1 / 7.9 / 2.0 / 0 / 25 |
+| 2 (9–10) | 31.5 / 0.0 / 0.2 / 2.0 / 43 | 42.2 / 9.6 / 1.2 / 0 / 33 |
+| 3 (11–12) | 23.2 / 0.0 / 0.1 / 2.0 / 55 | 37.4 / 10.5 / 1.8 / 0 / 42 |
+| 4 | 14.3 / 0.0 / 0.1 / 0.5 / 64 | 23.9 / 9.0 / 0.3 / 0 / 53 |
+| 8 | 6.6 / 0.0 / 0.0 / 0.2 / 74 | 11.4 / 6.0 / 0.0 / 0 / 65 |
+
+- **Week 1 is still the busiest.** The new arrivals keep weeks 2 and 3 busy, so the decline is gentler, but habits
+  and fear settle the first eight faster than the newcomers add to it. For weeks 2–3 to peak instead, arrivals
+  would have to come in hotter, or come in pairs.
+- **Writing everything up for the evening** is where the 22:00 cutoff bites: an evening queue of 8–10 people
+  through week 4, and up to 2 a night going to bed unanswered in the first three weeks.
+- **Over a season**, growing against a fixed 8: balanced play ends at 74 against 76 on Standing, and the
+  evening-only bot at 65 against 68. Breaches a day run about 50% higher.

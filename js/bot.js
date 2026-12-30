@@ -35,7 +35,7 @@ function make(policy = 'balanced', o = {}) {
       if (P.room !== 'wardenSuite') { if (!P.path.length) A.goTo({ x: 35, y: 5.5, room: 'wardenSuite' }); return; }
       const q = S.queues.warden.map(id => Sim.byId(S, id)).filter(g => g && g.state === 'waiting' && !g.path.length);
       if (!q.length) return;
-      const frac = g => (S.t - g.wait.since) / Sim.patience(g);
+      const frac = g => (S.t - g.wait.since) / Sim.patience(g, S);
       let pick;
       if (order === 'fifo') pick = q[0];
       else if (order === 'defiant') pick = q.slice().sort((a, z) => a.temper - z.temper)[0];
@@ -91,7 +91,7 @@ function make(policy = 'balanced', o = {}) {
     // Your own queue by day: step in when someone's at their best moment and you're near.
     if (policy !== 'lax' && S.queues.warden.length && tod < 18 * H) {
       const q = S.queues.warden.map(id => Sim.byId(S, id)).filter(g => g && g.state === 'waiting' && !g.path.length);
-      const ripe = q.find(g => (S.t - g.wait.since) / Sim.patience(g) >= 0.4);
+      const ripe = q.find(g => (S.t - g.wait.since) / Sim.patience(g, S) >= 0.4);
       if (ripe) {
         if (P.room === 'wardenSuite' || P.room === 'corridor') { A.serve(ripe.id); return; }
         if (!P.path.length || P.path[P.path.length - 1].room !== 'wardenSuite') { A.goTo({ x: 35, y: 5.5, room: 'wardenSuite' }); return; }

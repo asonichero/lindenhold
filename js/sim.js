@@ -18,7 +18,7 @@ const House = req('House', './house.js');
 const Guests = req('Guests', './guests.js');
 const Engine = req('Engine', './engine.js');
 const Play = req('Play', './play.js');
-const { TUNING, H, M, CLOCK, DAY, STEWARD, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
+const { TUNING, INTAKE, H, M, CLOCK, DAY, STEWARD, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1);
 // Habit gains all go through here, at the balance's rate.
 const HB = x => x * TUNING.habit;
@@ -40,11 +40,11 @@ const EVIDENCE = { kitchen: 0.5, bounds: 0.35, skipping: 0.6, noise: 0.5, idling
 // ── Creation ──
 function create(o = {}) {
   const seed = o.seed == null ? 1 : o.seed, rng = Engine.Rng.create(seed);
-  const S = { seed, rng: rng.state, t: CLOCK.dayStart, day: 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [],
+  const S = { seed, grow: o.grow !== false, rng: rng.state, t: CLOCK.dayStart, day: 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [],
     guests: [], player: { x: 20, y: 20, room: 'hall', path: [], busy: null, sightAt: 0 },
     steward: { busy: null }, queues: { steward: [], warden: [] }, ledger: [], deferred: [], phase: null, intake: 0 };
   const r = rngOf(S);
-  S.guests = Guests.house(r, o.guests || 8).map(g => wrap(S, g, r));
+  S.guests = Guests.house(r, o.guests || INTAKE.start).map(g => wrap(S, g, r));
   S.rng = r.state;
   S.cur = newDay(S);
   return S;
@@ -70,7 +70,7 @@ const clock = S => `Day ${S.day}, ${hhmm(S.t)}`;
 
 // ── Where a guest should be ──
 function placeFor(S, g, b, r) {
-  if (b.kind === 'muster') return { x: 15 + (S.guests.indexOf(g) % 8) * 1.3, y: 12, room: 'hall' };
+  if (b.kind === 'muster') { const i = S.guests.filter(x => x.present).indexOf(g); return { x: 15.5 + (i % 6) * 1.8, y: 12 + Math.floor(i / 6) * 2.5, room: 'hall' }; }
   if (b.kind === 'meal') return House.spot('refectory', r);
   if (b.kind === 'work') return House.spot(g.duty, r);
   if (b.kind === 'free') return House.spot(r.pick(['hall', 'library', 'garden', 'yard', 'orchard', g.home]), r);
@@ -159,8 +159,10 @@ function markers(S, g) {
   if (!out.length) out.push(g.stats.guilt > 0.75 && g.owed.length ? 'contrite' : sum > 0.012 ? 'mischievous' : sum > 0.005 ? 'restless' : 'calm');
   return out.filter(Boolean);
 }
-const patience = g => WAIT.K * WAIT.W * g.temper;
-function waitBand(S, g) { const f = (S.t - g.wait.since) / patience(g); return f < WAIT.green ? 'green' : f < 1 ? 'amber' : 'red'; }
+// Patience: 1.75 × the median wait × temper, the median wait growing with the house (WAIT.perGuest a guest past WAIT.at).
+const medianWait = S => WAIT.W + WAIT.perGuest * ((S ? S.guests.filter(g => g.present).length : WAIT.at) - WAIT.at);
+const patience = (g, S) => WAIT.K * medianWait(S) * g.temper;
+function waitBand(S, g) { const f = (S.t - g.wait.since) / patience(g, S); return f < WAIT.green ? 'green' : f < 1 ? 'amber' : 'red'; }
 
 // ── Judging an answer (Birchwood's match: well matched, under, over) ──
 function judge(S, g, o, reached, x = {}) {
@@ -543,9 +545,27 @@ function endDay(S, r) {
   }
   // New arrivals take the empty beds.
   for (const g of S.guests.filter(g => !g.present)) {
-    const i = S.guests.indexOf(g), n = Guests.generate(r, { id: 'g' + (S.guests.length + S.intake++) + 'n', stream: g.stream });
-    n.friends = []; S.guests[i] = wrap(S, n, r);
+    const i = S.guests.indexOf(g), n = arrive(S, r, g.stream);
+    S.guests[i] = n;
   }
+  // The house grows (INTAKE): the next morning's arrivals.
+  if (S.grow) for (const a of INTAKE.arrivals) if (a.day === S.day + 1 && S.guests.filter(g => g.present).length < INTAKE.cap) {
+    const n = arrive(S, r, a.stream); S.guests.push(n);
+    log(S, 'arrived', `${n.name} arrives: ${n.stream}, ${TRAITS[n.trait].label.toLowerCase()}.`, { id: n.id });
+  }
+}
+// A new guest: generated, given a friend or two among those already here, and a bed.
+function arrive(S, r, stream) {
+  const used = new Set(S.guests.filter(g => g.present).map(g => g.name));
+  let n; do { n = Guests.generate(r, { id: 'g' + (S.guests.length + S.intake++) + 'n', stream }); } while (used.has(n.name));
+  n.friends = [];
+  const others = S.guests.filter(g => g.present);
+  for (let k = 0, want = r.int(1, 2); k < want && others.length; k++) {
+    const f = r.pick(others); if (n.friends.includes(f.id)) continue;
+    n.friends.push(f.id); f.friends.push(n.id);
+  }
+  const w = wrap(S, n, r); w.arrived = S.day + 1;
+  return w;
 }
 
 // ── What's on screen ──
@@ -555,14 +575,14 @@ function view(S) {
     player: { x: S.player.x, y: S.player.y, room: S.player.room, busy: S.player.busy ? S.player.busy.id : null },
     steward: S.steward.busy ? S.steward.busy.id : null,
     guests: S.guests.filter(g => g.present).map(g => ({ id: g.id, name: g.name, x: g.x, y: g.y, room: g.room, state: g.state, markers: markers(S, g),
-      wait: g.wait && g.state === 'waiting' ? { queue: g.wait.queue, mins: (S.t - g.wait.since) / M, of: patience(g) / M, band: waitBand(S, g) } : null,
+      wait: g.wait && g.state === 'waiting' ? { queue: g.wait.queue, mins: (S.t - g.wait.since) / M, of: patience(g, S) / M, band: waitBand(S, g) } : null,
       report: g.report && g.state === 'reporting' ? { to: g.report.to, left: (g.report.deadline - S.t) / M } : null,
       owed: g.owed.map(o => ({ key: o.key, band: o.band })), breach: g.breach && !g.breach.hidden ? g.breach.key : null })),
     queues: { steward: S.queues.steward.slice(), warden: S.queues.warden.slice() }, ledger: S.ledger.slice(), today: S.cur,
   };
 }
 
-const api_ = { setTempt, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
+const api_ = { setTempt, medianWait, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
 if (typeof module !== 'undefined' && module.exports) module.exports = api_;
 root.Sim = api_;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -143,7 +143,7 @@ function panel() {
       <tr><td>Trust · defiance</td><td>${pct(g.stats.trust)} · ${pct(g.stats.defiance)}</td></tr>
       <tr><td>Resentment · guilt</td><td>${pct(g.stats.resentment)} · ${pct(g.stats.guilt)}</td></tr>
       <tr><td>Thinks they'll be caught</td><td>${pct(g.risk)}% (catch rate learned: ${pct(g.certainty)}%)</td></tr>
-      <tr><td>Patience</td><td>${Math.round(Sim.patience(g) / 60)} min (temper ${g.temper.toFixed(2)})</td></tr>
+      <tr><td>Patience</td><td>${Math.round(Sim.patience(g, S) / 60)} min (temper ${g.temper.toFixed(2)})</td></tr>
       <tr><td>Habits</td><td>${Object.entries(g.habits).map(([k, x]) => `${k} ${pct(x)}`).join(', ')}</td></tr>
       <tr><td>Accord</td><td>${g.accord.witnessed ? 'witnessed' : 'private only'}; ${g.accord.steward ? 'the Steward may' : 'you alone'}; ${g.accord.implements.join(', ')}; ${g.accord.bare ? 'bare' : 'not bare'}; word: ${g.accord.word}</td></tr></table>`;
   } else { $('selh').textContent = 'Guest'; $('sel').innerHTML = '<i>Click a guest.</i>'; }
