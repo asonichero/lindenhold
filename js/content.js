@@ -1,0 +1,96 @@
+// Linden Hold: the house's content, as plain data. No engine, no drawing: the sim (js/sim.js), the generator (js/guests.js), the tools and
+// the tests all read it, in Node or the browser. docs/design.md is the reasoning; this is the numbers.
+(function (root) {
+'use strict';
+
+// ── Time. The sim counts game seconds from midnight. CLOCK.rate is game seconds per real second, set by tools/calibrate.js so that a fair
+// answer to the worst breach takes 27.5 game minutes on average (docs/design.md §4). ──
+const H = 3600, M = 60;
+// Measured (tools/calibrate.js, 600 guests): a fair Severe takes about 170 s of play, so 10 game seconds a real second; the day (07:00–
+// 22:00) is about 90 real minutes.
+const CLOCK = { rate: 10, dayStart: 7 * H, lightsOut: 22 * H };
+
+// ── The day (docs/design.md §4). kind: where they're meant to be and what counts as a breach there. `work`: a duty block (their duty's
+// room); `meal`: the refectory; `free`: anywhere in bounds; `muster`: the hall; `quiet`: the common rooms or the dorms; `night`: in bed. ──
+const DAY = [
+  { from: 7 * H, to: 7 * H + 30 * M, kind: 'muster', label: 'Muster' },
+  { from: 7 * H + 30 * M, to: 8 * H, kind: 'meal', label: 'Breakfast' },
+  { from: 8 * H, to: 10 * H + 30 * M, kind: 'work', label: 'Morning duties' },
+  { from: 10 * H + 30 * M, to: 11 * H, kind: 'free', label: 'Break' },
+  { from: 11 * H, to: 12 * H + 30 * M, kind: 'work', label: 'Late-morning duties' },
+  { from: 12 * H + 30 * M, to: 13 * H + 30 * M, kind: 'meal', label: 'Lunch', lunch: true },
+  { from: 13 * H + 30 * M, to: 16 * H, kind: 'work', label: 'Afternoon duties' },
+  { from: 16 * H, to: 18 * H, kind: 'free', label: 'Free time' },
+  { from: 18 * H, to: 20 * H, kind: 'meal', label: 'Dinner', dinner: true },
+  { from: 20 * H, to: 22 * H, kind: 'quiet', label: 'The Reckoning (quiet hours)', reckoning: true },
+  { from: 22 * H, to: 24 * H + 7 * H, kind: 'night', label: 'Lights out' },
+];
+const STEWARD = { from: 8 * H, to: 18 * H, slower: [1.5, 2.0] };
+const BENCH = { seats: 4 };
+
+// ── The house rules, each a habit every guest builds (0–1). ──
+const RULES = {
+  punctual: 'Be where the timetable says, on time',
+  diligent: 'Do your duty while you\'re at it',
+  tidy: 'Keep your bed and your things in order',
+  bounds: 'Stay in bounds',
+  kitchen: 'Keep out of the kitchen between meals',
+  manners: 'Mind your tongue',
+  honest: 'Tell the truth',
+  quiet: 'Quiet after lights out',
+  report: 'When you\'re sent to report, go, and wait',
+};
+
+// ── Breaches. rule: the habit it's against; band: Birchwood's band (js/engine.js) a first one needs (0 Minimal … 3 Firm; Severe only with a
+// modifier on top); marker: what shows over them while it's going on; mins: how long it goes on if nobody stops it; visible: whether it's
+// seen in the act (false: found only by evidence or a report); where: the kind of place it happens. ──
+const BREACHES = {
+  late: { label: 'Late', rule: 'punctual', band: 0, tier: 'minor', marker: 'late', mins: 0, visible: true },
+  idling: { label: 'Idling', rule: 'diligent', band: 0, tier: 'minor', marker: 'idle', mins: 20, visible: true, where: 'work' },
+  untidy: { label: 'Untidy bed', rule: 'tidy', band: 0, tier: 'minor', marker: 'untidy', mins: 0, visible: false },
+  cheek: { label: 'Cheek', rule: 'manners', band: 1, tier: 'minor', marker: 'defiant', mins: 1, visible: true },
+  gloating: { label: 'Gloating', rule: 'manners', band: 0, tier: 'minor', marker: 'defiant', mins: 2, visible: true },
+  skipping: { label: 'Skipping a duty', rule: 'diligent', band: 2, tier: 'moderate', marker: 'skipping', mins: 45, visible: true, where: 'hide' },
+  kitchen: { label: 'Raiding the kitchen', rule: 'kitchen', band: 2, tier: 'moderate', marker: 'kitchen', mins: 10, visible: true, where: 'kitchen' },
+  bounds: { label: 'Out of bounds', rule: 'bounds', band: 2, tier: 'moderate', marker: 'bounds', mins: 30, visible: true, where: 'out' },
+  lying: { label: 'Lying', rule: 'honest', band: 2, tier: 'moderate', marker: null, mins: 0, visible: false },
+  noise: { label: 'Up after lights out', rule: 'quiet', band: 1, tier: 'minor', marker: null, mins: 30, visible: false },
+  noReport: { label: 'Didn\'t report', rule: 'report', band: 3, tier: 'serious', marker: 'overdue', mins: 0, visible: true },
+  slipped: { label: 'Slipped off the bench', rule: 'report', band: 3, tier: 'serious', marker: 'overdue', mins: 0, visible: true },
+  defied: { label: 'Defied an order', rule: 'manners', band: 3, tier: 'serious', marker: 'defiant', mins: 0, visible: true },
+};
+// What makes a breach worse (each +1 band, Severe at most): another of the same today, leading others into it, defying you to your face.
+const AGGRAVATE = { repeat: 1, led: 1, defied: 1 };
+
+// ── Traits: what tempts them more and less (multipliers on the temptation for each breach), and how they wait. ──
+const TRAITS = {
+  sloucher: { label: 'Sloucher', tempt: { idling: 2.2, late: 1.4, untidy: 1.8 }, temper: 1.0, blurb: 'Drifts off a task; late; untidy.' },
+  restless: { label: 'Restless', tempt: { skipping: 1.6, bounds: 1.8, idling: 1.2 }, temper: 0.8, blurb: 'Can\'t keep still: wanders, skips, goes out of bounds.' },
+  overachiever: { label: 'Overachiever', tempt: { idling: 0.4, late: 0.5, cheek: 1.2 }, temper: 1.2, blurb: 'Steady until tired, then snaps.' },
+  ringleader: { label: 'Ringleader', tempt: { kitchen: 1.6, bounds: 1.5, skipping: 1.3 }, temper: 0.85, leads: true, blurb: 'Brings others along.' },
+  sneak: { label: 'Sneak', tempt: { kitchen: 2.0, lying: 2.0, noise: 1.6 }, temper: 1.0, sneaky: true, blurb: 'Waits until your back is turned.' },
+  mouthy: { label: 'Mouthy', tempt: { cheek: 2.5, gloating: 2.0 }, temper: 0.75, attention: true, blurb: 'Says it out loud; likes the attention.' },
+  eager: { label: 'Eager to please', tempt: { cheek: 0.3, skipping: 0.5, lying: 0.6 }, temper: 1.35, guilty: true, blurb: 'Tries hard; owns up.' },
+};
+
+// ── The two intake streams (docs/design.md §1): starting ranges [lo, hi]. ──
+const STREAMS = {
+  elective: { label: 'Elective', age: [19, 34], trust: [0.55, 0.8], defiance: [0.1, 0.35], guilt: [0.4, 0.75], resentment: [0, 0.1], habit: [0.25, 0.55], leaveAt: 0.65 },
+  referred: { label: 'Referred', age: [18, 25], trust: [0.2, 0.45], defiance: [0.35, 0.7], guilt: [0.05, 0.3], resentment: [0.1, 0.3], habit: [0.1, 0.4], leaveAt: 0.85 },
+};
+
+// ── Waiting (docs/design.md §8): patience P = PATIENCE_K × W × temper; green to 0.4 P, amber to P, red after. W (the median wait, game
+// seconds) is set by tools/simulate.js. ──
+// W measured by tools/simulate.js (balanced play, 14 days × 3 seeds): a median of 64 minutes on the bench.
+const WAIT = { K: 1.75, W: 64 * M, green: 0.4, temperLo: 0.6, temperHi: 1.5 };
+
+// ── Your responses. secs: game seconds of your time; the passing smack is one real second. ──
+// A defiance marker shows for markerSecs of play; a smack up to lateSecs after it fades counts half (docs/design.md §7).
+const PASSING = { realSecs: 1, markerSecs: 4, lateSecs: 3, lateFactor: 0.5 };
+const HEARING = [2, 2.5, 3, 4, 5].map(x => x * M);    // hearing and aftercare, each, by band
+const AFTERCARE = [0.5, 2, 3, 4, 5].map(x => x * M);
+
+const api = { H, M, CLOCK, DAY, STEWARD, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+root.Content = api;
+})(typeof window !== 'undefined' ? window : globalThis);

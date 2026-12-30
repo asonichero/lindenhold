@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linden Hold: sim debug view</title>
+<link rel="stylesheet" href="vendor/subbi/css/app.css">
+<link rel="stylesheet" href="css/debug.css">
+</head>
+<body class="debug">
+<div id="gate" class="gate">
+  <div class="card">
+    <h1>Linden Hold</h1>
+    <p>The sim's debug view. <b>For adults only (18+).</b> It's a game about consensual discipline between adults, each under an Accord they signed, with a word that stops anything at once.</p>
+    <button id="enter" type="button">I'm 18 or over: open it</button>
+  </div>
+</div>
+<main id="app" hidden>
+  <section id="left">
+    <div id="planwrap"><canvas id="plan"></canvas><div id="radial" hidden></div><div id="tip" hidden></div></div>
+    <div id="keys">Click the floor to walk there (or WASD). Click a guest for what you can do. Markers: <span class="k calm">calm</span> <span class="k restless">restless</span> <span class="k mischievous">mischievous</span> <span class="k defiant">defiant</span> <span class="k contrite">contrite</span> · <span class="k owed">! owed</span> · ⏱ on their way to report · rings on the bench: <span class="k green">contrition building</span> <span class="k amber">best moment</span> <span class="k red">resentful</span></div>
+  </section>
+  <section id="right">
+    <div id="clock"><b id="when"></b><span id="block"></span></div>
+    <div class="row" id="speeds"></div>
+    <div class="row">
+      <label><input type="checkbox" id="auto"> Autoplay</label>
+      <select id="policy"></select>
+      <select id="order"><option value="amber">amber first</option><option value="fifo">in order</option><option value="defiant">least patient first</option></select>
+    </div>
+    <div class="row"><label><input type="checkbox" id="live" checked> Play my corrections (Subbi's scene)</label> <label>seed <input id="seed" type="number" value="1" style="width:5em"></label> <button id="restart" type="button">Restart</button></div>
+    <h3>The bench</h3><div id="bench"></div>
+    <h3>Ledger (for the Reckoning)</h3><div id="ledger"></div>
+    <h3 id="selh">Guest</h3><div id="sel"><i>Click a guest.</i></div>
+    <h3>Today</h3><div id="today"></div>
+    <h3>Log</h3><div id="log"></div>
+  </section>
+</main>
+<script src="vendor/subbi/rng.js"></script>
+<script src="vendor/subbi/pain.js"></script>
+<script src="vendor/subbi/sub.js"></script>
+<script src="vendor/subbi/correction.js"></script>
+<script src="vendor/subbi/ui/pix.js"></script>
+<script src="vendor/subbi/ui/avatar.js"></script>
+<script src="vendor/subbi/ui/figure.js"></script>
+<script src="vendor/subbi/ui/scene.js"></script>
+<script src="vendor/subbi/ui/icons.js"></script>
+<script src="vendor/subbi/ui/dialogue.js"></script>
+<script src="vendor/subbi/ui/sound.js"></script>
+<script src="vendor/subbi/ui/spank.js"></script>
+<script src="js/content.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/guests.js"></script>
+<script src="js/play.js"></script>
+<script src="js/house.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/ui/debug.js"></script>
+</body>
+</html>

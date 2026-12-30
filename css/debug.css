@@ -1,0 +1,43 @@
+/* Linden Hold: the sim's debug view. Subbi's stylesheet is loaded first (for its correction scene); this lays out the plan and the panel. */
+body.debug { overflow: auto; color: #f2e2c4; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; line-height: 1.35; -webkit-font-smoothing: auto; user-select: auto; }
+.gate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50; }
+.gate .card { background: #fbf3e4; color: #3a2228; padding: 24px 28px; max-width: 440px; border-radius: 6px; }
+.gate h1 { margin: 0 0 8px; font-size: 22px; }
+.gate button, #right button { cursor: pointer; }
+#app { display: flex; gap: 14px; padding: 12px; align-items: flex-start; }
+#left { flex: none; }
+#planwrap { position: relative; }
+#plan { display: block; background: #1a1418; border: 1px solid #4a3a3e; image-rendering: pixelated; cursor: crosshair; }
+#keys { max-width: 1010px; margin-top: 6px; color: #c8b8a0; font-size: 12px; }
+.k { padding: 0 4px; border-radius: 3px; color: #1a1418; }
+.k.calm { background: #8ab8d8; } .k.restless { background: #d8c87a; } .k.mischievous { background: #e8963a; } .k.defiant { background: #e0505a; } .k.contrite { background: #b89ae0; }
+.k.owed { background: #f2e2c4; } .k.green { background: #6aa05a; } .k.amber { background: #e8b84a; } .k.red { background: #c8443a; }
+#right { width: 400px; flex: none; }
+#right h3 { margin: 12px 0 4px; font-size: 13px; color: #e8b84a; text-transform: uppercase; letter-spacing: 0.05em; }
+#clock { font-size: 18px; display: flex; gap: 10px; align-items: baseline; }
+#clock span { font-size: 13px; color: #c8b8a0; }
+.row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+#speeds button.on { background: #e8b84a; }
+#bench .q, #ledger .q { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+.bar { flex: 1; height: 8px; background: #3a2a30; border-radius: 4px; overflow: hidden; position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.bar b { position: absolute; top: 0; bottom: 0; width: 1px; background: #f2e2c4; opacity: 0.5; }
+#sel table { border-collapse: collapse; width: 100%; }
+#sel td { padding: 1px 4px; vertical-align: top; }
+#sel td:first-child { color: #c8b8a0; width: 40%; }
+#today { columns: 2; font-size: 12px; }
+#log { max-height: 220px; overflow: auto; font-size: 12px; color: #d8c8b0; }
+#log div.caught, #log div.noReport, #log div.slipped, #log div.undisciplined { color: #f08a7a; }
+#log div.answered { color: #9ad88a; }
+#radial { position: absolute; width: 0; height: 0; z-index: 5; }
+#radial button { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 12px; padding: 4px 8px; border-radius: 12px; border: 1px solid #3a2228; background: #fbf3e4; color: #3a2228; cursor: pointer; }
+#radial button:disabled { opacity: 0.45; cursor: default; }
+#radial .who { position: absolute; transform: translate(-50%, -50%); font-weight: bold; color: #fbf3e4; text-shadow: 0 1px 2px #000; pointer-events: none; }
+#tip { position: absolute; pointer-events: none; background: #fbf3e4; color: #3a2228; padding: 3px 6px; border-radius: 3px; font-size: 12px; }
+/* Subbi's stylesheet styles every button and field for its own screens; here they go back to plain ones (its scene keeps its own). */
+#right button, #right select, #right input, .gate button { all: revert; font: inherit; font-size: 12px; }
+#right button, .gate button { padding: 3px 9px; border-radius: 4px; border: 1px solid #6a4430; background: #fbf3e4; color: #3a2228; }
+#right button:disabled { opacity: 0.45; }
+#right select, #right input[type=number] { padding: 2px 4px; border-radius: 4px; border: 1px solid #6a4430; background: #fbf3e4; color: #3a2228; }
+#app { min-width: 1440px; }
+#app:not([hidden]) { display: grid !important; grid-template-columns: 1012px 410px; gap: 16px; }

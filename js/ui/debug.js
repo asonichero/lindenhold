@@ -1,0 +1,257 @@
+// Linden Hold: the sim's debug view (debug.html). A top-down plan of the house drawn from js/house.js, the guests and you as Subbi's room
+// sprites (vendor/subbi/ui/avatar.js) with the markers over them (docs/design.md §9), the bench with its wait rings, and a panel with the
+// clock, the queues, the ledger, the selected guest and the log. Click the floor to walk; click a guest for what you can do. With "Play my
+// corrections" on, your corrections open Subbi's own scene (vendor/subbi/ui/spank.js) and the sim keeps running while you're in it;
+// otherwise they're played headless and take as long as the engine says (js/play.js).
+(function () {
+'use strict';
+const { Sim, Bot, House, Content: C, Engine, Avatar, Pix, Spank, Guests } = window;
+const PX = 14, OY = 2.5, W = 72 * PX, H = (38 + OY) * PX;   // OY: room above the plan for the figures along its top edge
+const $ = id => document.getElementById(id);
+const cv = $('plan'), ctx = cv.getContext('2d');
+cv.width = W; cv.height = H;
+let S, A, speed = 1, paused = false, sel = null, keys = {}, live = null, last = performance.now(), frame = 0;
+const WARDEN_LOOK = { skin: '#c98d68', hair: '#3a3a3e', hairStyle: 'short', eyes: '#4a3020', top: '#3a3a3e', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
+const STEWARD_LOOK = { skin: '#eec1a0', hair: '#8a8a92', hairStyle: 'bob', eyes: '#3a5a8a', top: '#4a5a3a', bottoms: '#3a3a3e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'skirt' };
+
+function start() {
+  const seed = +$('seed').value || 1;
+  S = Sim.create({ seed }); A = Sim.api(S); sel = null; live = null;
+  S.player.x = 33; S.player.y = 20; S.player.room = 'study';
+}
+
+// ── Sprites ──
+const sprites = new Map();
+function sprite(look, body, pose, facing, f) {
+  const k = JSON.stringify([look, body, pose, facing, f]);
+  if (!sprites.has(k)) { const s = Avatar.draw(look, { body, pose, facing, frame: f }); sprites.set(k, { c: Pix.toCanvas(s.data, s.w, s.h), ax: s.ax, ay: s.ay }); }
+  return sprites.get(k);
+}
+const SCALE = 0.62;
+function drawFigure(look, body, x, y, o = {}) {
+  const sp = sprite(look, body, o.pose || 'stand', o.facing || 'front', o.frame || 0);
+  const w = sp.c.width * SCALE, h = sp.c.height * SCALE;
+  ctx.save(); if (o.flip) { ctx.translate(x * PX, 0); ctx.scale(-1, 1); ctx.translate(-x * PX, 0); }
+  ctx.drawImage(sp.c, x * PX - sp.ax * SCALE, y * PX - sp.ay * SCALE, w, h); ctx.restore();
+  return { top: y * PX - sp.ay * SCALE };
+}
+
+// ── The plan ──
+const FLOOR = { in: '#4a3a32', out: '#33452e', oob: '#22301f' };
+function drawPlan() {
+  for (const r of House.ROOMS) {
+    ctx.fillStyle = r.id.endsWith('Suite') ? '#5a3a3e' : r.id === 'corridor' ? '#54423a' : FLOOR[r.kind];
+    ctx.fillRect(r.x * PX, r.y * PX, r.w * PX, r.h * PX);
+    ctx.strokeStyle = r.kind === 'in' ? '#c8b8a0' : '#5a6a4a'; ctx.lineWidth = r.kind === 'in' ? 2 : 1;
+    ctx.strokeRect(r.x * PX + 1, r.y * PX + 1, r.w * PX - 2, r.h * PX - 2);
+    ctx.fillStyle = 'rgba(242,226,196,0.55)'; ctx.font = '11px system-ui'; ctx.fillText(r.label, r.x * PX + 5, r.y * PX + 13);
+  }
+  ctx.fillStyle = '#c8b8a0'; ctx.font = 'bold 11px system-ui'; ctx.fillText('UPSTAIRS', 60 * PX, 25.6 * PX);
+  for (const [a, b, x, y] of House.DOORS) { if (a === 'stairs' && b === 'landing') continue; ctx.fillStyle = '#e8b84a'; ctx.fillRect(x * PX - 4, y * PX - 4, 8, 8); }
+  ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(17 * PX, 2 * PX); ctx.lineTo(62 * PX, 12 * PX); ctx.stroke(); ctx.setLineDash([]);
+  // The bench.
+  ctx.fillStyle = '#8a5a3a'; ctx.fillRect(26.3 * PX, 0.9 * PX, 6 * PX, 1 * PX);
+}
+
+const MOOD = { calm: '#8ab8d8', restless: '#d8c87a', mischievous: '#e8963a', defiant: '#e0505a', contrite: '#b89ae0' };
+const WAITC = { green: '#6aa05a', amber: '#e8b84a', red: '#c8443a' };
+const LINES = ['Whatever.', 'Oh, come on.', 'Not again…', 'Fine. FINE.', 'You\'re not my—', 'I was going to!', 'Seriously?'];
+function drawGuest(v, g) {
+  const moving = g.path.length > 0, f = moving ? Math.floor(frame / 8) % 4 : 0;
+  const dx = moving ? g.path[0].x - g.x : 0;
+  const pose = v.state === 'waiting' && g.seat < House.BENCH.length && !moving ? 'sit' : moving ? 'walk' : 'stand';
+  const { top } = drawFigure(g.look, g.body, g.x, g.y, { pose, frame: f, facing: pose === 'sit' ? 'front' : moving && g.path[0].y < g.y ? 'back' : 'front', flip: dx < -0.01 });
+  const x = g.x * PX, y = top - 4;
+  if (sel === g.id) { ctx.strokeStyle = '#fbf3e4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, g.y * PX, 11, 5, 0, 0, Math.PI * 2); ctx.stroke(); }
+  // The wait ring: how far through their patience, coloured by band.
+  if (v.wait) {
+    const fr = Math.min(1, v.wait.mins / v.wait.of);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#3a2a30'; ctx.beginPath(); ctx.arc(x, y - 6, 8, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = WAITC[v.wait.band]; ctx.beginPath(); ctx.arc(x, y - 6, 8, -Math.PI / 2, -Math.PI / 2 + fr * Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fbf3e4'; ctx.font = '9px system-ui'; ctx.textAlign = 'center'; ctx.fillText(Math.round(v.wait.mins), x, y - 3); ctx.textAlign = 'left';
+  } else {
+    // The mood pip, and what's going on.
+    const mood = v.markers.find(m => MOOD[m]);
+    if (mood) { ctx.fillStyle = MOOD[mood]; ctx.beginPath(); ctx.arc(x, y - 4, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1a1418'; ctx.lineWidth = 1; ctx.stroke(); }
+    const tags = [];
+    if (v.breach) tags.push(C.BREACHES[v.breach].label);
+    if (v.report) tags.push('⏱ ' + (v.report.left > 0 ? Math.ceil(v.report.left) + 'm' : 'overdue'));
+    if (v.markers.includes('owed') && !v.report) tags.push('!');
+    if (v.markers.includes('late')) tags.push('late');
+    if (tags.length) { ctx.font = '10px system-ui'; const t = tags.join(' · '), w = ctx.measureText(t).width + 6; ctx.fillStyle = v.report && v.report.left <= 0 ? '#c8443a' : '#fbf3e4'; ctx.fillRect(x - w / 2, y - 22, w, 13); ctx.fillStyle = '#3a2228'; ctx.fillText(t, x - w / 2 + 3, y - 12); }
+    if (v.markers.includes('defiant')) {
+      const line = LINES[(g.name.length + Math.floor(g.defiantUntil / 7)) % LINES.length]; ctx.font = 'italic 11px system-ui';
+      const w = ctx.measureText(line).width + 10; ctx.fillStyle = '#fbf3e4'; ctx.beginPath(); ctx.roundRect(x + 8, y - 36, w, 16, 6); ctx.fill(); ctx.fillStyle = '#a8443a'; ctx.fillText(line, x + 13, y - 24);
+    }
+  }
+  const seated = v.state === 'waiting' && !moving;
+  ctx.fillStyle = '#fbf3e4'; ctx.font = seated ? '9px system-ui' : '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(g.name, x, g.y * PX + (seated && g.seat % 2 ? 20 : 11)); ctx.textAlign = 'left';
+}
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1a1418'; ctx.fillRect(0, 0, W, H); ctx.translate(0, OY * PX);
+  drawPlan();
+  const v = Sim.view(S), vs = Object.fromEntries(v.guests.map(x => [x.id, x]));
+  // The Steward, in their suite (not at lunch).
+  const tod = S.t % 86400, lunch = tod >= 12.5 * 3600 && tod < 13.5 * 3600;
+  if (tod >= C.STEWARD.from && tod < C.STEWARD.to) drawFigure(STEWARD_LOOK, 'f', lunch ? 6 : 24, lunch ? 10 : 5.2, {});
+  const order = S.guests.filter(g => g.present && vs[g.id]).sort((a, z) => a.y - z.y);
+  for (const g of order) drawGuest(vs[g.id], g);
+  const P = S.player, moving = P.path.length > 0;
+  drawFigure(WARDEN_LOOK, 'm', P.x, P.y, { pose: moving ? 'walk' : 'stand', frame: moving ? Math.floor(frame / 6) % 4 : 0, facing: moving && P.path[0].y < P.y ? 'back' : 'front', flip: moving && P.path[0].x < P.x });
+  ctx.strokeStyle = '#e8b84a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(P.x * PX, P.y * PX, 12, 5, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#e8b84a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(P.busy ? 'You (busy)' : 'You', P.x * PX, P.y * PX + 12); ctx.textAlign = 'left';
+  // Your sight: the room you're in.
+  const r = House.room(P.room); if (r) { ctx.strokeStyle = 'rgba(232,184,74,0.35)'; ctx.lineWidth = 4; ctx.strokeRect(r.x * PX + 3, r.y * PX + 3, r.w * PX - 6, r.h * PX - 6); }
+  if (live) { ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(0, -OY * PX, W, H); }
+}
+
+// ── The panel ──
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+function panel() {
+  const v = Sim.view(S);
+  $('when').textContent = v.clock; $('block').textContent = v.block + (paused ? ' · paused' : speed !== 1 ? ` · ${speed}×` : '');
+  const inSuite = S.player.room === 'wardenSuite' || S.player.room === 'corridor';
+  const rows = [];
+  for (const q of ['warden', 'steward']) {
+    const ids = v.queues[q]; rows.push(`<div><b>${q === 'warden' ? 'Yours' : 'The Steward\'s'}</b> (${ids.length})</div>`);
+    for (const id of ids) {
+      const g = v.guests.find(x => x.id === id); if (!g) continue;
+      const w = g.wait;
+      const bar = w ? `<div class="bar"><i style="width:${Math.min(100, 100 * w.mins / w.of)}%;background:${WAITC[w.band]}"></i><b style="left:40%"></b></div><span>${Math.round(w.mins)}/${Math.round(w.of)}m</span>` : `<span>${g.state}</span>`;
+      const see = q === 'warden' && w ? `<button data-serve="${id}" ${inSuite && !S.player.busy ? '' : 'disabled'}>See now</button>` : '';
+      rows.push(`<div class="q"><span style="width:70px">${esc(g.name)}</span>${bar}${see}</div>`);
+    }
+  }
+  const coming = v.guests.filter(g => g.report); if (coming.length) rows.push(`<div><i>On their way: ${coming.map(g => esc(g.name) + ` (${g.report.left > 0 ? Math.ceil(g.report.left) + 'm' : 'overdue'})`).join(', ')}</i></div>`);
+  $('bench').innerHTML = rows.join('');
+  $('ledger').innerHTML = v.ledger.length ? v.ledger.map(id => esc((v.guests.find(g => g.id === id) || {}).name || id)).join(', ') : '<i>Nothing written up.</i>';
+  const d = v.today;
+  $('today').innerHTML = [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Found by evidence', d.evidence], ['Owned up', d.confessions],
+    ['Passing smacks', d.smacks], ['…unwarranted', d.unwarranted], ['Dealt with there', d.here], ['Sent: Steward / you', d.sentSteward + ' / ' + d.sentWarden],
+    ['Steward saw', d.stewardServed], ['Deferred at 18:00', d.deferredAt18], ['Reckoning: queue / seen', d.reckoningQueue + ' / ' + d.reckoningServed], ['Undisciplined', d.undisciplined],
+    ['Fair / under / over', `${d.fair} / ${d.under} / ${d.over}`], ['Slipped / didn\'t report', d.slipped + ' / ' + d.noReport],
+    ['Standing (7-day)', S.standing.length ? Math.round(S.standing.slice(-7).reduce((a, x) => a + x, 0) / Math.min(7, S.standing.length)) : '—']].map(([k, x]) => `<div>${k}: <b>${x}</b></div>`).join('');
+  const g = sel && S.guests.find(x => x.id === sel && x.present);
+  if (g) {
+    const gv = v.guests.find(x => x.id === g.id), pct = x => Math.round(100 * x);
+    $('selh').textContent = `${g.name} ${g.surname}, ${g.age}`;
+    $('sel').innerHTML = `<table>
+      <tr><td>Stream · trait</td><td>${C.STREAMS[g.stream].label} · ${C.TRAITS[g.trait].label}</td></tr>
+      <tr><td>Doing</td><td>${esc(g.state)}${gv.breach ? ': ' + C.BREACHES[gv.breach].label : ''} (${esc(House.room(g.room) ? House.room(g.room).label : g.room)})</td></tr>
+      <tr><td>Markers</td><td>${gv.markers.join(', ')}</td></tr>
+      <tr><td>Owes</td><td>${g.owed.map(o => `${C.BREACHES[o.key].label} (${Engine.BANDS[o.band].label}, ${o.how})`).join('; ') || '—'}</td></tr>
+      <tr><td>Trust · defiance</td><td>${pct(g.stats.trust)} · ${pct(g.stats.defiance)}</td></tr>
+      <tr><td>Resentment · guilt</td><td>${pct(g.stats.resentment)} · ${pct(g.stats.guilt)}</td></tr>
+      <tr><td>Thinks they'll be caught</td><td>${pct(g.risk)}% (catch rate learned: ${pct(g.certainty)}%)</td></tr>
+      <tr><td>Patience</td><td>${Math.round(Sim.patience(g) / 60)} min (temper ${g.temper.toFixed(2)})</td></tr>
+      <tr><td>Habits</td><td>${Object.entries(g.habits).map(([k, x]) => `${k} ${pct(x)}`).join(', ')}</td></tr>
+      <tr><td>Accord</td><td>${g.accord.witnessed ? 'witnessed' : 'private only'}; ${g.accord.steward ? 'the Steward may' : 'you alone'}; ${g.accord.implements.join(', ')}; ${g.accord.bare ? 'bare' : 'not bare'}; word: ${g.accord.word}</td></tr></table>`;
+  } else { $('selh').textContent = 'Guest'; $('sel').innerHTML = '<i>Click a guest.</i>'; }
+  $('log').innerHTML = S.log.slice(-40).reverse().map(l => `<div class="${l.kind}">${Sim.hhmm(l.t)} ${esc(l.text)}</div>`).join('');
+  for (const b of document.querySelectorAll('[data-serve]')) b.onclick = () => serve(b.dataset.serve);
+}
+
+// ── Doing things ──
+function guestAt(mx, my) {
+  let best = null, bd = 1.6;
+  for (const g of S.guests) if (g.present) { const d = Math.hypot(g.x - mx, g.y - 0.9 - my); if (d < bd) { bd = d; best = g; } }
+  return best;
+}
+function radial(g, px, py) {
+  const R = $('radial'); R.innerHTML = ''; R.hidden = false; R.style.left = px + 'px'; R.style.top = py + 'px';
+  const P = S.player, near = Math.hypot(g.x - P.x, g.y - P.y), owed = g.owed.length > 0, busy = !!P.busy;
+  const items = [
+    ['Passing smack', !busy && near <= 2.5, () => A.smack(g.id), 'Walk up to them first (2.5 m)'],
+    ['Correct here', !busy && owed && g.state !== 'waiting', () => correct(g.id, 'here'), 'Nothing to answer for'],
+    ['Report to Steward', !busy && owed && g.accord.steward && g.state === 'routine', () => A.report(g.id, 'steward'), g.accord.steward ? '' : 'Their Accord: you alone'],
+    ['Report to me', !busy && owed && g.state === 'routine', () => A.report(g.id, 'warden')],
+    ['Write it up', owed && !S.ledger.includes(g.id), () => A.writeUp(g.id)],
+    ['Praise', !busy && near <= 4 && !g.breach, () => A.praise(g.id)],
+    ['Walk to them', !busy, () => A.goTo({ x: g.x, y: g.y, room: g.room })],
+  ];
+  const who = document.createElement('div'); who.className = 'who'; who.textContent = g.name; R.appendChild(who);
+  items.forEach(([label, ok, fn, why], i) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / items.length, b = document.createElement('button');
+    b.textContent = label; b.disabled = !ok; if (!ok && why) b.title = why;
+    b.style.left = Math.cos(a) * 92 + 'px'; b.style.top = Math.sin(a) * 62 + 'px';
+    b.onclick = e => { e.stopPropagation(); fn(); R.hidden = true; panel(); };
+    R.appendChild(b);
+  });
+}
+function serve(id) { correct(id, 'serve'); }
+// Your correction: Subbi's scene if "Play my corrections" is on (the sim keeps running), else headless.
+function correct(id, how) {
+  const g = S.guests.find(x => x.id === id); if (!g) return;
+  const isLive = $('live').checked && !$('auto').checked && Spank;
+  const ok = how === 'here' ? A.here(id, { live: isLive }) : A.serve(id, { live: isLive });
+  if (!ok || !isLive) return;
+  live = id;
+  const c = S.player.busy.c;
+  Spank.open({ look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, profile: g.profile, rel: Guests.rel(g), marks: {},
+    rng: Engine.Rng.create((S.t * 31 + 7) >>> 0), name: g.name, word: 'Red', scale: 1, hideMarks: false, still: false,
+    clothes: { top: 'down', bottoms: g.accord.bare ? 'down' : 'up', under: g.accord.bare ? 'down' : 'up' },
+    voice: { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12] }).then(res => {
+    live = null;
+    if (S.player.busy && S.player.busy.id === id) A.finish(id, { peak: res && res.peak || 0, word: res && res.outcome === 'word' });
+    log(`${g.name}: needed ${Engine.BANDS[c.band].label}, reached ${res && res.peak != null ? (Engine.BANDS[Engine.bandOf(res.peak)] || { label: 'too harsh' }).label : '—'}.`);
+  });
+}
+function log(text) { S.log.push({ t: S.t, day: S.day, kind: 'ui', text }); }
+
+cv.addEventListener('click', e => {
+  const b = cv.getBoundingClientRect(), mx = (e.clientX - b.left) / PX, my = (e.clientY - b.top) / PX - OY;
+  const R = $('radial'); if (!R.hidden) { R.hidden = true; return; }
+  const g = guestAt(mx, my);
+  if (g) { sel = g.id; radial(g, e.clientX - b.left, e.clientY - b.top); panel(); return; }
+  const room = House.at(mx, my); if (room && !S.player.busy) A.goTo({ x: mx, y: my, room });
+});
+cv.addEventListener('mousemove', e => {
+  const b = cv.getBoundingClientRect(), mx = (e.clientX - b.left) / PX, my = (e.clientY - b.top) / PX - OY, g = guestAt(mx, my), T = $('tip');
+  if (g) { T.hidden = false; T.style.left = (e.clientX - b.left + 12) + 'px'; T.style.top = (e.clientY - b.top + 12) + 'px'; T.textContent = `${g.name}: ${Sim.markers(S, g).join(', ')}`; } else T.hidden = true;
+});
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || live) return; keys[e.key.toLowerCase()] = true; if (e.key === ' ') { paused = !paused; e.preventDefault(); } });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+// WASD: walk straight; you can't go through walls, only through doorways.
+function steer(dt) {
+  const P = S.player; if (P.busy) return;
+  let dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), dy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  if (!dx && !dy) return;
+  P.path = []; const k = 3.2 / Sim.R * dt / Math.hypot(dx, dy), nx = P.x + dx * k, ny = P.y + dy * k, to = House.at(nx, ny);
+  if (!to) return;
+  if (to !== P.room) { const door = House.DOORS.find(([a, b2, x, y]) => ((a === P.room && b2 === to) || (b2 === P.room && a === to)) && Math.hypot(x - nx, y - ny) < 1.6); if (!door) return; }
+  P.x = nx; P.y = ny; P.room = to;
+}
+
+// ── The loop ──
+let ctl = null;
+function setCtl() { ctl = $('auto').checked ? Bot.make($('policy').value, { order: $('order').value }) : null; }
+function tick(now) {
+  const real = Math.min(0.25, (now - last) / 1000); last = now; frame++;
+  if (!paused) {
+    let game = real * Sim.R * speed;
+    while (game > 0) { const dt = Math.min(10, game); steer(dt); Sim.step(S, dt, ctl); game -= dt; }
+  }
+  draw();
+  if (frame % 10 === 0) panel();
+  requestAnimationFrame(tick);
+}
+for (const s of [0, 1, 3, 10, 60]) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = s === 0 ? 'Pause' : s + '×';
+  b.onclick = () => { if (s === 0) paused = !paused; else { speed = s; paused = false; } for (const x of $('speeds').children) x.classList.toggle('on', x === b); };
+  if (s === 1) b.classList.add('on'); $('speeds').appendChild(b);
+}
+for (const p of Bot.POLICIES) { const o = document.createElement('option'); o.value = o.textContent = p; $('policy').appendChild(o); }
+$('auto').onchange = setCtl; $('policy').onchange = setCtl; $('order').onchange = setCtl;
+$('restart').onclick = () => { start(); setCtl(); };
+$('enter').onclick = () => { $('gate').remove(); $('app').hidden = false; };
+if (new URLSearchParams(location.search).has('adult')) { $('gate').remove(); $('app').hidden = false; }
+const q = new URLSearchParams(location.search);
+if (q.get('seed')) $('seed').value = q.get('seed');
+start();
+if (q.get('auto')) { $('auto').checked = true; $('policy').value = q.get('auto'); }
+if (q.get('speed')) speed = +q.get('speed');
+if (q.get('at')) { const to = C.CLOCK.dayStart + (+q.get('at')) * 3600; setCtl(); while (S.t < to) Sim.step(S, 10, ctl); }
+setCtl();
+window.__S = () => S;
+requestAnimationFrame(tick);
+})();

@@ -41,7 +41,8 @@ measure.
 
 ## 2. Cast and staff
 
-- **8 residents** (4 elective, 4 referred), hand-written. When one moves on or leaves, a new arrival takes the
+- **8 residents** (4 elective, 4 referred), **generated procedurally** (`js/guests.js`): name, age within their stream's range
+  (never under 18), trait, starting stats, habits, pain tolerance, friendships and Accord. When one moves on or leaves, a new arrival takes the
   bed, so the cast never grows.
 - **The Steward.** Never wanders: always in the Steward's Suite, except at lunch. Corrects only where a
   resident's Accord names the Steward. Slower than you (about 1.5–2× per case), fair for the breach, but weaker
@@ -87,30 +88,28 @@ The clock runs at one rate all day, during scenes too. That rate is set so the *
 takes **25–30 game minutes on average**. Fairness uses Birchwood's scale: the peak distress reached, scored against
 the band the breach needs.
 
-| Band | Peak distress | Typical breach | Time to a fair result (game min) |
-|---|---|---|---|
-| Minimal | < 0.2 | minor, first offence | about 0.5, a passing smack or a word |
-| Light | 0.2 – 0.55 | minor, repeated; cheek | about 4 |
-| Moderate | 0.55 – 0.9 | moderate | about 11 |
-| Firm | 0.9 – 1.2 | moderate, repeated; serious | about 19 |
-| Severe | 1.2 – 1.5 | serious plus a modifier (defied an order, slipped the bench, got others to join in) | **about 27.5** |
-| Too harsh | ≥ 1.5 | never | — |
+**Measured** on the engine (`tools/calibrate.js`: Subbi's correction engine with Birchwood's bar, 600 generated guests,
+a typical player's rhythm, clothing as their Accord has it):
 
-**Starting model:** time to a fair result is about 17.5 × (band-midpoint distress)^1.5 game minutes. Distress
-rises fast at first, then more slowly as the resident's resilience holds. Hearing and aftercare are added on top,
-at about 2 to 5 minutes each, scaling with the band. The Steward takes 1.5–2 times as long.
+| Band | Peak distress | Typical breach | Real play (mean) | Time to a fair result (game min) |
+|---|---|---|---|---|
+| Minimal | < 0.2 | minor, first offence | 7 s | about 1, a passing smack or a word |
+| Light | 0.2 – 0.55 | minor, repeated; cheek | 23 s | about 4 |
+| Moderate | 0.55 – 0.9 | moderate | 39 s | about 6.5 |
+| Firm | 0.9 – 1.2 | moderate, repeated; serious | 67 s | about 11 |
+| Severe | 1.2 – 1.5 | serious plus a modifier (defied an order, slipped the bench, got others to join in) | 170 s | **27.5** (the anchor) |
+| Too harsh | ≥ 1.5 | never | — | — |
 
-**Setting the clock rate:**
-1. Play the engine's own pain model headlessly with a typical player rhythm, and record the average real time
-   *T* it takes to bring a resident into Severe.
-2. The clock rate is **27.5 game minutes per *T***.
+Past the edge of resistance the engine's distress follows the pain's logarithm, so Severe takes far longer than
+Firm: the curve is steeper at the top than the starting model (17.5 × distress^1.5) guessed, and Moderate and Firm
+come out shorter than it did. Hearing and aftercare are added on top (2–5 minutes each, by band). The Steward takes
+1.5–2 times as long.
 
-For example, if *T* is 2.5 real minutes, the clock runs at 11 game minutes per real minute. The day from 07:00 to
-22:00 (900 game minutes) then takes about 80 real minutes.
+**The clock:** a fair Severe takes about 170 s of play, so the clock runs at **10 game minutes per real minute**,
+and the day from 07:00 to 22:00 is about **90 real minutes**.
 
-**What this means for the queue:** the two-hour Reckoning holds about 4 Severe cases, or about 10 Moderate ones,
-including hearing and aftercare. A day of sending everyone to the bench instead of dealing with them on the spot
-runs past 22:00.
+**What this means for the queue:** with hearing and aftercare, the two-hour Reckoning holds about 3 Severe cases,
+or about 8 Moderate ones.
 
 **Deferral:** a reset wait doesn't cool them down. The stats that led to the breach (Defiance, low Habit, the
 drive that tempted them) carry through dinner unchanged, so a deferred resident can break the rules again at
@@ -217,16 +216,16 @@ Waiting runs through three bands:
 
 **Patience.** Each resident has a patience *P*: how long they wait before turning red. It is set from the
 **median wait** *W* (the median time a resident spends on the bench before being seen, a constant set from
-balance runs, see §11):
+balance runs, see §11; measured at **64 minutes** with balanced play):
 
 ```
 P = 1.75 × W × temper
 ```
 
 `temper` comes from Defiance, Trust and trait. It is 1.0 for the median resident, falls to about 0.6 for the most
-defiant, and rises to about 1.5 for the most compliant. So with *W* at about 68 minutes, the median resident turns
-red at about 2 hours, at the end of the Reckoning. The most defiant turn red after about 70 minutes and can slip
-away before 22:00 if left waiting. The most compliant would wait about 3 hours.
+defiant, and rises to about 1.5 for the most compliant. So with *W* at 64 minutes, the median resident turns red
+after about 1 hour 52 minutes, near the end of the Reckoning. The most defiant turn red after about 67 minutes and
+can slip away before 22:00 if left waiting. The most compliant would wait about 2 hours 48 minutes.
 
 | Band | Share of *P* | Meaning |
 |---|---|---|
