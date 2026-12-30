@@ -84,9 +84,9 @@ const STREAMS = {
 // W measured by tools/simulate.js (balanced play, 14 days × 3 seeds): a median of 64 minutes on the bench.
 // W grows with the house: more guests, longer queues (tools/simulate.js, balanced play: 67, 77 and 87 minutes at 8, 10 and 12 guests).
 const WAIT = { K: 1.75, W: 66 * M, perGuest: 5 * M, at: 8, green: 0.4, temperLo: 0.6, temperHi: 1.5 };
-// The house grows from 8 to 12 by the start of week 3: one at a time, alternating streams, arriving at the morning muster (and, like any
-// arrival, restless at first: TUNING.settle).
-const INTAKE = { start: 8, cap: 12, arrivals: [{ day: 8, stream: 'referred' }, { day: 10, stream: 'elective' }, { day: 12, stream: 'referred' }, { day: 15, stream: 'elective' }] };
+// The house starts thin, 6 guests, and fills to 12 in pairs (one referred, one elective, who arrive as friends) on days 7, 11 and 15,
+// at the morning muster. Arrivals after the first cohort come in hotter (TUNING.settle.intake).
+const INTAKE = { start: 6, cap: 12, arrivals: [{ day: 7, streams: ['referred', 'elective'] }, { day: 11, streams: ['referred', 'elective'] }, { day: 15, streams: ['referred', 'elective'] }] };
 
 // ── Your responses. secs: game seconds of your time; the passing smack is one real second. ──
 // A defiance marker shows for markerSecs of play; a smack up to lateSecs after it fades counts half (docs/design.md §7).
@@ -99,7 +99,7 @@ const AFTERCARE = [0.5, 2, 3, 4, 5].map(x => x * M);
 // and then, in a suite by day, or at the Reckoning. ──
 const TUNING = {
   habit: 0.6,
-  settle: { referred: 1.5, elective: 0.3, tau: 6 },
+  settle: { referred: 1.5, elective: 0.3, tau: 6, intake: { referred: 5.0, elective: 1.5, tau: 7 } },
   answer: { immediate: 1.6, day: 1.0, evening: 0.65 },
 };
 

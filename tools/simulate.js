@@ -2,7 +2,7 @@
 // Linden Hold: whole days and weeks, headless, with a bot Warden (js/bot.js), to tune the balance and to set W, the median bench wait that
 // everyone's patience is built from (docs/design.md §8).
 //
-//   node tools/simulate.js [days=14] [seeds=4] [policy|all] [order=amber] [--json] [--log] [--tempt=1 (a multiplier on every temptation)] [--guests=N (a fixed house of N)] [--fixed (8, not growing)]
+//   node tools/simulate.js [days=14] [seeds=4] [policy|all] [order=amber] [--json] [--log] [--tempt=1 (a multiplier on every temptation)] [--guests=N (a fixed house of N)] [--fixed (the starting 6, not growing)]
 'use strict';
 const Sim = require('../js/sim.js');
 const Bot = require('../js/bot.js');
@@ -43,7 +43,7 @@ function summary(runs) {
 if (require.main === module) {
   const args = process.argv.slice(2), flags = args.filter(a => a.startsWith('--')), pos = args.filter(a => !a.startsWith('--'));
   const tf = flags.find(a => a.startsWith('--tempt=')); if (tf) Sim.setTempt(+tf.split('=')[1]);
-  const gf = flags.find(a => a.startsWith('--guests=')), guests = gf ? +gf.split('=')[1] : 8, grow = !flags.includes('--fixed') && !gf;
+  const gf = flags.find(a => a.startsWith('--guests=')), guests = gf ? +gf.split('=')[1] : undefined, grow = !flags.includes('--fixed') && !gf;
   const days = +pos[0] || 14, seeds = +pos[1] || 4, which = pos[2] || 'all', order = pos[3] || 'amber';
   const policies = which === 'all' ? Bot.POLICIES : [which];
   const out = {};
@@ -54,7 +54,7 @@ if (require.main === module) {
   }
   if (flags.includes('--json')) { console.log(JSON.stringify(out, null, 2)); return; }
   const keys = Object.keys(out[policies[0]]);
-  console.log(`${grow ? 'From 8 guests, growing to 12 by day 15' : guests + ' guests, fixed'}, ${days} days × ${seeds} seeds, Reckoning order: ${order}. Per day unless marked.\n`);
+  console.log(`${grow ? 'From 6 guests, filling to 12 in pairs by day 15' : (guests || 6) + ' guests, fixed'}, ${days} days × ${seeds} seeds, Reckoning order: ${order}. Per day unless marked.\n`);
   console.log('measure'.padEnd(20) + policies.map(p => p.padStart(10)).join(''));
   for (const k of keys) console.log(k.padEnd(20) + policies.map(p => String(out[p][k]).padStart(10)).join(''));
 }

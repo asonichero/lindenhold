@@ -32,17 +32,21 @@ test('a house is eight, half elective and half referred, each with friends', () 
   assert.strictEqual(new Set(gs.map(g => g.name)).size, 8);
 });
 
-test('the house grows from 8 to 12 by day 15, and patience grows with it', () => {
+test('the house starts at 6 and fills to 12 in pairs by day 15, and patience grows with it', () => {
   const S = Sim.create({ seed: 12 });
   const ctl = Bot.make('balanced');
-  assert.strictEqual(S.guests.filter(g => g.present).length, 8);
-  const p8 = Sim.patience(S.guests[0], S);
+  assert.strictEqual(S.guests.filter(g => g.present).length, 6);
+  const p6 = Sim.patience(S.guests[0], S);
+  at(S, 24 * 6 + 1, ctl);                          // day 7, 08:00
+  const six = S.guests.filter(g => g.present && g.intake);
+  assert.strictEqual(six.length, 2, 'the first pair arrived');
+  assert.ok(six[0].friends.includes(six[1].id) && six[1].friends.includes(six[0].id), 'a pair arrive as friends');
   at(S, 24 * 14 + 1, ctl);                         // day 15, 08:00
   const here = S.guests.filter(g => g.present);
   assert.strictEqual(here.length, 12);
   assert.strictEqual(here.filter(g => g.stream === 'referred').length, 6);
   assert.ok(here.every(g => g.age >= 18 && g.friends.length >= 1));
-  assert.ok(Math.abs(Sim.patience(S.guests[0], S) / p8 - (C.WAIT.W + 4 * C.WAIT.perGuest) / C.WAIT.W) < 1e-9);
+  assert.ok(Math.abs(Sim.patience(S.guests[0], S) / p6 - (C.WAIT.W + 4 * C.WAIT.perGuest) / (C.WAIT.W - 2 * C.WAIT.perGuest)) < 1e-9);
 });
 
 test('patience is 1.75 × the median wait × temper, temper between 0.6 and 1.5', () => {

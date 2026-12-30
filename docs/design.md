@@ -41,11 +41,13 @@ measure.
 
 ## 2. Cast and staff
 
-- **8 residents** (4 elective, 4 referred), **generated procedurally** (`js/guests.js`): name, age within their stream's range
+- **6 to 12 residents**, half elective and half referred, **generated procedurally** (`js/guests.js`): name, age within their stream's range
   (never under 18), trait, starting stats, habits, pain tolerance, friendships and Accord.
-- **The house grows from 8 to 12** by the start of week 3: one arrival on each of days 8, 10, 12 and 15, alternating
-  referred and elective. Like every arrival, they come in restless and settle over their first fortnight. The median
-  wait *W* (§8) grows with the house, by 5 minutes a guest past 8, so patience grows with it. When one moves on or leaves, a new arrival takes the
+- **The house starts thin and fills in pairs:** 6 guests (3 of each stream) at the start, then a pair on each of days
+  7, 11 and 15 (one referred, one elective, who arrive as friends), making 12 by the start of week 3. Arrivals after
+  the first cohort come in much hotter: a new referred guest's temptation starts at 6×, a new elective guest's at
+  2.5×, cooling over about a fortnight. So week 3, not week 1, is the busiest. The median wait *W* (§8) grows with
+  the house, by 5 minutes a guest past 8, so patience grows with it. When one moves on or leaves, a new arrival takes the
   bed, so the cast never grows.
 - **The Steward.** Never wanders: always in the Steward's Suite, except at lunch. Corrects only where a
   resident's Accord names the Steward. Slower than you (about 1.5–2× per case), fair for the breach, but weaker

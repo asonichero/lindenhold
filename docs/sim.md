@@ -162,3 +162,28 @@ Week by week, 3 seeds (breaches a day / evening queue / undisciplined / resentfu
   through week 4, and up to 2 a night going to bed unanswered in the first three weeks.
 - **Over a season**, growing against a fixed 8: balanced play ends at 74 against 76 on Standing, and the
   evening-only bot at 65 against 68. Breaches a day run about 50% higher.
+
+## Round 4: a thinner start, hotter arrivals in pairs
+
+- **6 guests at the start**, then a pair (one referred, one elective, arriving as friends, each also befriending one
+  guest already there) on each of days 7, 11 and 15, making 12 by the start of week 3.
+- **Arrivals after the first cohort come in hot:** temptation ×(1 + k·e^(−days/7)), with k = 5 for referred guests
+  (×6 on arrival, ×3.4 by day 4, ×1.7 by day 14) and k = 1.5 for elective guests. The first cohort keeps its milder
+  settling (k = 1.5 and 0.3).
+
+Week by week, 4 seeds (breaches a day / moderate or worse / evening queue / undisciplined / resentful on the bench /
+Standing):
+
+| Week | Guests | Balanced | Writes everything up for the evening |
+|---|---|---|---|
+| 1 | 6–8 | 32.5 / 6.6 / 0.1 / 0.3 / 0.6 / 31 | 40.3 / 7.2 / 6.1 / 0.6 / 0.1 / 25 |
+| 2 | 8–10 | 31.4 / 7.3 / 0.0 / 0.4 / 1.6 / 41 | 49.3 / 8.1 / 8.8 / 2.2 / 0 / 28 |
+| 3 | 12 | **33.8 / 8.3** / 0.1 / 0.3 / 2.1 / 48 | **50.9 / 9.9 / 10.8 / 2.9** / 0 / 35 |
+| 4 | 12 | 15.8 / 4.0 / 0.1 / 0.1 / 0.6 / 63 | 26.0 / 5.3 / 9.5 / 0.6 / 0 / 52 |
+| 8 | 12 | 5.9 / 1.7 / 0.0 / 0.0 / 0.2 / 76 | 10.1 / 2.5 / 5.7 / 0.1 / 0 / 67 |
+
+- **Week 3 is now the busiest** for both bots, most of all in moderate breaches. The evening-only bot peaks there
+  with an evening queue of about 11 and about 3 people a night going to bed unanswered.
+- Two other versions were tried: pairs on days 6, 10 and 14, at k = 3 / 1 and at k = 5 / 1.5. Both peak in week 2
+  instead. Arriving a day later is what moves the peak to week 3.
+- **After week 3 the house settles quickly** under balanced play: Standing goes from 48 to 63 in a week.

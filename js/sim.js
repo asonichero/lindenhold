@@ -23,7 +23,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1
 // Habit gains all go through here, at the balance's rate.
 const HB = x => x * TUNING.habit;
 // A new arrival's temptation, cooling over their first fortnight (referred guests come in hot).
-const settle = (S, g) => 1 + (TUNING.settle[g.stream] || 0) * Math.exp(-(S.day - (g.arrived || 1)) / TUNING.settle.tau);
+const settle = (S, g) => { const T = g.intake ? TUNING.settle.intake : TUNING.settle; return 1 + (T[g.stream] || 0) * Math.exp(-(S.day - (g.arrived || 1)) / T.tau); };
 const R = CLOCK.rate;                          // game seconds per real second
 const WALK = 1.3 / R, PLAYER_WALK = 3.2 / R;   // metres per game second
 
@@ -548,10 +548,15 @@ function endDay(S, r) {
     const i = S.guests.indexOf(g), n = arrive(S, r, g.stream);
     S.guests[i] = n;
   }
-  // The house grows (INTAKE): the next morning's arrivals.
-  if (S.grow) for (const a of INTAKE.arrivals) if (a.day === S.day + 1 && S.guests.filter(g => g.present).length < INTAKE.cap) {
-    const n = arrive(S, r, a.stream); S.guests.push(n);
-    log(S, 'arrived', `${n.name} arrives: ${n.stream}, ${TRAITS[n.trait].label.toLowerCase()}.`, { id: n.id });
+  // The house grows (INTAKE): the next morning's arrivals, in pairs who come as friends.
+  if (S.grow) for (const a of INTAKE.arrivals) if (a.day === S.day + 1) {
+    const pair = [];
+    for (const st of a.streams) {
+      if (S.guests.filter(g => g.present).length >= INTAKE.cap) break;
+      const n = arrive(S, r, st); S.guests.push(n); pair.push(n);
+      log(S, 'arrived', `${n.name} arrives: ${n.stream}, ${TRAITS[n.trait].label.toLowerCase()}.`, { id: n.id });
+    }
+    if (pair.length === 2) { pair[0].friends.push(pair[1].id); pair[1].friends.push(pair[0].id); }
   }
 }
 // A new guest: generated, given a friend or two among those already here, and a bed.
@@ -560,11 +565,11 @@ function arrive(S, r, stream) {
   let n; do { n = Guests.generate(r, { id: 'g' + (S.guests.length + S.intake++) + 'n', stream }); } while (used.has(n.name));
   n.friends = [];
   const others = S.guests.filter(g => g.present);
-  for (let k = 0, want = r.int(1, 2); k < want && others.length; k++) {
+  for (let k = 0, want = 1; k < want && others.length; k++) {
     const f = r.pick(others); if (n.friends.includes(f.id)) continue;
     n.friends.push(f.id); f.friends.push(n.id);
   }
-  const w = wrap(S, n, r); w.arrived = S.day + 1;
+  const w = wrap(S, n, r); w.arrived = S.day + 1; w.intake = true;
   return w;
 }
 
