@@ -18,8 +18,12 @@ const House = req('House', './house.js');
 const Guests = req('Guests', './guests.js');
 const Engine = req('Engine', './engine.js');
 const Play = req('Play', './play.js');
-const { H, M, CLOCK, DAY, STEWARD, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
+const { TUNING, H, M, CLOCK, DAY, STEWARD, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1);
+// Habit gains all go through here, at the balance's rate.
+const HB = x => x * TUNING.habit;
+// A new arrival's temptation, cooling over their first fortnight (referred guests come in hot).
+const settle = (S, g) => 1 + (TUNING.settle[g.stream] || 0) * Math.exp(-(S.day - (g.arrived || 1)) / TUNING.settle.tau);
 const R = CLOCK.rate;                          // game seconds per real second
 const WALK = 1.3 / R, PLAYER_WALK = 3.2 / R;   // metres per game second
 
@@ -99,7 +103,7 @@ function riskFor(S, g) {
 // What tempts them now (per game minute), without fear: { key: rate }.
 function urges(S, g, b) {
   const T = TRAITS[g.trait].tempt, d = 0.6 + g.stats.defiance + 0.5 * g.stats.fatigue, out = {};
-  const u = k => TEMPT * BASE[k] * (T[k] || 1) * d * Math.pow(1 - g.habits[BREACHES[k].rule], 1.5);
+  const u = k => TEMPT * settle(S, g) * BASE[k] * (T[k] || 1) * d * Math.pow(1 - g.habits[BREACHES[k].rule], 1.5);
   if (b.kind === 'work' && g.room === g.duty && arrived(g)) { out.idling = u('idling'); out.skipping = u('skipping'); }
   if (b.kind === 'free') { out.kitchen = u('kitchen'); out.bounds = u('bounds'); }
   if (b.kind === 'quiet') { out.kitchen = 0.6 * u('kitchen'); out.bounds = 0.3 * u('bounds'); }
@@ -164,11 +168,11 @@ function judge(S, g, o, reached, x = {}) {
   let q = d === 0 ? 'fair' : d < 0 ? 'under' : 'over';
   if (x.word) q = 'word';
   const recv = x.wait === 'amber' ? 1.3 : x.wait === 'red' ? 0.6 : 1;
-  const now = x.immediate ? 1.25 : 1;
+  const now = x.immediate ? TUNING.answer.immediate : x.evening ? TUNING.answer.evening : TUNING.answer.day;
   const care = x.by === 'steward' ? 0.6 : 1;
-  if (q === 'fair') { hab[rule] = c01(hab[rule] + 0.07 * recv * now); g.stats.defiance = c01(g.stats.defiance - 0.04 * recv); g.stats.trust = c01(g.stats.trust + 0.03 * care * (1 - g.stats.trust)); g.stats.resentment = c01(g.stats.resentment - 0.02); S.cur.fair++; }
-  else if (q === 'under') { hab[rule] = c01(hab[rule] + 0.02 * recv); g.stats.defiance = c01(g.stats.defiance + 0.02); g.certainty = c01(g.certainty - 0.04); S.cur.under++; }
-  else if (q === 'over') { hab[rule] = c01(hab[rule] + 0.03); g.stats.resentment = c01(g.stats.resentment + 0.06 * Math.abs(d)); g.stats.trust = c01(g.stats.trust - 0.04 * Math.abs(d)); S.cur.over++; }
+  if (q === 'fair') { hab[rule] = c01(hab[rule] + HB(0.07) * recv * now); g.stats.defiance = c01(g.stats.defiance - 0.04 * recv); g.stats.trust = c01(g.stats.trust + 0.03 * care * (1 - g.stats.trust)); g.stats.resentment = c01(g.stats.resentment - 0.02); S.cur.fair++; }
+  else if (q === 'under') { hab[rule] = c01(hab[rule] + HB(0.02) * recv * now); g.stats.defiance = c01(g.stats.defiance + 0.02); g.certainty = c01(g.certainty - 0.04); S.cur.under++; }
+  else if (q === 'over') { hab[rule] = c01(hab[rule] + HB(0.03) * now); g.stats.resentment = c01(g.stats.resentment + 0.06 * Math.abs(d)); g.stats.trust = c01(g.stats.trust - 0.04 * Math.abs(d)); S.cur.over++; }
   else { g.stats.trust = c01(g.stats.trust - 0.01); S.cur.words++; log(S, 'word', `${g.name} said their word. It stopped at once; it's never held against them.`, { id: g.id }); }
   if (x.wait === 'red') g.stats.resentment = c01(g.stats.resentment + 0.03);
   g.stats.guilt = c01(g.stats.guilt * 0.5);
@@ -207,7 +211,7 @@ function api(S) {
       const k = Math.pow(0.5, n - 1);
       if (w > 0) {
         const rule = BREACHES[key].rule;
-        g.habits[rule] = c01(g.habits[rule] + 0.025 * w * k); g.stats.defiance = c01(g.stats.defiance - 0.03 * w * k);
+        g.habits[rule] = c01(g.habits[rule] + HB(0.025) * TUNING.answer.immediate * w * k); g.stats.defiance = c01(g.stats.defiance - 0.03 * w * k);
         g.defiantUntil = -1; g.defiantFade = -1; g.certainty = c01(g.certainty + 0.02);
         if (br && BREACHES[br.key].tier !== 'minor') { br.under = true; g.certainty = c01(g.certainty - 0.04); S.cur.under++; }
         if (br && BREACHES[br.key].tier === 'minor') { g.breach = null; g.owed = g.owed.filter(o => o.t !== br.t); if (key === 'idling') resume(S, g, rr); }
@@ -257,13 +261,13 @@ function api(S) {
       if ((g.praisedAt || -1e9) > S.t - 60 * M) return false;
       g.praisedAt = S.t; g.stats.trust = c01(g.stats.trust + 0.02 * (1 - g.stats.trust));
       const b = block(S), rule = b.kind === 'work' ? 'diligent' : b.kind === 'muster' || b.kind === 'meal' ? 'punctual' : 'manners';
-      g.habits[rule] = c01(g.habits[rule] + 0.015); S.cur.praise++; return true;
+      g.habits[rule] = c01(g.habits[rule] + HB(0.015)); S.cur.praise++; return true;
     },
     // In your suite: see someone from your queue now.
     serve(id, o = {}) {
       const g = byId(S, id); if (!g || P.busy || g.state !== 'waiting' || g.wait.queue !== 'warden' || P.room !== 'wardenSuite' && P.room !== 'corridor') return false;
       const c = caseOf(g); if (!c) { dropFromQueue(S, g); return false; }
-      const rr = r(); begin(S, g, c, 'warden', { wait: waitBand(S, g), live: o.live, waited: S.t - g.wait.since }, rr); save(rr); return true;
+      const rr = r(); begin(S, g, c, 'warden', { wait: waitBand(S, g), live: o.live, waited: S.t - g.wait.since, evening: tod(S) >= 20 * H }, rr); save(rr); return true;
     },
     finish(id, res) { const g = byId(S, id); if (g) end(S, g, res); },
     word(id) { const g = byId(S, id); if (g) end(S, g, { word: true }); },
@@ -275,7 +279,8 @@ function cheek(S, g, r, key = 'cheek') {
   const br = commit(S, g, key, r); br.until = g.defiantUntil; g.breach = br; br.seen = true; owe(S, g, br, 'act');
 }
 function resume(S, g, r) { g.state = 'routine'; g.goal = null; g.path = []; g.ledBy = null; }
-function dropFromQueue(S, g) { for (const q of ['steward', 'warden']) S.queues[q] = S.queues[q].filter(x => x !== g.id); g.wait = null; }
+// (off the bench: someone left waiting with nothing to answer for goes back to their day)
+function dropFromQueue(S, g) { for (const q of ['steward', 'warden']) S.queues[q] = S.queues[q].filter(x => x !== g.id); g.wait = null; if (g.state === 'waiting') { g.state = 'routine'; g.goal = null; g.path = []; } }
 
 // A correction begins: the Warden's (P.busy) or the Steward's (S.steward.busy). Its length comes from the engine, unless it's played live.
 function begin(S, g, c, by, x, r) {
@@ -296,7 +301,7 @@ function correctionSecs(g, band, r, by) {
   const lies = r.chance((1 - g.habits.honest) * (1 - g.stats.guilt) * g.stats.defiance);
   if (lies && !r.chance(by === 'warden' ? 0.8 : 0.45)) aim = Math.max(0, band - 1);
   else if (lies) { aim = Math.min(4, band + 1); need = aim; }   // a lie caught is a lie answered for
-  if (by === 'steward' && r.chance(0.2)) aim = clamp(aim + (r.chance(0.5) ? 1 : -1), 0, 4);
+  if (by === 'steward' && r.chance(STEWARD.misjudge)) aim = clamp(aim + (r.chance(0.5) ? 1 : -1), 0, 4);
   const p = Play.play(g, aim, r);
   const slow = by === 'steward' ? STEWARD.slower[0] + r.next() * (STEWARD.slower[1] - STEWARD.slower[0]) : 1;
   const secs = (p.secs * R + HEARING[aim] + AFTERCARE[aim]) * slow;
@@ -311,7 +316,7 @@ function end(S, g, res) {
   // The worst of what they owed is judged against what was reached; the rest are covered by it (a little habit each, if it was fair).
   const main = job.c.all.find(o => o.key === job.c.key) || job.c.all[0];
   const worst = judge(S, g, Object.assign({}, main, { band: job.plan && job.plan.need != null ? job.plan.need : job.c.band }), reached, Object.assign({}, job.x, { by: job.by, word }));
-  for (const o of job.c.all) if (o !== main && worst === 'fair') { const rl = BREACHES[o.key].rule; g.habits[rl] = c01(g.habits[rl] + 0.03); }
+  for (const o of job.c.all) if (o !== main && worst === 'fair') { const rl = BREACHES[o.key].rule; g.habits[rl] = c01(g.habits[rl] + HB(0.03)); }
   g.owed = g.owed.filter(o => !job.c.all.includes(o));
   if (job.by === 'warden') { P.busy = null; if (!job.x.immediate) S.cur[tod(S) >= 20 * H ? 'reckoningServed' : 'wardenServedDay']++; } else { S.steward.busy = null; S.cur.stewardServed++; }
   g.state = 'routine'; g.path = []; g.goal = null;
@@ -324,7 +329,7 @@ function onlookers(S, g, r) {
     if (g.friends.includes(o.id)) o.stats.defiance = c01(o.stats.defiance + 0.015);
     const gloater = TRAITS[o.trait].attention || o.habits.manners < 0.3;
     if (gloater && r.chance(GLOAT * (1 - o.habits.manners))) cheek(S, o, r, 'gloating');
-    else o.habits.manners = c01(o.habits.manners + 0.005);
+    else o.habits.manners = c01(o.habits.manners + HB(0.005));
   }
 }
 
@@ -393,7 +398,7 @@ function guestStep(S, g, b, dt, r, changed) {
   const P = S.player;
   if (!g.breach && Math.hypot(g.x - P.x, g.y - P.y) < 5 && House.sees(g, P) && S.t > g.defiantFade) {
     const T = TRAITS[g.trait].tempt.cheek || 1;
-    if (r.chance(CHEEK * T * g.stats.defiance * (1 - g.habits.manners) * (0.5 + g.stats.resentment) * dt / M)) cheek(S, g, r);
+    if (r.chance(settle(S, g) * CHEEK * T * g.stats.defiance * (1 - g.habits.manners) * (0.5 + g.stats.resentment) * dt / M)) cheek(S, g, r);
   }
   // Guilt: owning up, by coming to find you.
   if (g.unseen.length && g.stats.guilt > 0.6 && r.chance(0.03 * g.stats.guilt * dt / M)) {
@@ -430,6 +435,7 @@ function seat(S) {
   waiting.forEach((g, i) => { const p = i < House.BENCH.length ? Object.assign({ room: 'corridor' }, House.BENCH[i]) : House.WALL(i - House.BENCH.length); g.path = House.route(g, p); g.seat = i; });
 }
 function waiting(S, g, r) {
+  if (!g.wait) { g.state = 'routine'; return; }
   const band = waitBand(S, g);
   if (band === 'red') {
     g.stats.resentment = c01(g.stats.resentment + 0.0004);

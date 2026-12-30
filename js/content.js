@@ -25,7 +25,7 @@ const DAY = [
   { from: 20 * H, to: 22 * H, kind: 'quiet', label: 'The Reckoning (quiet hours)', reckoning: true },
   { from: 22 * H, to: 24 * H + 7 * H, kind: 'night', label: 'Lights out' },
 ];
-const STEWARD = { from: 8 * H, to: 18 * H, slower: [1.5, 2.0] };
+const STEWARD = { from: 8 * H, to: 18 * H, slower: [2.0, 2.6], misjudge: 0.3 };
 const BENCH = { seats: 4 };
 
 // ── The house rules, each a habit every guest builds (0–1). ──
@@ -90,7 +90,16 @@ const PASSING = { realSecs: 1, markerSecs: 4, lateSecs: 3, lateFactor: 0.5 };
 const HEARING = [2, 2.5, 3, 4, 5].map(x => x * M);    // hearing and aftercare, each, by band
 const AFTERCARE = [0.5, 2, 3, 4, 5].map(x => x * M);
 
-const api = { H, M, CLOCK, DAY, STEWARD, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
+// ── Balance (docs/sim.md). habit: every habit gain is multiplied by this. settle: new arrivals' temptation, ×(1 + k·e^(−days/tau)),
+// so referred guests come in hot and cool over their first fortnight. answer: how much habit an answer builds, by when it comes: there
+// and then, in a suite by day, or at the Reckoning. ──
+const TUNING = {
+  habit: 0.6,
+  settle: { referred: 1.5, elective: 0.3, tau: 6 },
+  answer: { immediate: 1.6, day: 1.0, evening: 0.65 },
+};
+
+const api = { TUNING, H, M, CLOCK, DAY, STEWARD, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Content = api;
 })(typeof window !== 'undefined' ? window : globalThis);

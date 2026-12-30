@@ -2,14 +2,14 @@
 // Linden Hold: whole days and weeks, headless, with a bot Warden (js/bot.js), to tune the balance and to set W, the median bench wait that
 // everyone's patience is built from (docs/design.md §8).
 //
-//   node tools/simulate.js [days=14] [seeds=4] [policy|all] [order=amber] [--json] [--log] [--tempt=1 (a multiplier on every temptation)]
+//   node tools/simulate.js [days=14] [seeds=4] [policy|all] [order=amber] [--json] [--log] [--tempt=1 (a multiplier on every temptation)] [--guests=8]
 'use strict';
 const Sim = require('../js/sim.js');
 const Bot = require('../js/bot.js');
 const C = require('../js/content.js');
 
-function run(policy, days, seed, order) {
-  const S = Sim.create({ seed });
+function run(policy, days, seed, order, guests) {
+  const S = Sim.create({ seed, guests });
   const ctl = Bot.make(policy, { order });
   const end = C.CLOCK.dayStart + days * 24 * C.H;
   while (S.t < end) Sim.step(S, 10, ctl);
@@ -42,17 +42,18 @@ function summary(runs) {
 if (require.main === module) {
   const args = process.argv.slice(2), flags = args.filter(a => a.startsWith('--')), pos = args.filter(a => !a.startsWith('--'));
   const tf = flags.find(a => a.startsWith('--tempt=')); if (tf) Sim.setTempt(+tf.split('=')[1]);
+  const gf = flags.find(a => a.startsWith('--guests=')), guests = gf ? +gf.split('=')[1] : 8;
   const days = +pos[0] || 14, seeds = +pos[1] || 4, which = pos[2] || 'all', order = pos[3] || 'amber';
   const policies = which === 'all' ? Bot.POLICIES : [which];
   const out = {};
   for (const p of policies) {
-    const runs = []; for (let s = 1; s <= seeds; s++) runs.push(run(p, days, s, order));
+    const runs = []; for (let s = 1; s <= seeds; s++) runs.push(run(p, days, s, order, guests));
     out[p] = summary(runs);
     if (flags.includes('--log')) for (const l of runs[0].log.slice(-60)) console.log(`d${l.day} ${Sim.hhmm(l.t)} ${l.text}`);
   }
   if (flags.includes('--json')) { console.log(JSON.stringify(out, null, 2)); return; }
   const keys = Object.keys(out[policies[0]]);
-  console.log(`${days} days × ${seeds} seeds, Reckoning order: ${order}. Per day unless marked.\n`);
+  console.log(`${guests} guests, ${days} days × ${seeds} seeds, Reckoning order: ${order}. Per day unless marked.\n`);
   console.log('measure'.padEnd(20) + policies.map(p => p.padStart(10)).join(''));
   for (const k of keys) console.log(k.padEnd(20) + policies.map(p => String(out[p][k]).padStart(10)).join(''));
 }

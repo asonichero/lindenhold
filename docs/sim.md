@@ -93,3 +93,44 @@ so the day is about 90 real minutes.
 2. **Moving on.** Lower the bar (every habit ≥ 0.7?), or make habits grow faster once trust is high?
 3. **Immediacy.** An answer on the spot builds 1.25× the habit of one at the Reckoning. Should the gap be bigger, so
    that writing everything up costs more?
+
+## Round 2: more pressure (TUNING in js/content.js)
+
+What changed:
+
+- **Referred guests come in hot.** Every new arrival's temptation (cheek included) is multiplied by
+  1 + k·e^(−days/6): k = 1.5 for referred guests (×2.5 on arrival, ×1.9 by day 3, ×1.3 by day 10), and 0.3 for
+  elective guests.
+- **Habits grow at 0.6× the old rate**, from every source.
+- **The Steward is slower:** 2.0–2.6× the Warden's time (was 1.5–2.0×). They also misjudge the band 30% of the time
+  (was 20%).
+- **When the answer comes matters more:** on the spot 1.6× (was 1.25×), in a suite by day 1×, at the Reckoning 0.65×
+  (was 1×). A passing smack counts as on the spot.
+
+28 days × 3 seeds, per day:
+
+| | 8 guests: balanced / sender / dealer / lax | 10 guests | 12 guests |
+|---|---|---|---|
+| Breaches | 18.5 / 21.2 / 17.4 / 26.7 | 23.7 / 25.6 / 21.4 / 36.7 | 28.7 / 29.7 / 26.4 / 46.7 |
+| Sent to the Steward (sender) | 9.9 | 11.9 | 13.9 |
+| Deferred at 18:00 (sender) | 0.23 | 0.24 | 0.37 |
+| Reckoning: queue → undisciplined (lax) | 7.0 → 0.5 | 8.9 → 1.4 | 10.8 → 2.5 |
+| Reds on the bench (balanced) | 1.1 | 1.8 | 2.9 |
+| Median wait, balanced (min) | 67 | 77 | 87 |
+| Standing, week 1 → week 4 (balanced / lax) | 33 → 65 / 25 → 57 | 32 → 67 / 23 → 55 | 32 → 66 / 22 → 53 |
+
+- **Before:** 13.6 breaches a day. Writing everything up for the evening was nearly as good as balanced play
+  (67 against 71).
+- **Now:** the gap is wider (57 against 65 at 8 guests, 53 against 66 at 12). Waiting for the evening costs more as
+  the house grows, because the Reckoning can't fit everyone.
+- **The Steward still never overflows by 18:00.** Even the bot that sends everyone gets about 0.2–0.4 deferred a day,
+  because at these rates nobody sends the Steward more than about 14 a day. The 18:00 deferral rule hardly comes
+  into play yet.
+- **Dealing with everything on the spot is still best.** Its only cost is the time each scene takes, and the time
+  isn't scarce enough to hurt it.
+
+## How many guests
+
+The sim costs nothing worth counting: a step takes 26 µs with 8 guests, 34 µs with 12, 39 µs with 16, and 51 µs
+with 24. That's about 0.2–0.3 ms of a frame at 1× speed, so the guest count is limited by rendering and by the
+player's attention, not by the sim.
