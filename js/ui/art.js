@@ -68,6 +68,8 @@ def('wallS', '#a8a090', { z: 4 }); def('wallSTop', '#bcb4a4', { z: 5, tone: 'l' 
 def('gate', '#2e2e34', { z: 5 }); def('runner', '#8e4e62', { z: 6, shade: 0 }); def('riser', '#7a5236', { z: 5, outline: false, shade: 0 }); def('tread', '#b08458', { z: 5, outline: false, shade: 0 });
 def('pit', '#1e1614', { z: 1, outline: false, shade: 0 }); def('pitWall', '#4a3a30', { z: 1.1, outline: false, shade: 0 }); def('treadD', '#6a4a32', { z: 1.2, outline: false, shade: 0 }); def('riserD', '#4a3424', { z: 1.2, outline: false, shade: 0 });
 def('stringer', '#9a7050', { z: 5, outline: false, shade: 0 }); def('runnerD', '#5a3040', { z: 1.3, outline: false, shade: 0 }); def('nosing', '#c89a6a', { z: 5.5, outline: false, shade: 0 }); def('nosingD', '#7a5a40', { z: 1.3, outline: false, shade: 0 });
+def('stallDoor', '#b9a78c', { z: 6.5 }); def('stallIn', '#9a9284', { z: 5, outline: false, shade: 0 }); def('stallBack', '#d0cabe', { z: 5.2, outline: false, shade: 0 });
+def('showerC', '#dce8ee', { z: 8.5, light: true }); def('showerCL', '#a8c4d4', { flat: true }); def('vanityF', '#8a6a4c', { z: 6 });
 def('partition', '#c8b49a', { z: 6 }); def('partitionTop', '#dccab0', { z: 7, tone: 'l' }); def('stallFloor', '#d8d2c6', { z: 5, outline: false, shade: 0 });
 
 // ── Drawing into a piece's own buffer, in the room picture's pixels ──
@@ -132,7 +134,7 @@ function box(o, L, R, b, f, hp, top, front, shade = true) {
 
 // ── Furniture, by kind: its height, and how it's built ──
 // g: { L, R, b, f } its footprint in pixels; w, d: its size in metres; f: the item (from House.FURNITURE); rid: the room.
-const H = { bed: 0.5, table: 0.75, desk: 0.76, chair: 0.45, armchair: 0.45, bench: 0.45, shelves: 2.0, larder: 2.0, press: 1.9, wardrobe: 1.95, dresser: 1.9,
+const H = { vanity: 0.85, bed: 0.5, table: 0.75, desk: 0.76, chair: 0.45, armchair: 0.45, bench: 0.45, shelves: 2.0, larder: 2.0, press: 1.9, wardrobe: 1.95, dresser: 1.9,
   cabinet: 1.0, cupboard: 2.0, range: 0.9, sink: 0.9, worktop: 0.9, serving: 0.9, fire: 1.1, clock: 2.0, board: 1.7, hooks: 1.7, basin: 0.85, wc: 0.42,
   shower: 2.0, bath: 0.55, rail: 1.0, stall: 1.9, locker: 0.9, stool: 0.6, workbench: 0.9, rack: 1.8, horse: 0.7, stack: 0.6, copper: 0.9, mangle: 1.3, trough: 0.6,
   compost: 0.9, glass: 2.3, post: 1.9, line: 1.7, tree: 0 };
@@ -301,21 +303,48 @@ const BUILD = {
     o.rect(cx - 3, g.f - U(0.42) + 3, 6, U(0.42) - 3, M.porcelain);
     o.ellipse(cx, g.b + 5 - U(0.42) + (g.f - g.b - 5) / 2, (g.R - g.L) / 2, (g.f - g.b - 5) / 2 + 1, M.porcelainTop); o.ellipse(cx, g.b + 5 - U(0.42) + (g.f - g.b - 5) / 2, (g.R - g.L) / 2 - 2, (g.f - g.b - 5) / 2 - 1, M.water);
   },
-  // (a WC stall: partitions 1.9 m high, a door in its front; from above, the WC in it)
-  stall(o, g) {
-    const hp = g.hp, cx = (g.L + g.R) / 2, top = g.b - hp;
-    o.rect(g.L, g.f, g.R - g.L, 2, M.floorShade);
-    o.rect(g.L + 2, top + 2, g.R - g.L - 4, g.f - g.b - 2, M.stallFloor);
-    o.rect(cx - 4, top + 2, 8, 4, M.porcelain); o.ellipse(cx, top + 9, 4, 3, M.porcelainTop); o.ellipse(cx, top + 9, 2, 1.5, M.water);
-    o.rect(g.L, top, 3, g.f - g.b, M.partitionTop); o.rect(g.R - 3, top, 3, g.f - g.b, M.partitionTop);
-    o.rect(g.L, g.f - hp, g.R - g.L, hp, M.partition); o.rect(g.L, g.f - hp, g.R - g.L, 2, M.partitionTop);
-    o.rect(g.L + 3, g.f - hp + 5, g.R - g.L - 6, hp - 11, M.oak); o.rect(g.R - 8, g.f - hp / 2, 2, 3, M.chrome); o.rect(g.R - 9, g.f - hp + 9, 4, 2, M.ring);
+  stall(o, g, f) {
+    // (partitions 1.9 m high, standing 15 cm off the floor on their feet, a chrome headrail along the top; the door shut, a green
+    // VACANT by its handle, or (the first in a row) ajar into the stall, the WC inside seen through it)
+    const hp = g.hp, w = g.R - g.L, top = g.b - hp, gap = U(0.15), dep = g.f - g.b;
+    o.rect(g.L + 2, top + 2, w - 4, dep - 2, M.stallIn);
+    o.rect(g.L, top, 3, dep, M.partitionTop); o.rect(g.R - 3, top, 3, dep, M.partitionTop);
+    o.rect(g.L, g.f - gap, w, gap, M.stallIn); o.rect(g.L + 3, g.f - 2, w - 6, 2, M.floorShade);
+    for (const x of [g.L, g.R - 3]) { o.rect(x, g.f - hp, 3, hp - gap, M.partition); o.rect(x, g.f - gap, 3, gap, M.chrome); }
+    if (!f.ajar) {
+      o.rect(g.L + 3, g.f - hp + 2, w - 6, hp - gap - 2, M.stallDoor); o.rect(g.L + 3, g.f - hp + 2, w - 6, 1, M.partitionTop);
+      o.rect(g.R - 8, g.f - U(1.0), 3, 2, M.chrome); o.rect(g.R - 9, g.f - U(1.0) - 6, 4, 3, M.leaf);
+    } else {
+      // (the opening: the stall's tiled back wall and floor, the WC against the back, the door swung in on the left)
+      const oL = g.L + 9, oR = g.R - 3, cx = (oL + oR) / 2 + 1, fl = g.b + D(0.75);
+      o.rect(oL, g.f - hp + 2, oR - oL, g.b - (g.f - hp + 2), M.stallBack); o.rect(oL, g.b, oR - oL, g.f - gap - g.b, M.tile);
+      o.rect(cx - 5, g.b - U(0.85), 10, U(0.4), M.porcelain); o.rect(cx - 1, g.b - U(0.85) + 2, 3, 1, M.chrome);
+      o.rect(cx - 3, fl - U(0.42), 6, U(0.42), M.porcelain); o.ellipse(cx, fl - U(0.42), 6, 3, M.porcelainTop); o.ellipse(cx, fl - U(0.42), 4, 1.5, M.water);
+      o.rect(g.L + 3, g.f - hp + 2, 6, hp - gap - 2, M.stallDoor); o.rect(g.L + 8, g.f - hp + 2, 1, hp - gap - 2, M.partition);
+    }
+    o.rect(g.L, g.f - hp - 1, w, 2, M.chrome);
   },
-  shower(o, g) {
-    box(o, g.L, g.R, g.b, g.f, U(0.08), M.porcelainTop, M.porcelain);
-    o.rect(g.L, g.f - g.hp, 2, g.hp, M.chrome); o.rect(g.R - 2, g.f - g.hp, 2, g.hp, M.chrome); o.rect(g.L, g.f - g.hp, g.R - g.L, 2, M.chrome);
-    o.rect(g.L + 2, g.f - g.hp + 2, g.R - g.L - 4, g.hp - 6, M.screen, { empty: false });
-    o.rect((g.L + g.R) / 2 - 2, g.b - g.hp + 4, 5, 3, M.chrome);
+  // (a shower: its tray, a curtain on an L of rail 1.9 m up, drawn back to the wall it's against; the head on the wall)
+  shower(o, g, f, rid) {
+    const r = House.room(rid), west = Math.abs(f.x - r.x) < 0.1, east = Math.abs(f.x + f.w - r.x - r.w) < 0.1, back = Math.abs(f.y - r.y) < 0.1, rail = g.f - g.hp;
+    box(o, g.L, g.R, g.b, g.f, U(0.08), M.porcelainTop, M.porcelain); o.ellipse((g.L + g.R) / 2, (g.b + g.f) / 2 - U(0.08), 2, 1, M.chrome);
+    if (back) { const x = (g.L + g.R) / 2; o.rect(x, g.b - U(2.0), 2, U(1.1), M.chrome); o.rect(x - 3, g.b - U(2.0), 8, 3, M.chrome); }
+    else { const x = west ? g.L + 1 : g.R - 3, y = (g.b + g.f) / 2; o.rect(x, y - U(2.0), 2, U(1.1), M.chrome); o.rect(west ? x : x - 6, y - U(2.0), 8, 3, M.chrome); }
+    o.rect(g.L, rail, g.R - g.L, 2, M.chrome);
+    if (!west) o.rect(g.L, g.b - g.hp, 2, g.f - g.b, M.chrome);
+    if (!east) o.rect(g.R - 2, g.b - g.hp, 2, g.f - g.b, M.chrome);
+    const cw = Math.round((g.R - g.L) * 0.42), cx = east && !west ? g.R - cw - 1 : g.L + 1;   // (the curtain, half drawn, from the wall end)
+    o.rect(cx, rail + 2, cw, g.hp - 8, M.showerC); for (let x = cx + 2; x < cx + cw - 1; x += 4) o.rect(x, rail + 3, 1, g.hp - 10, M.showerCL);
+    for (let x = cx + 1; x < cx + cw; x += 4) o.rect(x, rail, 2, 3, M.chrome);   // (its rings)
+  },
+  // (basins along the wall: a counter at 85 cm, a cupboard under it, a bowl and a tap for each)
+  vanity(o, g, f) {
+    const n = Math.max(1, Math.round(Math.max(f.w, f.h) / 0.7)), along = f.h > f.w;
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.porcelainTop, M.vanityF);
+    for (let k = 0; k < n; k++) {
+      if (along) { const cy = g.b + (g.f - g.b) * (k + 0.5) / n - g.hp, cx = (g.L + g.R) / 2 - 1; o.ellipse(cx, cy, (g.R - g.L) / 2 - 4, 4, M.porcelain); o.ellipse(cx, cy, (g.R - g.L) / 2 - 6, 2, M.water); o.rect(g.R - 4, cy - 1, 3, 2, M.chrome); }
+      else { const cx = g.L + (g.R - g.L) * (k + 0.5) / n, cy = (g.b + g.f) / 2 - g.hp; o.ellipse(cx, cy, 6, 3, M.porcelain); o.ellipse(cx, cy, 4, 1.5, M.water); o.rect(cx - 1, g.b - g.hp - 3, 2, 4, M.chrome); }
+    }
   },
   bath(o, g) {
     box(o, g.L, g.R, g.b, g.f, g.hp, M.porcelainTop, M.porcelain);

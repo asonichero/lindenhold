@@ -84,7 +84,7 @@ function drawPlan() {
 
 const FCOL = { bed: '#8a7a9a', locker: '#6a5a4a', table: '#7a5a3a', bench: '#6a4a30', desk: '#7a5a3a', chair: '#6a4a30', armchair: '#7a4a4a', shelves: '#5a3e2a',
   rug: 'rgba(150,70,60,0.28)', wardrobe: '#5a4030', dresser: '#5a4030', range: '#3a3a3e', sink: '#8a9aa8', worktop: '#7a6a5a', larder: '#5a4030', basin: '#c8d0d8',
-  wc: '#d8dce0', shower: '#9ab8c8', bath: '#d8dce0', rail: '#8a8a8a', cabinet: '#4a2e22', stool: '#6a4a30', fire: '#a8503a', clock: '#5a3a2a', board: '#c8b890',
+  wc: '#d8dce0', stall: '#c8b49a', vanity: '#8a6a4c', shower: '#9ab8c8', bath: '#d8dce0', rail: '#8a8a8a', cabinet: '#4a2e22', stool: '#6a4a30', fire: '#a8503a', clock: '#5a3a2a', board: '#c8b890',
   hooks: '#8a7a6a', stand: '#6a5a4a', serving: '#6a4a30', trough: '#7a8a8a', glass: 'rgba(170,210,200,0.35)', compost: '#4a3a2a', workbench: '#7a5a3a',
   rack: '#5a4a3a', horse: '#7a5a3a', stack: '#8a6a4a', press: '#5a4030', tree: '#2e5a2a' };
 function drawFurniture() {

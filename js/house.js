@@ -159,8 +159,10 @@ const F = (kind, x, y, w, h, label, o) => Object.assign({ kind, x, y, w, h, labe
 const chair = (x, y, face, label) => F('chair', x, y, 0.5, 0.5, label, { face });
 const dorm = () => [[1.2, 3.8, 6.4].flatMap(y => [F('bed', 0, y, 2.0, 0.95), F('locker', 0, y + 1.1, 0.45, 0.45), F('bed', 8.0, y, 2.0, 0.95), F('locker', 9.55, y + 1.1, 0.45, 0.45)]),
   F('wardrobe', 2.4, 0, 1.8, 0.6, 'wardrobes'), F('wardrobe', 5.8, 0, 1.8, 0.6), F('table', 4.2, 3.8, 1.6, 1.1)].flat();
-const washroom = () => [F('stall', 1.4, 0, 0.95, 1.4, 'WC'), F('stall', 2.45, 0, 0.95, 1.4, 'WC'), F('shower', 0, 1.6, 1.0, 1.0, 'shower'), F('shower', 0, 2.7, 1.0, 1.0, 'shower'),
-  F('basin', 3.55, 1.8, 0.45, 0.5), F('basin', 3.55, 2.5, 0.45, 0.5), F('basin', 3.55, 3.2, 0.45, 0.5), F('bath', 3.25, 5.0, 0.75, 1.7, 'bath')];
+// (the dorm bathrooms: two WC stalls on the back wall beside the door, the first ajar; two showers on the west wall; the basins, three
+// in a counter along the east wall; the bath further down it)
+const washroom = () => [F('stall', 1.45, 0, 1.0, 1.4, 'WC', { ajar: true }), F('stall', 2.5, 0, 1.0, 1.4, 'WC'), F('shower', 0, 1.7, 1.0, 1.0, 'shower'), F('shower', 0, 2.8, 1.0, 1.0, 'shower'),
+  F('vanity', 3.45, 1.8, 0.55, 2.1, 'basins'), F('bath', 3.25, 5.0, 0.75, 1.7, 'bath')];
 const FURNITURE = {
   scullery: [F('copper', 0.3, 0, 1.1, 1.1, 'copper'), F('sink', 1.8, 0, 2.2, 0.7, 'sinks'), F('rack', 0, 1.5, 0.6, 1.8, 'drying rack'), F('shelves', 0, 3.8, 0.5, 2.6, 'linen'),
     F('mangle', 2.6, 2.4, 0.9, 0.9, 'mangle'), F('table', 1.4, 4.3, 1.8, 0.7, 'ironing')],
@@ -180,7 +182,7 @@ const FURNITURE = {
     F('armchair', 1.4, 5.0, 0.8, 0.8, null, { face: 'left' }), F('armchair', 1.4, 6.3, 0.8, 0.8, null, { face: 'left' }), F('armchair', 2.9, 5.6, 0.8, 0.8, null, { face: 'left' }),
     F('desk', 9.3, 5.0, 0.7, 1.4, 'catalogue'), chair(8.6, 5.45, 'right')],
   bootroom: [F('bench', 0.6, 0, 3.4, 0.45, 'boot bench'), F('hooks', 4.2, 0, 2.2, 0.1), F('basin', 6.6, 0, 0.5, 0.45), F('basin', 7.2, 0, 0.5, 0.45),
-    F('stall', 7.95, 0, 1.0, 1.4, 'WC'), F('stall', 9.0, 0, 1.0, 1.4, 'WC')],
+    F('stall', 7.95, 0, 1.0, 1.4, 'WC', { ajar: true }), F('stall', 9.0, 0, 1.0, 1.4, 'WC')],
   // (outdoors: written where they stand)
   yard: [F('trough', 5.5, 18, 1.8, 0.7, 'pump'), F('bench', 25, 18, 2.0, 0.45)],
   garden: [F('bed', 1.0, 22.3, 5.0, 1.0, 'veg'), F('bed', 1.0, 24.0, 5.0, 1.0, 'veg'), F('bed', 1.0, 25.7, 5.0, 1.0, 'veg'), F('glass', 7.5, 24.4, 3.5, 2.8, 'glasshouse'),
