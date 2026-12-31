@@ -43,7 +43,7 @@ function create(o = {}) {
   const S = { seed, grow: o.grow !== false, rng: rng.state, t: CLOCK.dayStart, day: 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [],
     guests: [], player: { x: 26, y: 20, room: 'hall', path: [], busy: null, sightAt: 0, asleep: false },
     queues: { warden: [] }, ledger: [], deferred: [], phone: [], phase: null, intake: 0, book: [], appts: [], rota: [], rotaNext: 0, reported: true,
-    steward: { on: false, who: 'A', x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom', path: [], plan: [], task: null, answer: null, doing: 'asleep (off duty by day)' },
+    steward: { on: false, who: 'A', x: House.STEWARD_BED.x, y: House.STEWARD_BED.y, room: 'stewardRoom', path: [], plan: [], task: null, answer: null, doing: 'asleep (off duty by day)' },
     cook: { on: false, who: 'cook', away: false, x: House.COOK_SPOT.x, y: House.COOK_SPOT.y, room: 'cookRoom', path: [], plan: [], task: null, doing: 'asleep' },
     deputy: { on: false, busy: null, x: House.IRON_GATE.x + 1.2, y: House.IRON_GATE.y, room: 'sideyard', path: [], goal: null, nextMove: 0 }, offMode: o.offMode || 'skip' };
   S.player.who = 'warden';
@@ -503,7 +503,7 @@ function decideFor(S, g) {
   const c = caseOf(g); if (!c) return 'word';
   if (c.band === 0) return 'word';
   if (c.band === 1) return g.stats.defiance > 0.5 ? 'corner' : 'lines';
-  if (c.band === 2) return g.stats.trust > 0.6 && g.stats.defiance < 0.35 ? 'chore' : 'spank';
+  if (c.band === 2) return 'spank';   // (a Moderate: a spanking)
   return 'spank';
 }
 // A job of yours done: a firm word judged, the conversation over (to the decision), aftercare over (corner time begun), or a correction ended.
@@ -1178,7 +1178,7 @@ function rise(S, r) {
 // The Night Steward goes off duty (and to bed, or home).
 function offDuty(S, r) {
   if (S.steward.task && S.steward.task.kind === 'report' && !S.reported && wardenOn(S)) deliverBook(S, 'desk');
-  Object.assign(S.steward, { on: false, asleep: false, task: null, answer: null, path: [], x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom', doing: 'asleep (off duty by day)' });
+  Object.assign(S.steward, { on: false, asleep: false, task: null, answer: null, path: [], x: House.STEWARD_BED.x, y: House.STEWARD_BED.y, room: 'stewardRoom', doing: 'asleep (off duty by day)' });
 }
 // 07:00: the day turns: last night found out, the day's figures kept, departures and arrivals. (The muster has its own time.)
 function morning(S, r) {

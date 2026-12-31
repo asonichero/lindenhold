@@ -41,7 +41,7 @@ there first), and `?adult` (skips the 18+ notice). `node tools/shot.js "<page>" 
 | `js/sim.js` | The simulation: temptation, breaches, catching, markers, your commands, the bracelets, the Night Steward, the bench, lunch, 18:00, 19:00, the Reckoning, lights out, evidence and confession by morning, leaving and moving on |
 | `js/bot.js` | A Warden played by a bot: balanced, sender, dealer, smacker, lax |
 | `play.html`, `js/ui/game.js`, `css/play.css` | The game: the room you're in at Subbi's scale (`js/ui/art.js`; the view 16 m wide and as tall as your study, a bigger room scrolling, a smaller one in black; outdoors one view, the house and barn under their roofs); your tablet (pages, bracelets, the bench, today, the rota, guests' files, standing), which pauses the clock; conversations at the correction speed; Subbi's scene in the room's setting; asleep or away, the clock jumps and the tablet has the summary. `?seed=`, `?off=skip\|roam`, `?adult` |
-| `js/ui/art.js` | The house drawn as Subbi draws its flat: a 3/4 view, 3 cm a pixel across and upright, 5 cm into the room; the back wall upright with its doors and windows, and what hangs on it; the side and front walls a trim; furniture at its real size, built from Subbi's pixel materials, a top and a front each, sorted by depth with the figures (chairs side on but in the refectory; the WCs in the dorm bathrooms and boot room in stalls); the stairs one flight, climbed up the picture in the stairwell and out of the well on the landing; outdoors, the walls, the garden gate, trees and buildings standing up (a building you're behind is seen through) |
+| `js/ui/art.js` | The house drawn as Subbi draws its flat: a 3/4 view, 3 cm a pixel across and upright, 5 cm into the room; the back wall upright with its doors and windows, and what hangs on it; the side and front walls a trim; furniture at its real size, built from Subbi's pixel materials, a top and a front each, sorted by depth with the figures (chairs side on but in the refectory; the WCs in the dorm bathrooms and boot room in stalls, one ajar; curtained showers; a basin counter); windows and pictures in the back wall's free stretches (never behind a wardrobe or a door); the stairs two flights turning at a half-landing in the stairwell's north-west corner, drawn as a height field, walked up into the well on the landing; outdoors, the walls, the garden gate, trees and buildings standing up (a building you're behind is seen through) |
 | `map.html` | The same view with nobody in it, no clock and no tablet: the house and grounds to walk round (click or WASD, doorways' signs, the stairs) |
 | `debug.html`, `js/ui/debug.js` | The top-down view, with Subbi's room sprites and, for your own corrections, Subbi's correction scene |
 
@@ -374,3 +374,23 @@ twelve extra chores; and appointments that open with a conversation and a decisi
 - **The cook is a second pair of eyes** in the kitchen, scullery and refectory, and fills the afternoon slots.
 - **Appointments mostly end in something other than a spanking** for a Light, and in a spanking for a Moderate from
   anyone defiant, which is the usual the bot plays.
+
+## Round 11: a standing in the mid-70s
+
+What changed: a punishment set counts as much as answering on the day (`TUNING.answer.sanction` 0.8 → 1.0); the Deputy
+is a band out a tenth of the time, not three tenths (`STAFF.deputySlip` 0.3 → 0.1); the balanced Warden gives a spanking
+for any Moderate (it gave a chore to the trusting and compliant); habit builds a little faster (`TUNING.habit` 0.6 → 0.65).
+
+56 days × 4 seeds, per day (before → now, the house re-laid at 70% in between):
+
+| | balanced | sender | dealer | smacker | lax |
+|---|---|---|---|---|---|
+| Breaches | 15.2 → 14.0 | 13.9 | 13.1 | 135 | 57 |
+| Undisciplined | 0.08 → 0.05 | 0.16 | 0.08 | 6.3 | 5.1 |
+| Fair | 8.1 → 7.7 | 9.6 | 9.1 | 6.3 | 1.0 |
+| Standing, last week | 71.9 → 76 | 70.2 | 76.5 | 22.3 | 24 |
+| Trust at the end | 0.98 → 0.99 | 0.96 | 0.95 | 0.29 | 0.34 |
+
+- **Balanced play lands at 76**, the "75ish" asked for. A hundred isn't reachable: some breaches are never seen, and
+  standing counts the day's breaches as well as habit; near-perfect play tops out in the high 80s.
+- **Smacking everything, or letting things slide, sinks the house**: breaches climb past fifty a day and trust goes.

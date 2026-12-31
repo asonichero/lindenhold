@@ -148,7 +148,9 @@ const BENCH_SPOT = Object.assign(L('stairs', 5.5, 3.5), { room: 'stairs' });
 const SUITE = Object.assign(L('study', 6.85, 2.5), { room: 'study', pose: 'sit', facing: 'left' }), SUITE_GUEST = Object.assign(L('study', 5.2, 3.95), { room: 'study', facing: 'back' });
 const BED = Object.assign(L('bedroom', 5.2, 1.0), { room: 'bedroom', pose: 'lie' });
 // The staff's own places: the Night Steward's desk (their tablet) and the cook's armchair.
-const STEWARD_SPOT = Object.assign(L('stewardRoom', 2.95, 4.75), { room: 'stewardRoom' }), COOK_SPOT = Object.assign(L('cookRoom', 1.4, 4.0), { room: 'cookRoom' });
+// (each in their own chair; the Night Steward, off duty by day, asleep in bed)
+const STEWARD_SPOT = Object.assign(L('stewardRoom', 2.95, 4.25), { room: 'stewardRoom' }), COOK_SPOT = Object.assign(L('cookRoom', 0.6, 4.05), { room: 'cookRoom' });
+const STEWARD_BED = Object.assign(L('stewardRoom', 0.5, 1.0), { room: 'stewardRoom' });
 // Each dorm's bathroom.
 const BATH_OF = { dormA: 'bathA', dormB: 'bathB' };
 // ── Furniture: [kind, x, y, w, h, label?] in metres, from the room's own north-west corner (a 'tree' is a circle at x, y of diameter w,
@@ -161,12 +163,12 @@ const dorm = () => [[1.2, 3.8, 6.4].flatMap(y => [F('bed', 0, y, 2.0, 0.95), F('
   F('wardrobe', 2.4, 0, 1.8, 0.6, 'wardrobes'), F('wardrobe', 5.8, 0, 1.8, 0.6), F('table', 4.2, 3.8, 1.6, 1.1)].flat();
 // (the dorm bathrooms: two WC stalls on the back wall beside the door, the first ajar; two showers on the west wall; the basins, three
 // in a counter along the east wall; the bath further down it)
-const washroom = () => [F('stall', 1.45, 0, 1.0, 1.4, 'WC', { ajar: true }), F('stall', 2.5, 0, 1.0, 1.4, 'WC'), F('shower', 0, 1.7, 1.0, 1.0, 'shower'), F('shower', 0, 2.8, 1.0, 1.0, 'shower'),
+const washroom = () => [F('stall', 1.45, 0, 1.0, 1.4, 'WC', { ajar: true }), F('stall', 2.5, 0, 1.0, 1.4, 'WC'), F('shower', 0, 2.6, 1.0, 1.0, 'shower'), F('shower', 0, 3.7, 1.0, 1.0, 'shower'),
   F('vanity', 3.45, 1.8, 0.55, 2.1, 'basins'), F('bath', 3.25, 5.0, 0.75, 1.7, 'bath')];
 const FURNITURE = {
   scullery: [F('copper', 0.3, 0, 1.1, 1.1, 'copper'), F('sink', 1.8, 0, 2.2, 0.7, 'sinks'), F('rack', 0, 1.5, 0.6, 1.8, 'drying rack'), F('shelves', 0, 3.8, 0.5, 2.6, 'linen'),
-    F('mangle', 2.6, 2.4, 0.9, 0.9, 'mangle'), F('table', 1.4, 4.3, 1.8, 0.7, 'ironing')],
-  kitchen: [F('range', 0.5, 0, 2.4, 0.9, 'range'), F('sink', 3.3, 0, 1.6, 0.7, 'sink'), F('worktop', 5.3, 0, 3.4, 0.7), F('larder', 9.2, 0.8, 0.8, 2.6, 'larder'),
+    F('mangle', 3.6, 1.6, 0.9, 0.9, 'mangle'), F('basket', 3.95, 2.75, 0.55, 0.45, 'laundry'), F('table', 1.4, 4.3, 1.8, 0.7, 'ironing')],
+  kitchen: [F('pans', 0.6, 0, 2.2, 0.05), F('range', 0.5, 0, 2.4, 0.9, 'range'), F('sink', 3.3, 0, 1.6, 0.7, 'sink'), F('worktop', 5.3, 0, 3.4, 0.7), F('larder', 9.2, 0, 0.8, 2.6, 'larder'),
     F('dresser', 0, 1.6, 0.5, 2.6), F('table', 2.6, 3.0, 3.4, 1.1, 'kitchen table'), chair(6.2, 3.3, 'left', 'kitchen chair')],
   // (the stairs: solid, but for their foot)
   stairs: [F('stair', 0.1, 0.1, 1.6, 4.4, 'stairs'), F('stair', 1.7, 0.1, 2.8, 1.0)],
@@ -176,7 +178,7 @@ const FURNITURE = {
   refectory: [F('bench', 1.5, 1.3, 7, 0.4), F('table', 1.5, 1.8, 7, 0.9, 'long table'), F('bench', 1.5, 2.8, 7, 0.4), F('bench', 1.5, 4.5, 7, 0.4), F('table', 1.5, 5.0, 7, 0.9, 'long table'),
     F('bench', 1.5, 6.0, 7, 0.4), F('table', 2.0, 8.2, 6.0, 0.9, 'top table'), ...[2.6, 4.0, 5.4, 6.8].map(x => chair(x, 9.2, 'back')), chair(8.2, 8.4, 'left'),
     F('dresser', 9.5, 1.0, 0.5, 3.0), F('serving', 0, 7.0, 0.6, 2.5)],
-  hall: [F('board', 0.2, 0, 1.1, 0.05, 'timetable'), F('table', 3.0, 0, 2.0, 0.5, 'hall table'), chair(5.3, 0.1, 'left'), F('clock', 6.9, 0, 0.5, 0.45, 'clock'), F('rug', 1.5, 3.0, 5.0, 6.0)],
+  hall: [F('board', 0.2, 0, 1.1, 0.05, 'timetable'), F('table', 3.0, 0, 2.0, 0.5, 'hall table'), chair(5.3, 0.1, 'left'), F('clock', 6.9, 0, 0.5, 0.45, 'clock'), F('plant', 7.45, 0.05, 0.5, 0.5), F('stand', 0, 1.5, 0.5, 0.5, 'hall stand'), F('rug', 1.5, 3.0, 5.0, 6.0)],
   library: [F('shelves', 0.6, 0, 8.8, 0.45), F('shelves', 9.55, 0.9, 0.45, 3.6), F('fire', 0, 4.0, 0.5, 1.8, 'fireplace'), F('table', 2.6, 1.5, 0.9, 2.2, 'reading table'),
     F('table', 5.4, 1.5, 0.9, 2.2, 'reading table'), ...[1.8, 2.9].flatMap(y => [chair(2.0, y, 'right'), chair(3.6, y, 'left'), chair(4.8, y, 'right'), chair(6.4, y, 'left')]),
     F('armchair', 1.4, 5.0, 0.8, 0.8, null, { face: 'left' }), F('armchair', 1.4, 6.3, 0.8, 0.8, null, { face: 'left' }), F('armchair', 2.9, 5.6, 0.8, 0.8, null, { face: 'left' }),
@@ -210,7 +212,7 @@ for (const [id, items] of Object.entries(FURNITURE)) for (const f of items) { if
 // doors, and the staircase joins its foot to its head (walked: FLIGHT_COST metres). A route is A* over the grid, pulled tight (straight where nothing's
 // in the way), as [{x, y, room, stair?}]. A point on a piece of furniture (a seat, a bed) is reached from the nearest open cell. ──
 const CELL = 0.5, GW = 150, GH = 62, N = GW * GH;
-const NONSOLID = { rug: 1, glass: 1, line: 1, board: 1, hooks: 1 };
+const NONSOLID = { rug: 1, glass: 1, line: 1, board: 1, hooks: 1, pans: 1 };
 const cellOf = (x, y) => Math.min(GW - 1, Math.max(0, Math.floor(x / CELL))) + GW * Math.min(GH - 1, Math.max(0, Math.floor(y / CELL)));
 const cx = c => (c % GW + 0.5) * CELL, cy = c => (Math.floor(c / GW) + 0.5) * CELL;
 const ROOM_IX = Object.fromEntries(ROOMS.map((r, i) => [r.id, i + 1]));
@@ -448,7 +450,8 @@ const useById = Object.fromEntries(USES.map(u => [u.id, u]));
 const DUTY_ROOMS = ROOMS.filter(r => r.duty).map(r => r.id);
 const HIDES = ['barn', 'orchard', 'landing', 'passage', 'dormA', 'dormB', 'bathA', 'bathB', 'bootroom'];
 
-const api = { HX, IRON_GATE, STEWARD_SPOT, COOK_SPOT, STAIR, stairHeight, FLIGHT_COST, openNear, stairLift, OUTDOORS, BOUNDS, STATIONS, stationFor, USES, usesIn, useById, CORNERS, isOpen, nearestOpen, CELL, BATH_OF, FURNITURE, ROOMS, DOORS, STAIRS, STAIR_FOOT, STAIR_HEAD, UP_X, room, at, route, dist, spot, sees, BENCH, BENCHES, WALL, BENCH_SPOT, SUITE, SUITE_GUEST, BED, DUTY_ROOMS, HIDES, rooms };
+const solid = (x, y, pad = 0) => solidAt(x, y, pad);
+const api = { HX, IRON_GATE, STEWARD_SPOT, STEWARD_BED, COOK_SPOT, solid, STAIR, stairHeight, FLIGHT_COST, openNear, stairLift, OUTDOORS, BOUNDS, STATIONS, stationFor, USES, usesIn, useById, CORNERS, isOpen, nearestOpen, CELL, BATH_OF, FURNITURE, ROOMS, DOORS, STAIRS, STAIR_FOOT, STAIR_HEAD, UP_X, room, at, route, dist, spot, sees, BENCH, BENCHES, WALL, BENCH_SPOT, SUITE, SUITE_GUEST, BED, DUTY_ROOMS, HIDES, rooms };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.House = api;
 })(typeof window !== 'undefined' ? window : globalThis);

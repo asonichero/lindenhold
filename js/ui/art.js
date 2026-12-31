@@ -70,6 +70,10 @@ def('pit', '#1e1614', { z: 1, outline: false, shade: 0 }); def('pitWall', '#4a3a
 def('stringer', '#9a7050', { z: 5, outline: false, shade: 0 }); def('runnerD', '#5a3040', { z: 1.3, outline: false, shade: 0 }); def('nosing', '#c89a6a', { z: 5.5, outline: false, shade: 0 }); def('nosingD', '#7a5a40', { z: 1.3, outline: false, shade: 0 });
 def('stallDoor', '#b9a78c', { z: 6.5 }); def('stallIn', '#9a9284', { z: 5, outline: false, shade: 0 }); def('stallBack', '#d0cabe', { z: 5.2, outline: false, shade: 0 });
 def('showerC', '#dce8ee', { z: 8.5, light: true }); def('showerCL', '#a8c4d4', { flat: true }); def('vanityF', '#8a6a4c', { z: 6 });
+def('pictureF', '#b8904a', { z: 3 }); def('pictureD', '#5a3e2a', { z: 3 }); def('canvasSky', '#a8c8d8', { flat: true }); def('canvasHill', '#6a8a5a', { flat: true }); def('canvasHill2', '#4e6e48', { flat: true });
+def('canvasDark', '#4a3a3a', { flat: true }); def('canvasFace', '#d8b090', { flat: true }); def('canvasCoat', '#3a3048', { flat: true }); def('pot', '#3a3a40', { z: 9 }); def('potTop', '#5a5a62', { z: 10, tone: 'l' });
+def('copperPan', '#c07848', { z: 4 }); def('leafD', '#3e6a34', { z: 7 }); def('leafL', '#5e9a4a', { z: 8, light: true }); def('terracotta', '#b0603e', { z: 6 }); def('wicker', '#c8a468', { z: 6 }); def('wickerTop', '#d8b878', { z: 7, tone: 'l' });
+def('boot', '#3a2a22', { z: 3 }); def('bootL', '#5a4032', { z: 3.5 }); def('umbrella', '#2e3a4e', { z: 8 });
 def('partition', '#c8b49a', { z: 6 }); def('partitionTop', '#dccab0', { z: 7, tone: 'l' }); def('stallFloor', '#d8d2c6', { z: 5, outline: false, shade: 0 });
 
 // ── Drawing into a piece's own buffer, in the room picture's pixels ──
@@ -134,14 +138,15 @@ function box(o, L, R, b, f, hp, top, front, shade = true) {
 
 // ── Furniture, by kind: its height, and how it's built ──
 // g: { L, R, b, f } its footprint in pixels; w, d: its size in metres; f: the item (from House.FURNITURE); rid: the room.
-const H = { vanity: 0.85, bed: 0.5, table: 0.75, desk: 0.76, chair: 0.45, armchair: 0.45, bench: 0.45, shelves: 2.0, larder: 2.0, press: 1.9, wardrobe: 1.95, dresser: 1.9,
+const H = { vanity: 0.85, plant: 1.0, stand: 1.8, basket: 0.55, mangle: 1.1, bed: 0.5, table: 0.75, desk: 0.76, chair: 0.45, armchair: 0.45, bench: 0.45, shelves: 2.0, larder: 2.0, press: 1.9, wardrobe: 1.95, dresser: 1.9,
   cabinet: 1.0, cupboard: 2.0, range: 0.9, sink: 0.9, worktop: 0.9, serving: 0.9, fire: 1.1, clock: 2.0, board: 1.7, hooks: 1.7, basin: 0.85, wc: 0.42,
   shower: 2.0, bath: 0.55, rail: 1.0, stall: 1.9, locker: 0.9, stool: 0.6, workbench: 0.9, rack: 1.8, horse: 0.7, stack: 0.6, copper: 0.9, mangle: 1.3, trough: 0.6,
   compost: 0.9, glass: 2.3, post: 1.9, line: 1.7, tree: 0 };
 const BLANK = { white: 1 };
 function build(f, rid, toPx) {
   const k = f.kind;
-  if (k === 'rug' || k === 'stair' || k === 'well' || k === 'board' || k === 'hooks') return null;
+  if (k === 'tree') f = Object.assign({}, f, { x: f.x - f.w / 2, y: f.y - f.h / 2 });   // (a tree: written by its trunk)
+  if (k === 'rug' || k === 'stair' || k === 'well' || k === 'board' || k === 'hooks' || k === 'pans') return null;
   const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h), hp = U(H[k] == null ? 0.8 : H[k]), w = R - L;
   const pad = 4, top = b - hp - (k === 'tree' ? U(4.2) : k === 'chair' || k === 'armchair' ? U(0.55) : k === 'bed' ? U(0.5) : 8);
   // (a chair facing north: its back, on the near side, is in front of whoever sits in it, so it's a piece of its own)
@@ -225,6 +230,7 @@ const BUILD = {
     const long = g.R - g.L > g.f - g.b;
     if (long) for (const x of [g.L + 2, g.R - 5]) o.rect(x, g.f - s + 3, 3, s - 3, t[1]);
     else for (const y of [g.b + 2, g.f - 1]) o.rect(g.L + 1, y - s + 3, g.R - g.L - 2, s - 3, t[1]);
+    if (rid === 'bootroom' && long) for (let x = g.L + 8, i = 0; x < g.R - 12; x += 15, i++) if (i % 4 !== 2) { o.rect(x, g.f - 9, 4, 9, i % 2 ? M.boot : M.bootL); o.rect(x + 5, g.f - 9, 4, 9, i % 2 ? M.boot : M.bootL); o.rect(x, g.f - 2, 11, 2, M.boot); }   // (boots under it)
     box(o, g.L, g.R, g.b, g.f, s, t[0], null, false); o.rect(g.L, g.f - s, g.R - g.L, 3, t[1]);
   },
   shelves(o, g, f) {
@@ -258,6 +264,7 @@ const BUILD = {
     for (let x = g.L + 6; x < g.R - 6; x += 14) { o.ellipse(x + 3, g.b - g.hp + (g.f - g.b) / 2, 4, 2, M.ring); }
     const fr = g.f - g.hp; o.rect(g.L + 4, fr + 6, (g.R - g.L) / 2 - 6, g.hp - 12, M.iron); o.rect(g.L + (g.R - g.L) / 2 + 2, fr + 6, (g.R - g.L) / 2 - 6, g.hp - 12, M.iron);
     o.rect(g.L + 4, fr + 3, g.R - g.L - 8, 2, M.metal); o.rect(g.L + 6, fr + g.hp - 12, 6, 3, M.fire);
+    const ty = g.b - g.hp + (g.f - g.b) / 2; o.rect(g.L + 6, ty - 9, 12, 9, M.pot); o.ellipse(g.L + 12, ty - 9, 6, 2, M.potTop); o.rect(g.L + 34, ty - 7, 10, 7, M.copperPan); o.rect(g.L + 44, ty - 6, 8, 2, M.iron);   // (a stockpot, a pan)
   },
   sink(o, g) {
     box(o, g.L, g.R, g.b, g.f, g.hp, M.counter, M.cabinet);
@@ -370,10 +377,32 @@ const BUILD = {
     o.rect(g.L + 1, g.f - g.hp, g.R - g.L - 2, g.hp, M.brick); o.ellipse(cx, g.b - g.hp + (g.f - g.b) / 2, rx, (g.f - g.b) / 2, M.copperTop); o.ellipse(cx, g.b - g.hp + (g.f - g.b) / 2, rx - 4, (g.f - g.b) / 2 - 3, M.water);
     o.rect(cx - 4, g.f - 10, 8, 6, M.soot); o.rect(cx - 2, g.f - 9, 4, 3, M.fire);
   },
+  // (a mangle: an iron frame, two wooden rollers one over the other, the big wheel at the side and its handle, a tub under)
   mangle(o, g) {
-    for (const x of [g.L + 2, g.R - 5]) o.rect(x, g.f - g.hp, 3, g.hp, M.iron);
-    o.rect(g.L + 2, g.f - g.hp + 8, g.R - g.L - 4, 5, M.pine); o.rect(g.L + 2, g.f - g.hp + 14, g.R - g.L - 4, 5, M.pine);
-    o.ellipse(g.R + 1, g.f - g.hp + 10, 5, 5, M.iron); o.rect(g.L + 4, g.f - 8, g.R - g.L - 8, 3, M.iron);
+    const t = g.f - g.hp;
+    o.rect(g.L + 3, g.f - U(0.45), g.R - g.L - 6, U(0.35), M.wicker); o.rect(g.L + 3, g.f - U(0.45), g.R - g.L - 6, 2, M.wickerTop);
+    for (const x of [g.L + 2, g.R - 5]) { o.rect(x, t, 3, g.hp, M.iron); o.rect(x - 1, g.f - 2, 5, 2, M.iron); }
+    o.rect(g.L + 2, t - 2, g.R - g.L - 4, 3, M.iron);
+    o.rect(g.L + 5, t + 4, g.R - g.L - 10, 6, M.pine); o.rect(g.L + 5, t + 11, g.R - g.L - 10, 6, M.pine); o.rect(g.L + 5, t + 4, g.R - g.L - 10, 1, M.white);
+    const wx = g.R - 3, wy = t + 10; o.ellipse(wx, wy, 9, 9, M.iron); o.ellipse(wx, wy, 6, 6, M.floorShade); o.rect(wx - 1, wy - 8, 2, 16, M.iron); o.rect(wx - 8, wy - 1, 16, 2, M.iron); o.rect(wx + 6, wy - 12, 2, 5, M.wood);
+  },
+  // (a potted plant: a terracotta pot, leaves fanning up)
+  plant(o, g) {
+    const cx = (g.L + g.R) / 2, pf = g.f - 2;
+    o.rect(g.L + 2, g.f, g.R - g.L - 4, 2, M.floorShade); o.rect(cx - 5, pf - 10, 10, 10, M.terracotta); o.rect(cx - 6, pf - 12, 12, 3, M.terracotta);
+    for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.38, L = 18 + (i % 2) * 6; o.line(cx, pf - 12, cx + Math.cos(a) * L * 0.7, pf - 12 + Math.sin(a) * L, i % 2 ? M.leafL : M.leafD); o.ellipse(cx + Math.cos(a) * L * 0.7, pf - 12 + Math.sin(a) * L, 3, 2, i % 2 ? M.leafL : M.leafD); }
+  },
+  // (a hall stand: a post with coats on its pegs, umbrellas in the pot at its foot)
+  stand(o, g) {
+    const cx = (g.L + g.R) / 2, top = g.f - U(1.8);
+    o.rect(g.L + 2, g.f, g.R - g.L - 4, 2, M.floorShade); o.rect(cx - 1, top, 3, U(1.8), M.woodD); o.rect(cx - 6, top + 2, 13, 2, M.woodD);
+    o.rect(cx - 7, top + 4, 6, U(0.9), M.coat1); o.rect(cx + 2, top + 4, 6, U(0.8), M.coat2);
+    o.rect(cx - 6, g.f - 12, 12, 12, M.iron); for (const dx of [-3, 0, 3]) o.rect(cx + dx, g.f - 22, 2, 11, M.umbrella);
+  },
+  // (a laundry basket, heaped)
+  basket(o, g) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.wickerTop, M.wicker); for (let x = g.L + 2; x < g.R - 2; x += 4) o.rect(x, g.f - g.hp + 2, 1, g.hp - 3, M.wood);
+    o.ellipse((g.L + g.R) / 2, g.b - g.hp + 2, (g.R - g.L) / 2 - 2, 5, M.cloth1); o.ellipse((g.L + g.R) / 2 + 3, g.b - g.hp, 5, 3, M.cloth2);
   },
   trough(o, g) {
     box(o, g.L, g.R, g.b, g.f, g.hp, M.stoneBTop, M.stoneB); o.rect(g.L + 3, g.b - g.hp + 2, g.R - g.L - 6, g.f - g.b - 4, M.water);
@@ -442,6 +471,18 @@ function paintWall(P, r, w) {
 // (windows: on the back wall where it's the house's outside wall, the north)
 const outsideBack = r => r.y < 0.5;
 function window_(P, x) { P.rect(x, 12, 34, 34, M.frame); P.rect(x + 3, 15, 28, 28, M.glass); P.rect(x + 16, 15, 2, 28, M.frame); P.rect(x + 3, 28, 28, 2, M.frame); P.rect(x - 2, 45, 38, 3, M.frame); P.rect(x - 4, 10, 6, 37, M.curtain); P.rect(x + 32, 10, 6, 37, M.curtain); }
+// (a picture: a landscape, a portrait or a seascape-ish view, in a gilt or a dark frame)
+function picture_(P, cx, kind) {
+  const w = kind === 1 ? 18 : 26, hh = kind === 1 ? 24 : 18, x = cx - w / 2, y = 18;
+  P.rect(x - 2, y - 2, w + 4, hh + 4, kind === 2 ? M.pictureD : M.pictureF);
+  if (kind === 1) { P.rect(x, y, w, hh, M.canvasDark); P.ellipse(cx, y + 9, 4, 5, M.canvasFace); P.rect(cx - 6, y + 15, 12, hh - 15, M.canvasCoat); }
+  else {   // (two hills, row by row, kept inside the canvas)
+    P.rect(x, y, w, hh, M.canvasSky);
+    for (const [hx, rx, ry, m] of [[x + w * 0.3, w * 0.45, hh * 0.55, M.canvasHill], [x + w * 0.8, w * 0.4, hh * 0.4, M.canvasHill2]])
+      for (let yy = Math.ceil(y + hh - ry); yy < y + hh; yy++) { const t = (y + hh - yy) / ry, half = rx * Math.sqrt(Math.max(0, 1 - t * t)), a = Math.max(x, Math.round(hx - half)), z = Math.min(x + w, Math.round(hx + half)); if (z > a) P.rect(a, yy, z - a, 1, m); }
+  }
+  P.rect(cx - 1, y - 6, 2, 4, M.pictureD);
+}
 const roomCache = new Map();
 function room(id) {
   if (roomCache.has(id)) return roomCache.get(id);
@@ -466,16 +507,31 @@ function room(id) {
     stairField((x, y, hh, m) => P.rect(x, y, 1, hh, m, { clip }), toPx, toM, f.x - House.UP_X, f.x + f.w - House.UP_X, House.UP_X, House.STAIR.rise, true);
   }
   // (what hangs on the back wall: the timetable, the coat hooks)
-  for (const f of House.FURNITURE[id] || []) if ((f.kind === 'board' || f.kind === 'hooks') && Math.abs(f.y - r.y) < 0.2) {
+  for (const f of House.FURNITURE[id] || []) if ((f.kind === 'board' || f.kind === 'hooks' || f.kind === 'pans') && Math.abs(f.y - r.y) < 0.2) {
     const [L] = toPx(f.x, 0), [R] = toPx(f.x + f.w, 0);
     if (f.kind === 'board') { P.rect(L, WALL - U(1.75), R - L, U(1.0), M.cork); for (let x = L + 3; x < R - 7; x += 10) for (let y = WALL - U(1.75) + 3; y < WALL - U(0.75) - 8; y += 9) P.rect(x, y, 8, 7, M.paper); P.rect(L + 4, WALL - U(1.75) + 3, 8, 3, M.book1); }
+    else if (f.kind === 'pans') { P.rect(L, WALL - U(1.95), R - L, 2, M.iron); for (let x = L + 4, i = 0; x < R - 10; x += 14, i++) { const sz = 5 + (i % 3) * 2; P.rect(x + sz - 1, WALL - U(1.95) + 2, 2, 5, M.iron); P.ellipse(x + sz, WALL - U(1.95) + 7 + sz, sz, sz, i % 2 ? M.copperPan : M.iron); } }
     else { P.rect(L, WALL - U(1.7), R - L, 3, M.woodD); for (let x = L + 3, i = 0; x < R - 8; x += 11, i++) P.rect(x, WALL - U(1.7) + 2, 9, U(0.95), [M.coat1, M.coat2, M.coat3][i % 3]); }
   }
   // the side and front walls: a trim, as Subbi's
   P.rect(0, 0, PAD, h, M.trim); P.rect(w - PAD, 0, PAD, h, M.trim); P.rect(0, h - PAD, w, PAD, M.trim);
   // windows on an outside back wall, between the doors
   const doors = House.DOORS.filter(d => (d[0] === id || d[1] === id) && !(d[0] === 'stairs' && d[1] === 'landing'));
-  if (outsideBack(r)) for (let x = 40; x < w - 60; x += 110) if (!doors.some(d => Math.abs(d[3] - r.y) < 0.4 && Math.abs(toPx(d[2], 0)[0] - x - 17) < 50)) window_(P, x);
+  // (windows on an outside back wall, and pictures on an inside one, in the stretches the doors, what hangs there and anything tall
+  // against it leave free)
+  const occ = [];
+  for (const d of doors) if (Math.abs(d[3] - r.y) < 0.4) { const [px] = toPx(d[2], 0), half = X((d[4] || 1.2) / 2); occ.push([px - half - 8, px + half + 8]); }
+  for (const f of House.FURNITURE[id] || []) if (f.y - r.y < 0.2 && ((H[f.kind] || 0) >= 1.1 || ['board', 'hooks', 'pans', 'stall', 'shower', 'stair', 'clock'].includes(f.kind))) occ.push([toPx(f.x, 0)[0] - 6, toPx(f.x + f.w, 0)[0] + 6]);
+  occ.sort((a, z) => a[0] - z[0]);
+  const runs = []; let at = PAD + 4;
+  for (const [a, z] of occ) { if (a > at) runs.push([at, a]); at = Math.max(at, z); }
+  if (w - PAD - 4 > at) runs.push([at, w - PAD - 4]);
+  const PICTURES = !/bath|kitchen|scullery|bootroom/i.test(id);
+  for (const [a, z] of runs) {
+    const len = z - a;
+    if (outsideBack(r) && len >= 50) { const n = Math.max(1, Math.floor((len + 40) / 115)); for (let k = 0; k < n; k++) window_(P, Math.round(a + len * (k + 0.5) / n - 17)); }
+    else if (PICTURES && len >= 34) { const n = len > 170 ? 2 : 1; for (let k = 0; k < n; k++) picture_(P, Math.round(a + len * (k + 0.5) / n), (id.length + k + Math.round(a)) % 3); }
+  }
   // doorways
   for (const d of doors) {
     const [, , dx, dy, dw = 1.2] = d, other = d[0] === id ? d[1] : d[0];

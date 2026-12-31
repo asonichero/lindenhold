@@ -115,8 +115,17 @@ function drawGuest(v, g) {
   }
   label(g.name, px, py + 10, '#fbf3e4', 'rgba(36,24,32,0.55)');
 }
+// (what someone's on, when they're still: a chair or a bench, sat, facing as it faces; a bed, lying)
+function restOn(e) {
+  const f = (House.FURNITURE[e.room] || []).concat(e.room === 'stairs' ? House.BENCHES.map(b => Object.assign({ kind: 'bench' }, b)) : [])
+    .find(f => ['chair', 'armchair', 'bench', 'stool', 'bed'].includes(f.kind) && e.x > f.x && e.x < f.x + f.w && e.y > f.y && e.y < f.y + f.h + 0.06);
+  if (!f) return null;
+  if (f.kind === 'bed') return { pose: 'lie' };
+  return { pose: 'sit', facing: f.face === 'left' || f.face === 'right' || f.face === 'back' ? f.face : 'front' };
+}
 function drawStaff(look, body, e, name, col, pose, facing) {
-  const mv = e.path && e.path.length > 0;
+  const mv = e.path && e.path.length > 0, on = !mv && !pose ? restOn(e) : null;
+  if (on) { pose = on.pose; facing = on.facing; }
   const { px, py } = figure(look, body, e, stance(name, e, mv, pose || 'stand', facing));
   label(name, px, py + 10, col, 'rgba(36,24,32,0.7)');
 }
@@ -137,8 +146,8 @@ function draw() {
   } });
 
   for (const g of S.guests) if (g.present && vs[g.id] && sees(P, g)) people.push({ at: atOf(g, vs[g.id].pose && vs[g.id].pose.pose), f: () => drawGuest(vs[g.id], g) });
-  const K = S.cook; if (!K.away && sees(P, K)) people.push({ at: atOf(K), f: () => drawStaff(COOK_LOOK, 'f', K, K.who === 'relief' ? 'Relief cook' : 'Cook', '#e8d8a0') });
-  const St = S.steward; if (sees(P, St)) people.push({ at: atOf(St, St.asleep ? 'lie' : null), f: () => drawStaff(NIGHT_STEWARD_LOOK, 'f', St, St.on ? 'Night Steward' + (St.asleep ? ' (asleep)' : '') : 'Night Steward (off)', '#9ab0e8', St.asleep ? 'lie' : null) });
+  const K = S.cook; if (!K.away && sees(P, K)) people.push({ at: atOf(K, !(K.path && K.path.length) && restOn(K) ? restOn(K).pose : null), f: () => drawStaff(COOK_LOOK, 'f', K, K.who === 'relief' ? 'Relief cook' : 'Cook', '#e8d8a0') });
+  const St = S.steward; if (sees(P, St)) people.push({ at: atOf(St, St.asleep ? 'lie' : !(St.path && St.path.length) && restOn(St) ? restOn(St).pose : null), f: () => drawStaff(NIGHT_STEWARD_LOOK, 'f', St, St.on ? 'Night Steward' + (St.asleep ? ' (asleep)' : '') : 'Night Steward (off)', '#9ab0e8', St.asleep ? 'lie' : null) });
   if (S.deputy.on && sees(P, S.deputy)) people.push({ at: atOf(S.deputy, S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null), f: () => drawStaff(DEPUTY_LOOK, 'm', S.deputy, 'Deputy', '#d8a0c0', S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null, 'left') });
   if (P.who === 'warden') { const pp = v.player.pose, pose = pp.pose === 'lie' || pp.pose === 'sit' ? pp.pose : 'stand'; people.push({ at: atOf(P, P.path.length ? null : pose), f: () => {
     const { px, py } = figure(WARDEN_LOOK, 'm', P, stance('warden', P, P.path.length > 0, pose, pp.facing));
@@ -399,8 +408,9 @@ cv.addEventListener('click', e => {
     // (a click on the back wall walks you to the foot of it)
     const r = House.room(S.player.room), x = Math.max(r.x + 0.3, Math.min(r.x + r.w - 0.3, mx)), y = Math.max(r.y + 0.3, Math.min(r.y + r.h - 0.3, my));
     if (onStairs(r.id, x, y)) { stairsFrom(r.id); return; }   // (a click on the stairs: up them, or, in the well, down)
+    if (House.solid(x, y, 0.2)) { const p = House.openNear(x, y, r.id); A.goTo({ x: p.x, y: p.y, room: r.id }); return; }   // (on furniture: as near as the floor goes)
     A.goTo({ x, y, room: r.id });
-  } else { const room = House.at(mx, my); if (room && !indoor(room)) A.goTo({ x: mx, y: my, room }); }
+  } else { const room = House.at(mx, my); if (room && !indoor(room)) { const p = House.solid(mx, my, 0.2) ? House.openNear(mx, my, room) : { x: mx, y: my }; A.goTo({ x: p.x, y: p.y, room }); } }
 });
 addEventListener('keydown', e => {
   if (live || !S) return;
@@ -423,8 +433,10 @@ function steer(dt) {
   if (!dx && !dy) return;
   if (P.path.length && (P.path.some(q => q.flight) || onStairs(P.room, P.x, P.y))) return;   // (on the stairs: they're taken to the end)
   P.path = []; const k = 3.2 / Sim.R * dt / Math.hypot(dx, dy), nx = P.x + dx * k, ny = P.y + dy * k, to = House.at(nx, ny);
-  if (onStairs(P.room, nx, ny) && (P.room === 'stairs' ? dy < 0 : dx < 0) && Math.hypot(P.x - (P.room === 'stairs' ? House.STAIR_FOOT : House.STAIR_HEAD).x, P.y - (P.room === 'stairs' ? House.STAIR_FOOT : House.STAIR_HEAD).y) < 1.1) { stairsFrom(P.room); return; }
+  const ahead = 0.35 / Math.hypot(dx, dy);   // (the stairs are taken a step before you'd touch them)
+  if (onStairs(P.room, P.x + dx * ahead, P.y + dy * ahead) && (P.room === 'stairs' ? dy < 0 : dx < 0) && Math.hypot(P.x - (P.room === 'stairs' ? House.STAIR_FOOT : House.STAIR_HEAD).x, P.y - (P.room === 'stairs' ? House.STAIR_FOOT : House.STAIR_HEAD).y) < 1.1) { stairsFrom(P.room); return; }
   if (!to || !House.isOpen(nx, ny)) return;
+  if (House.solid(nx, ny, 0.18) && !House.solid(P.x, P.y, 0.18)) return;   // (the body, against the furniture itself: no walking into it)
   if (to !== P.room) { const door = House.DOORS.find(([a, b2, x, y, w = 1.2]) => ((a === P.room && b2 === to) || (b2 === P.room && a === to)) && Math.hypot(x - nx, y - ny) < Math.max(1.6, w / 2 + 0.4)); if (!door) return; }
   P.x = nx; P.y = ny; P.room = to;
 }

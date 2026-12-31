@@ -70,7 +70,7 @@ const STAFF = {
   cook: { from: 6 * H, to: 20 * H, break: [14 * H, 16 * H], live: [0, 1, 2, 3] },
   night: { from: 19 * H, A: { nights: [6, 0, 1, 2], off: 7 * H }, B: { nights: [3, 4, 5], off: 8 * H }, rounds: [23.5, 29.5], sleep: [23.75, 29.5] },
   // (the Deputy, newer to it, is a little less exact than you: how often they aim a band out)
-  deputySlip: 0.3,
+  deputySlip: 0.1,
 };
 // The slots you offer on a Sunday afternoon, after the handover.
 const SUNDAY_SLOTS = [16 * H, 16 * H + 20 * M, 16 * H + 40 * M];
@@ -217,9 +217,9 @@ const AFTERCARE = [0.5, 1, 1, 1.5, 2].map(x => x * M);     // (getting up and dr
 // so referred guests come in hot and cool over their first fortnight. answer: how much habit an answer builds, by when it comes: there
 // and then, in a suite by day, or at the Reckoning. ──
 const TUNING = {
-  habit: 0.6,
+  habit: 0.65,
   settle: { referred: 1.5, elective: 0.3, tau: 6, intake: { referred: 5.0, elective: 1.5, tau: 7 } },
-  answer: { immediate: 1.6, day: 1.0, evening: 0.65, sanction: 0.8 },
+  answer: { immediate: 1.6, day: 1.0, evening: 0.65, sanction: 1.0 },
 };
 
 const api = { CHORES, TEAMS, TEAM_ORDER, WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };

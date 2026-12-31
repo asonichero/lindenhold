@@ -404,7 +404,7 @@ test('on a day you roam the Deputy still walks the house, and the Reckoning open
   Sim.setTempt(1);
   const rooms = new Set(); for (let i = 0; i < 400; i++) { Sim.step(S, 10, ctl); rooms.add(S.deputy.room); }
   assert.ok(rooms.size >= 3, 'the Deputy walks about');
-  at(S, 24 * 5 + 14.9, ctl);
+  at(S, 24 * 6 + 8.5, ctl);                                 // (to Sunday 15:30: the Deputy's whole weekend)
   assert.ok(S.log.some(l => l.kind === 'deputy'), 'the Deputy caught someone');
   // A weekday Reckoning: yours, a conversation first.
   const W = Sim.create({ seed: 7 }), A = Sim.api(W);
