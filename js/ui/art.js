@@ -1,0 +1,447 @@
+// Linden Hold: the house drawn the way Subbi draws its flat (Subbi's js/ui/room.js): a 3/4 view from the front, 3 cm a pixel across and
+// upright, 5 cm a pixel into the room (depth is foreshortened, heights aren't), so its room sprites (vendor/subbi/ui/avatar.js: a man of
+// about 1.77 m, 59 pixels) stand in it at their own size. The back wall stands up behind the floor, with its doors, windows and
+// skirting; the side and front walls are a trim, with their doorways in it. Furniture is built from Subbi's pixel materials (Pix.mat:
+// outlined and shaded in one pass), a top and a front for each piece, and drawn back to front with whoever's in the room.
+// Outdoors is one picture: the grounds, the walls and fences standing up, the trees, and the house, the scullery and the barn, each
+// its roof and its south face.
+//
+//   Art.room(id) → { bg, props: [{ c, x, y, at }], w, h, toPx(x, y) → [px, py], toM(px, py) → [x, y] }   (cached; at: the front edge, for depth)
+//   Art.grounds() → the same, for the outdoors · Art.PXM, Art.DEP, Art.WALL
+(function (root) {
+'use strict';
+const { Pix, House } = root;
+const PXM = 100 / 3, DEP = 20, WALL = 70, PAD = 3;
+const X = m => Math.round(m * PXM), D = m => Math.round(m * DEP), U = m => Math.round(m * PXM);
+
+// ── Materials, as Subbi's (z: what's over what) ──
+const M = {}, mats = [];
+let n = 0;
+function def(name, base, o) { M[name] = ++n; mats[n] = Pix.mat(base, o); }
+// walls and floors
+def('wall', '#e0c8b0', { z: 1, outline: false, shade: 0 }); def('stripe', '#d4b8a0', { flat: true }); def('skirting', '#f2e6d4', { z: 2, shade: 1 });
+def('panel', '#8a5a3e', { z: 1.5, outline: false, shade: 0 }); def('panelLine', '#6e4430', { flat: true }); def('dado', '#a8744e', { z: 2, shade: 1 });
+def('wallBlue', '#c8d4d8', { z: 1, outline: false, shade: 0 }); def('wallGreen', '#c8d0b0', { z: 1, outline: false, shade: 0 });
+def('tileW', '#eceae4', { z: 1, outline: false, shade: 0 }); def('tileLine', '#cfcac0', { flat: true });
+def('stoneW', '#a8a090', { z: 1, outline: false, shade: 0 }); def('stoneLine', '#857e70', { flat: true });
+def('trim', '#7a4e42', { z: 2, outline: false, shade: 0 });
+def('floor', '#b8845a', { z: 0.5, outline: false, shade: 0 }); def('plank', '#9c6c48', { flat: true }); def('floorShade', '#8a5e40', { flat: true });
+def('flag', '#a8a298', { z: 0.5, outline: false, shade: 0 }); def('flagLine', '#847e74', { flat: true });
+def('tile', '#e6e2da', { z: 0.5, outline: false, shade: 0 }); def('tileF', '#c8c2b8', { flat: true });
+def('earth', '#8e6e4e', { z: 0.5, outline: false, shade: 0 }); def('earthDot', '#745638', { flat: true }); def('earthHi', '#a08060', { flat: true });
+def('grass', '#6a9a4e', { z: 0.5, outline: false, shade: 0 }); def('grassDot', '#5a8842', { flat: true }); def('grassHi', '#80b060', { flat: true });
+def('gravel', '#b8ab92', { z: 0.5, outline: false, shade: 0 }); def('gravelDot', '#9a8e78', { flat: true }); def('gravelHi', '#d0c4aa', { flat: true });
+def('woodsF', '#4a6e3a', { z: 0.5, outline: false, shade: 0 }); def('woodsDot', '#3e5e30', { flat: true });
+def('dark', '#2a1e1c', { z: 1.2, outline: false, shade: 0 }); def('doorFrame', '#7a4e36', { z: 3 }); def('mat', '#b8955e', { z: 2, shade: 0 }); def('matLine', '#9a7646', { flat: true });
+def('frame', '#f2ead8', { z: 3 }); def('glass', '#9ad0f0', { flat: true }); def('glassNight', '#3a4a6a', { flat: true }); def('curtain', '#a85a5a', { z: 4, light: true });
+def('rug', '#8e4e62', { z: 1, shade: 0 }); def('rugBorder', '#d8a070', { z: 1.1, shade: 0, outline: false }); def('rugDot', '#e8c08a', { flat: true });
+def('rugB', '#4e6a8e', { z: 1, shade: 0 });
+// furniture
+def('wood', '#9a6a44', { z: 5 }); def('woodTop', '#9a6a44', { z: 6, tone: 'l' }); def('woodD', '#6e4a30', { z: 5 }); def('woodDTop', '#6e4a30', { z: 6, tone: 'l' });
+def('oak', '#b08458', { z: 5 }); def('oakTop', '#b08458', { z: 6, tone: 'l' }); def('pine', '#c8a06a', { z: 5 }); def('pineTop', '#c8a06a', { z: 6, tone: 'l' });
+def('metal', '#e0c060', { flat: true }); def('iron', '#4a4a52', { z: 7 }); def('ironTop', '#4a4a52', { z: 8, tone: 'l' }); def('ring', '#6a6a72', { flat: true });
+def('bedFrame', '#8a5a3a', { z: 5 }); def('sheet', '#efe8de', { z: 6 }); def('blanket', '#5a7ab0', { z: 7, light: true }); def('blanketFold', '#7a9ad0', { z: 8 });
+def('blanketR', '#a8505a', { z: 7, light: true }); def('blanketG', '#5a8a5a', { z: 7, light: true }); def('pillow', '#fbf8f2', { z: 8, light: true });
+def('cushion', '#86a874', { z: 7, light: true }); def('uph', '#8a4a4a', { z: 5 }); def('uphTop', '#8a4a4a', { z: 6, tone: 'l' }); def('uphC', '#a86060', { z: 7, light: true });
+def('book1', '#c85a5a', { z: 6, shade: 0 }); def('book2', '#5a8ac8', { z: 6, shade: 0 }); def('book3', '#e8c85a', { z: 6, shade: 0 }); def('book4', '#5a9a5a', { z: 6, shade: 0 });
+def('shelfBack', '#5a3a26', { z: 4.5, outline: false, shade: 0 });
+def('porcelain', '#eef2f4', { z: 6 }); def('porcelainTop', '#eef2f4', { z: 7, tone: 'l' }); def('water', '#9ac8e0', { flat: true }); def('chrome', '#b8c0c8', { z: 8 });
+def('screen', '#c8e4ec', { z: 8, shade: 0 }); def('towel', '#e8a0a0', { z: 8, light: true }); def('towel2', '#a0c0e8', { z: 8, light: true });
+def('counter', '#d8d0c4', { z: 6, tone: 'l' }); def('cabinet', '#7a9a8a', { z: 5 }); def('stove', '#3a3a42', { z: 7, shade: 0 }); def('stoveTop', '#4a4a52', { z: 8, tone: 'l' });
+def('fire', '#e8904a', { flat: true }); def('fire2', '#f0c850', { flat: true }); def('brick', '#a8604a', { z: 5 }); def('brickTop', '#a8604a', { z: 6, tone: 'l' }); def('soot', '#2a2224', { z: 6, outline: false, shade: 0 });
+def('paper', '#f4ecd8', { flat: true }); def('ink', '#3a5a8a', { flat: true }); def('cork', '#c8a070', { z: 5 }); def('face', '#fbf4e4', { z: 7, shade: 0 });
+def('coat1', '#5a6a8a', { z: 7, light: true }); def('coat2', '#8a6a4a', { z: 7, light: true }); def('coat3', '#4a6a4a', { z: 7, light: true });
+def('copper', '#c87a44', { z: 6 }); def('copperTop', '#c87a44', { z: 7, tone: 'l' }); def('stoneB', '#9a948a', { z: 5 }); def('stoneBTop', '#9a948a', { z: 6, tone: 'l' });
+def('soil', '#5a4030', { z: 4, shade: 0 }); def('leaf', '#5a9a4a', { z: 6, light: true }); def('leaf2', '#4a8240', { z: 7 }); def('apple', '#d84a3a', { flat: true });
+def('crown', '#4e8a3e', { z: 9, light: true }); def('crown2', '#3e7034', { flat: true }); def('crownW', '#36592c', { z: 9, light: true }); def('trunk', '#6a4a30', { z: 6 });
+def('glassH', '#b8e0d4', { z: 6, shade: 0 }); def('glassHTop', '#d0f0e8', { z: 7, shade: 0 }); def('white', '#f2efe8', { z: 7 }); def('rope', '#d8d0c0', { flat: true });
+def('cloth1', '#e8e0d0', { z: 8 }); def('cloth2', '#8aa8c8', { z: 8 }); def('cloth3', '#d8a0a0', { z: 8 });
+// the buildings, outdoors
+def('slate', '#4e5262', { z: 3, outline: false, shade: 0 }); def('slateLine', '#3a3e4a', { flat: true }); def('ridge', '#34363e', { z: 3.5, shade: 0 });
+def('tileR', '#9a6a52', { z: 3, outline: false, shade: 0 }); def('tileRLine', '#7a5040', { flat: true });
+def('facade', '#d8c8a8', { z: 2, outline: false, shade: 0 }); def('facadeLine', '#bca88a', { flat: true }); def('stoneF', '#a8a090', { z: 2, outline: false, shade: 0 });
+def('chimney', '#a8604a', { z: 4 }); def('chimneyTop', '#a8604a', { z: 5, tone: 'l' });
+def('wallS', '#a8a090', { z: 4 }); def('wallSTop', '#bcb4a4', { z: 5, tone: 'l' }); def('fence', '#7a5634', { z: 4 }); def('fenceTop', '#8a6440', { z: 5, tone: 'l' }); def('picket', '#efe8dc', { z: 4 });
+def('gate', '#2e2e34', { z: 5 });
+
+// ── Drawing into a piece's own buffer, in the room picture's pixels ──
+function piece(x0, y0, w, h, at, draw) {
+  x0 = Math.floor(x0); y0 = Math.floor(y0); w = Math.ceil(w); h = Math.ceil(h);
+  const P = Pix.buffer(w, h), o = {
+    rect: (x, y, ww, hh, id, op) => P.rect(Math.round(x - x0), Math.round(y - y0), Math.round(ww), Math.round(hh), id, op),
+    px: (x, y, id) => P.px(Math.round(x - x0), Math.round(y - y0), id),
+    ellipse: (x, y, rx, ry, id, op) => P.ellipse(x - x0, y - y0, rx, ry, id, op),
+    line: (a, b, c, d, id, op) => P.line(Math.round(a - x0), Math.round(b - y0), Math.round(c - x0), Math.round(d - y0), id, op),
+    poly: (pts, id, op) => P.poly(pts.map(([x, y]) => [x - x0, y - y0]), id, op),
+  };
+  draw(o);
+  return { c: Pix.toCanvas(Pix.render(P, mats), w, h), x: x0, y: y0, at, w, h };
+}
+// A box: its top (foreshortened) and its front (upright, hp pixels), from the back edge b to the front edge f on the floor.
+function box(o, L, R, b, f, hp, top, front, shade = true) {
+  if (shade) o.rect(L, f, R - L, 2, M.floorShade);
+  o.rect(L, b - hp, R - L, Math.max(1, f - b), top);
+  if (front) o.rect(L, f - hp, R - L, hp, front);
+}
+
+// ── Furniture, by kind: its height, and how it's built ──
+// g: { L, R, b, f } its footprint in pixels; w, d: its size in metres; f: the item (from House.FURNITURE); rid: the room.
+const H = { bed: 0.5, table: 0.75, desk: 0.76, chair: 0.45, armchair: 0.45, bench: 0.45, shelves: 2.0, larder: 2.0, press: 1.9, wardrobe: 1.95, dresser: 1.9,
+  cabinet: 1.0, cupboard: 2.0, range: 0.9, sink: 0.9, worktop: 0.9, serving: 0.9, fire: 1.1, clock: 2.0, board: 1.7, hooks: 1.7, basin: 0.85, wc: 0.42,
+  shower: 2.0, bath: 0.55, rail: 1.0, locker: 0.9, stool: 0.6, workbench: 0.9, rack: 1.8, horse: 0.7, stack: 0.6, copper: 0.9, mangle: 1.3, trough: 0.6,
+  compost: 0.9, glass: 2.3, post: 1.9, line: 1.7, tree: 0 };
+const BLANK = { white: 1 };
+function build(f, rid, toPx) {
+  const k = f.kind;
+  if (k === 'rug' || k === 'flight' || k === 'well') return null;
+  const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h), hp = U(H[k] == null ? 0.8 : H[k]), w = R - L;
+  const pad = 4, top = b - hp - (k === 'tree' ? U(4.2) : k === 'chair' || k === 'armchair' ? U(0.5) : k === 'bed' ? U(0.5) : 8);
+  return piece(L - pad - (k === 'tree' ? U(f.w) : 0), top, w + 2 * pad + (k === 'tree' ? U(f.w) * 2 : 0), fr - top + 4, fr, o => {
+    const g = { L, R, b, f: fr, hp };
+    (BUILD[k] || BUILD.other)(o, g, f, rid);
+  });
+}
+const BUILD = {
+  other: (o, g) => box(o, g.L, g.R, g.b, g.f, g.hp, M.woodTop, M.wood),
+  bed(o, g, f, rid) {
+    if (rid === 'garden') { box(o, g.L, g.R, g.b, g.f, U(0.25), M.woodDTop, M.woodD); o.rect(g.L + 2, g.b - U(0.25) + 1, g.R - g.L - 4, g.f - g.b - 2, M.soil); for (let x = g.L + 4; x < g.R - 4; x += 7) { o.ellipse(x + 2, g.b - U(0.25) + (g.f - g.b) / 2, 3, 2.5, M.leaf); o.px(x + 1, g.b - U(0.25) + (g.f - g.b) / 2 - 1, M.leaf2); } return; }
+    const hp = U(0.5), across = (g.R - g.L) > (g.f - g.b) * 1.2;   // (along the wall, or out from it)
+    const bl = [M.blanket, M.blanketR, M.blanketG][Math.floor(f.x * 7 + f.y * 3) % 3];
+    box(o, g.L, g.R, g.b, g.f, hp, M.sheet, M.bedFrame);
+    if (across) {
+      const headLeft = f.x - House.room(rid).x < House.room(rid).x + House.room(rid).w - (f.x + f.w);
+      const hx = headLeft ? g.L : g.R - 5;
+      o.rect(hx, g.b - hp - U(0.45), 5, g.f - g.b + U(0.45) + hp, M.bedFrame);
+      const px = headLeft ? g.L + 7 : g.R - 7 - 12; o.rect(px, g.b - hp + 2, 12, g.f - g.b - 4, M.pillow);
+      const bx = headLeft ? g.L + 22 : g.L + 2; o.rect(bx, g.b - hp, g.R - g.L - 24, g.f - g.b + 4, bl); o.rect(headLeft ? bx : bx + g.R - g.L - 28, g.b - hp, 4, g.f - g.b + 4, M.blanketFold);
+    } else {
+      o.rect(g.L, g.b - hp - U(0.5), g.R - g.L, U(0.5) + 2, M.bedFrame);
+      o.rect(g.L + 3, g.b - hp + 2, g.R - g.L - 6, 8, M.pillow);
+      const by = g.b - hp + Math.round((g.f - g.b) * 0.38); o.rect(g.L, by, g.R - g.L, g.f - hp - by + 3, bl); o.rect(g.L, by, g.R - g.L, 3, M.blanketFold);
+    }
+  },
+  table(o, g, f, rid) {
+    const t = rid === 'scullery' ? [M.pineTop, M.pine] : rid === 'kitchen' ? [M.pineTop, M.pine] : rid.startsWith('dorm') ? [M.woodTop, M.wood] : [M.oakTop, M.oak];
+    o.rect(g.L, g.f, g.R - g.L, 2, M.floorShade);
+    for (const x of [g.L + 1, g.R - 4]) o.rect(x, g.f - g.hp + 4, 3, g.hp - 4, t[1]);
+    if (g.f - g.b > 10) for (const x of [g.L + 2, g.R - 5]) o.rect(x, g.b - g.hp + 6, 3, g.hp - 6 - 2, t[1]);
+    box(o, g.L, g.R, g.b, g.f, g.hp, t[0], null, false); o.rect(g.L, g.f - g.hp, g.R - g.L, 4, t[1]);
+    if (rid === 'refectory') for (let x = g.L + 8; x < g.R - 8; x += 18) { o.ellipse(x, g.b - g.hp + (g.f - g.b) / 2, 3, 2, M.porcelainTop); }
+    if (rid === 'scullery') o.rect(g.L + 6, g.b - g.hp + 2, 14, 6, M.cloth1);
+  },
+  desk(o, g, f, rid) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.woodDTop, M.woodD);
+    const dw = Math.min(18, (g.R - g.L) / 3);
+    for (const x of [g.L + 3, g.R - 3 - dw]) { o.rect(x, g.f - g.hp + 4, dw, 7, M.wood); o.rect(x, g.f - g.hp + 13, dw, 7, M.wood); o.px(x + dw / 2, g.f - g.hp + 7, M.metal); o.px(x + dw / 2, g.f - g.hp + 16, M.metal); }
+    o.rect(g.L + (g.R - g.L) * 0.3, g.b - g.hp + 3, 10, 7, M.paper); o.rect(g.L + (g.R - g.L) * 0.3 + 12, g.b - g.hp + 4, 9, 6, M.paper);
+    if (f.label === 'desk') { o.rect(g.L + (g.R - g.L) * 0.62, g.b - g.hp + 2, 6, 8, M.book1); o.px(g.L + (g.R - g.L) * 0.5, g.b - g.hp + 6, M.ink); }
+  },
+  chair(o, g) {
+    const s = U(0.45), back = U(0.5);
+    o.rect(g.L, g.f, g.R - g.L, 2, M.floorShade);
+    o.rect(g.L + 1, g.f - s, 2, s, M.wood); o.rect(g.R - 3, g.f - s, 2, s, M.wood);
+    box(o, g.L, g.R, g.b, g.f, s, M.woodTop, null, false); o.rect(g.L, g.f - s, g.R - g.L, 3, M.wood);
+    o.rect(g.L, g.b - s - back, g.R - g.L, back, M.wood); o.rect(g.L + 3, g.b - s - back + 3, g.R - g.L - 6, back - 6, M.woodD);
+  },
+  armchair(o, g) {
+    const s = U(0.42), back = U(0.5), arm = U(0.2);
+    o.rect(g.L - 1, g.b - s - back, g.R - g.L + 2, back + 4, M.uph);
+    box(o, g.L, g.R, g.b, g.f, s, M.uphTop, M.uph); o.rect(g.L + 6, g.b - s + 2, g.R - g.L - 12, g.f - g.b - 3, M.uphC);
+    for (const x of [g.L, g.R - 6]) box(o, x, x + 6, g.b, g.f, s + arm, M.uphTop, M.uph, false);
+  },
+  bench(o, g, f, rid) {
+    const s = U(0.45), t = rid === 'stairs' || rid === 'bootroom' ? [M.woodDTop, M.woodD] : [M.oakTop, M.oak];
+    o.rect(g.L, g.f, g.R - g.L, 2, M.floorShade);
+    const long = g.R - g.L > g.f - g.b;
+    if (long) for (const x of [g.L + 2, g.R - 5]) o.rect(x, g.f - s + 3, 3, s - 3, t[1]);
+    else for (const y of [g.b + 2, g.f - 1]) o.rect(g.L + 1, y - s + 3, g.R - g.L - 2, s - 3, t[1]);
+    box(o, g.L, g.R, g.b, g.f, s, t[0], null, false); o.rect(g.L, g.f - s, g.R - g.L, 3, t[1]);
+  },
+  shelves(o, g, f) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.woodDTop, M.woodD);
+    const fr = g.f - g.hp, rows = Math.floor((g.hp - 6) / 14);
+    o.rect(g.L + 3, fr + 3, g.R - g.L - 6, g.hp - 6, M.shelfBack);
+    for (let r = 0; r < rows; r++) {
+      const y = fr + 4 + r * 14; o.rect(g.L + 3, y + 12, g.R - g.L - 6, 2, M.woodD);
+      if (f.label === 'linen') { for (let x = g.L + 4; x < g.R - 8; x += 9) o.rect(x, y + 5, 8, 7, [M.cloth1, M.cloth2, M.cloth3][(x + r) % 3]); continue; }
+      for (let x = g.L + 4, i = 0; x < g.R - 5; i++) { const bw = 2 + ((i * 7 + r * 3) % 3), bh = 8 + ((i * 5 + r) % 4); o.rect(x, y + 12 - bh, bw, bh, M['book' + (1 + (i + r) % 4)]); x += bw + (i % 5 === 4 ? 3 : 0); }
+    }
+  },
+  larder(o, g) { BUILD.cupboard(o, g, true); },
+  press(o, g) { BUILD.cupboard(o, g); },
+  wardrobe(o, g) { BUILD.cupboard(o, g); },
+  cupboard(o, g, pale) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, pale ? M.pineTop : M.woodTop, pale ? M.pine : M.wood);
+    const fr = g.f - g.hp, n = Math.max(1, Math.round((g.R - g.L) / 30)), dw = (g.R - g.L - 4) / n;
+    for (let i = 0; i < n; i++) { const x = g.L + 2 + i * dw; o.rect(x + 2, fr + 4, dw - 4, g.hp - 10, pale ? M.oak : M.woodD); o.px(x + dw - 6, fr + g.hp / 2, M.metal); }
+  },
+  dresser(o, g) {
+    const lower = U(0.9);
+    box(o, g.L, g.R, g.b, g.f, lower, M.oakTop, M.oak);
+    o.rect(g.L + 2, g.b - g.hp, g.R - g.L - 4, g.hp - lower, M.oak); o.rect(g.L + 4, g.b - g.hp + 3, g.R - g.L - 8, g.hp - lower - 4, M.shelfBack);
+    for (let r = 0; r < 2; r++) { const y = g.b - g.hp + 6 + r * 16; o.rect(g.L + 4, y + 10, g.R - g.L - 8, 2, M.oak); for (let x = g.L + 8; x < g.R - 8; x += 10) o.ellipse(x, y + 5, 4, 4, M.porcelain); }
+    for (let x = g.L + 4; x < g.R - 12; x += 16) { o.rect(x, g.f - lower + 6, 12, 6, M.wood); o.px(x + 6, g.f - lower + 9, M.metal); }
+  },
+  cabinet(o, g) { BUILD.cupboard(o, g); },
+  range(o, g) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.stoveTop, M.stove);
+    for (let x = g.L + 6; x < g.R - 6; x += 14) { o.ellipse(x + 3, g.b - g.hp + (g.f - g.b) / 2, 4, 2, M.ring); }
+    const fr = g.f - g.hp; o.rect(g.L + 4, fr + 6, (g.R - g.L) / 2 - 6, g.hp - 12, M.iron); o.rect(g.L + (g.R - g.L) / 2 + 2, fr + 6, (g.R - g.L) / 2 - 6, g.hp - 12, M.iron);
+    o.rect(g.L + 4, fr + 3, g.R - g.L - 8, 2, M.metal); o.rect(g.L + 6, fr + g.hp - 12, 6, 3, M.fire);
+  },
+  sink(o, g) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.counter, M.cabinet);
+    o.rect(g.L + 4, g.b - g.hp + 2, g.R - g.L - 8, g.f - g.b - 4, M.porcelainTop); o.rect(g.L + 6, g.b - g.hp + 3, g.R - g.L - 12, g.f - g.b - 6, M.water);
+    o.line((g.L + g.R) / 2, g.b - g.hp - 6, (g.L + g.R) / 2, g.b - g.hp + 2, M.ring);
+  },
+  worktop(o, g) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.counter, M.cabinet);
+    const fr = g.f - g.hp; for (let x = g.L + 3; x < g.R - 10; x += 16) { o.rect(x, fr + 5, 13, g.hp - 10, M.cabinet); o.px(x + 10, fr + 9, M.metal); }
+    o.rect(g.L + 8, g.b - g.hp + 2, 10, 5, M.pine); o.ellipse(g.R - 14, g.b - g.hp + 4, 4, 2, M.porcelain);
+  },
+  serving(o, g) { BUILD.worktop(o, g); },
+  fire(o, g) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.brickTop, M.brick);
+    const fr = g.f - g.hp; o.rect(g.L + 6, fr + 10, g.R - g.L - 12, g.hp - 10, M.soot);
+    o.rect(g.L + 10, g.f - 9, g.R - g.L - 20, 4, M.woodD); o.ellipse((g.L + g.R) / 2, g.f - 12, 6, 5, M.fire); o.ellipse((g.L + g.R) / 2, g.f - 11, 3, 3, M.fire2);
+    o.rect(g.L - 2, fr - 2, g.R - g.L + 4, 4, M.woodDTop);
+  },
+  clock(o, g) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.woodDTop, M.woodD);
+    const fr = g.f - g.hp, cx = (g.L + g.R) / 2; o.ellipse(cx, fr + 10, 7, 7, M.face); o.line(cx, fr + 10, cx, fr + 5, M.ink); o.line(cx, fr + 10, cx + 3, fr + 11, M.ink);
+    o.rect(cx - 3, fr + 24, 6, 20, M.shelfBack); o.ellipse(cx, fr + 40, 3, 3, M.metal);
+  },
+  board(o, g) {
+    o.rect(g.L, g.b - g.hp, g.R - g.L, U(1.0), M.cork);
+    for (let x = g.L + 4; x < g.R - 10; x += 12) for (let y = g.b - g.hp + 4; y < g.b - g.hp + U(1.0) - 10; y += 10) o.rect(x, y, 9, 8, M.paper);
+  },
+  hooks(o, g) {
+    o.rect(g.L, g.b - g.hp, g.R - g.L, 3, M.woodD);
+    for (let x = g.L + 3, i = 0; x < g.R - 8; x += 11, i++) o.rect(x, g.b - g.hp + 2, 9, U(0.9), [M.coat1, M.coat2, M.coat3][i % 3]);
+  },
+  basin(o, g) {
+    const cx = (g.L + g.R) / 2;
+    o.rect(cx - 3, g.f - g.hp + 6, 6, g.hp - 6, M.porcelain); o.rect(g.L + 1, g.f, g.R - g.L - 2, 2, M.floorShade);
+    box(o, g.L + 1, g.R - 1, g.b, g.f, g.hp, M.porcelainTop, null, false); o.rect(g.L + 1, g.f - g.hp, g.R - g.L - 2, 5, M.porcelain);
+    o.ellipse(cx, g.b - g.hp + (g.f - g.b) / 2, (g.R - g.L) / 2 - 4, 2, M.water); o.rect(cx - 1, g.b - g.hp - 4, 2, 4, M.chrome);
+  },
+  wc(o, g) {
+    const cx = (g.L + g.R) / 2;
+    o.rect(g.L + 2, g.b - U(0.8), g.R - g.L - 4, U(0.8) - U(0.42) + 4, M.porcelain);
+    box(o, g.L + 3, g.R - 3, g.b + 4, g.f, U(0.42), M.porcelainTop, M.porcelain); o.ellipse(cx, g.b + 4 - U(0.42) + (g.f - g.b - 4) / 2, (g.R - g.L) / 2 - 6, 2, M.water);
+  },
+  shower(o, g) {
+    box(o, g.L, g.R, g.b, g.f, U(0.08), M.porcelainTop, M.porcelain);
+    o.rect(g.L, g.f - g.hp, 2, g.hp, M.chrome); o.rect(g.R - 2, g.f - g.hp, 2, g.hp, M.chrome); o.rect(g.L, g.f - g.hp, g.R - g.L, 2, M.chrome);
+    o.rect(g.L + 2, g.f - g.hp + 2, g.R - g.L - 4, g.hp - 6, M.screen, { empty: false });
+    o.rect((g.L + g.R) / 2 - 2, g.b - g.hp + 4, 5, 3, M.chrome);
+  },
+  bath(o, g) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.porcelainTop, M.porcelain);
+    o.rect(g.L + 4, g.b - g.hp + 3, g.R - g.L - 8, g.f - g.b - 6, M.water); o.rect(g.L + 6, g.b - g.hp - 3, 3, 4, M.chrome);
+  },
+  rail(o, g) { o.rect(g.L, g.b - g.hp, g.R - g.L, 2, M.chrome); for (let x = g.L + 2, i = 0; x < g.R - 8; x += 12, i++) o.rect(x, g.b - g.hp + 2, 10, U(0.5), i % 2 ? M.towel2 : M.towel); },
+  locker(o, g) { box(o, g.L, g.R, g.b, g.f, g.hp, M.woodTop, M.wood); o.rect(g.L + 3, g.f - g.hp + 4, g.R - g.L - 6, 6, M.woodD); o.px((g.L + g.R) / 2, g.f - g.hp + 7, M.metal); },
+  stool(o, g) { o.rect(g.L + 2, g.f - g.hp + 3, 2, g.hp - 3, M.wood); o.rect(g.R - 4, g.f - g.hp + 3, 2, g.hp - 3, M.wood); box(o, g.L, g.R, g.b, g.f, g.hp, M.woodTop, null, false); o.rect(g.L, g.f - g.hp, g.R - g.L, 3, M.wood); },
+  workbench(o, g) {
+    for (const x of [g.L + 2, g.R - 6]) o.rect(x, g.f - g.hp + 4, 4, g.hp - 4, M.woodD);
+    o.rect(g.L + 4, g.f - 8, g.R - g.L - 8, 3, M.woodD);
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.pineTop, null, false); o.rect(g.L, g.f - g.hp, g.R - g.L, 5, M.pine);
+    o.rect(g.L + 10, g.b - g.hp + 3, 14, 3, M.iron); o.rect(g.R - 20, g.b - g.hp + 2, 4, 6, M.metal);
+  },
+  rack(o, g) {
+    o.rect(g.L, g.b - g.hp, g.R - g.L, g.hp, M.woodD); o.rect(g.L + 2, g.b - g.hp + 2, g.R - g.L - 4, g.hp - 4, M.shelfBack);
+    for (let x = g.L + 4, i = 0; x < g.R - 4; x += 7, i++) { o.rect(x, g.b - g.hp + 6, 2, g.hp * 0.6, i % 3 ? M.wood : M.pine); o.rect(x - 1, g.b - g.hp + 6 + g.hp * 0.6, 4, 5, M.iron); }
+  },
+  horse(o, g) { for (const x of [g.L + 2, g.R - 4]) { o.line(x - 2, g.f, x + 1, g.f - g.hp, M.wood); o.line(x + 4, g.f, x + 1, g.f - g.hp, M.wood); } o.rect(g.L, g.f - g.hp - 2, g.R - g.L, 4, M.pine); },
+  stack(o, g) { for (let i = 0; i < 4; i++) box(o, g.L, g.R, g.b, g.f, g.hp - i * 5, M.pineTop, M.pine, i === 0); },
+  copper(o, g) {
+    const cx = (g.L + g.R) / 2, rx = (g.R - g.L) / 2 - 1;
+    o.rect(g.L + 1, g.f - g.hp, g.R - g.L - 2, g.hp, M.brick); o.ellipse(cx, g.b - g.hp + (g.f - g.b) / 2, rx, (g.f - g.b) / 2, M.copperTop); o.ellipse(cx, g.b - g.hp + (g.f - g.b) / 2, rx - 4, (g.f - g.b) / 2 - 3, M.water);
+    o.rect(cx - 4, g.f - 10, 8, 6, M.soot); o.rect(cx - 2, g.f - 9, 4, 3, M.fire);
+  },
+  mangle(o, g) {
+    for (const x of [g.L + 2, g.R - 5]) o.rect(x, g.f - g.hp, 3, g.hp, M.iron);
+    o.rect(g.L + 2, g.f - g.hp + 8, g.R - g.L - 4, 5, M.pine); o.rect(g.L + 2, g.f - g.hp + 14, g.R - g.L - 4, 5, M.pine);
+    o.ellipse(g.R + 1, g.f - g.hp + 10, 5, 5, M.iron); o.rect(g.L + 4, g.f - 8, g.R - g.L - 8, 3, M.iron);
+  },
+  trough(o, g) {
+    box(o, g.L, g.R, g.b, g.f, g.hp, M.stoneBTop, M.stoneB); o.rect(g.L + 3, g.b - g.hp + 2, g.R - g.L - 6, g.f - g.b - 4, M.water);
+    o.rect(g.L + 6, g.b - g.hp - U(1.0), 5, U(1.0), M.iron); o.rect(g.L + 6, g.b - g.hp - U(1.0), 12, 3, M.iron);
+  },
+  compost(o, g) { box(o, g.L, g.R, g.b, g.f, g.hp, M.soil, M.woodD); const fr = g.f - g.hp; for (let y = fr + 4; y < g.f - 2; y += 6) o.rect(g.L + 1, y, g.R - g.L - 2, 1, M.wood); },
+  glass(o, g) {
+    const hp = g.hp, ridge = U(0.6);
+    o.rect(g.L, g.f, g.R - g.L, 2, M.floorShade);
+    o.rect(g.L, g.b - hp - ridge, g.R - g.L, g.f - g.b + ridge, M.glassHTop); o.rect(g.L, g.f - hp, g.R - g.L, hp, M.glassH);
+    for (let x = g.L; x <= g.R; x += 12) o.rect(x, g.b - hp - ridge, 1, g.f - g.b + ridge + hp, M.white);
+    o.rect(g.L, g.f - hp, g.R - g.L, 1, M.white); o.rect(g.L, g.b - hp - ridge + (g.f - g.b + ridge) / 2, g.R - g.L, 1, M.white);
+    for (let x = g.L + 4; x < g.R - 4; x += 9) o.ellipse(x, g.f - 6, 3, 4, M.leaf);
+  },
+  post(o, g) { o.rect(g.L, g.f - g.hp, Math.max(3, g.R - g.L), g.hp, M.wood); },
+  line(o, g) {
+    const x = g.L, y0 = g.b - g.hp, y1 = g.f - g.hp;
+    o.line(x, y0, x, y1, M.rope);
+    for (let y = y0 + 8, i = 0; y < y1 - 8; y += 18, i++) o.rect(x - 6, y, 12, 14 + (i % 2) * 4, [M.cloth1, M.cloth2, M.cloth3][i % 3]);
+  },
+  tree(o, g, f, rid) {
+    const cx = (g.L + g.R) / 2, cy = (g.b + g.f) / 2, r = U(f.w / 2) + 6, trunkH = U(1.4);
+    o.ellipse(cx + 4, cy + 3, r * 0.9, r * 0.35, M.floorShade);
+    o.rect(cx - 3, cy - trunkH, 6, trunkH, M.trunk);
+    const C = rid === 'woods' ? [M.crownW, M.crown2] : [M.crown, M.crown2];
+    o.ellipse(cx, cy - trunkH - r * 0.7, r, r * 0.9, C[0]); o.ellipse(cx + r * 0.3, cy - trunkH - r * 0.45, r * 0.6, r * 0.5, C[1]);
+    if (rid === 'orchard') for (let i = 0; i < 6; i++) o.rect(cx + Math.sin(i * 2.3 + f.x) * r * 0.65, cy - trunkH - r * 0.7 + Math.cos(i * 1.7 + f.y) * r * 0.55, 2, 2, M.apple);
+  },
+};
+
+// ── A room: the back wall, the floor, the side and front trims, the doorways; and its furniture ──
+const WALLS = { kitchen: 'tile', scullery: 'tile', bootroom: 'stone', barn: 'stone', study: 'panel', library: 'panel', hall: 'panel', refectory: 'panel', stairs: 'panel', landing: 'plain', passage: 'plain', dormA: 'green', dormB: 'blue' };
+const wallOf = r => WALLS[r.id] || (r.bath || /Bath$/.test(r.id) ? 'tile' : 'plain');
+function floorOf(id) {
+  const r = House.room(id) || {};
+  if (r.bath || /Bath$/.test(id)) return 'tiles';
+  if (['kitchen', 'scullery', 'bootroom'].includes(id)) return 'flags';
+  if (id === 'barn' || id === 'sideyard') return 'earth';
+  if (id === 'yard') return 'gravel';
+  if (id === 'woods') return 'woods';
+  if (r.kind !== 'in') return 'grass';
+  return 'boards';
+}
+const hash = (i, j) => { const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return h - Math.floor(h); };
+function paintFloor(P, kind, x, y, w, h, seed) {
+  if (kind === 'boards') { P.rect(x, y, w, h, M.floor); for (let r = 0, yy = y; yy < y + h; r++, yy += 6) { P.rect(x, yy, w, 1, M.plank); for (let xx = x + (r * 29 + seed) % 52; xx < x + w; xx += 52) P.rect(xx, yy, 1, 6, M.plank); } }
+  else if (kind === 'flags') { P.rect(x, y, w, h, M.flag); for (let r = 0, yy = y; yy < y + h; r++, yy += 10) { P.rect(x, yy, w, 1, M.flagLine); for (let xx = x + (r % 2) * 13; xx < x + w; xx += 26) P.rect(xx, yy, 1, 10, M.flagLine); } }
+  else if (kind === 'tiles') { P.rect(x, y, w, h, M.tile); for (let yy = y; yy < y + h; yy += 5) P.rect(x, yy, w, 1, M.tileF); for (let xx = x; xx < x + w; xx += 8) P.rect(xx, y, 1, h, M.tileF); }
+  else {
+    const [base, dot, hi] = { earth: [M.earth, M.earthDot, M.earthHi], grass: [M.grass, M.grassDot, M.grassHi], gravel: [M.gravel, M.gravelDot, M.gravelHi], woods: [M.woodsF, M.woodsDot, M.grassDot] }[kind];
+    P.rect(x, y, w, h, base);
+    for (let i = 0; i < w * h / 26; i++) { const xx = x + Math.floor(hash(i, seed) * w), yy = y + Math.floor(hash(i, seed + 1) * h); P.px(xx, yy, i % 3 ? dot : hi); if (kind === 'grass' && i % 4 === 0) P.px(xx, yy - 1, dot); }
+  }
+}
+function paintWall(P, r, w) {
+  const k = wallOf(r);
+  if (k === 'tile') { P.rect(0, 0, w, WALL, M.tileW); for (let y = 6; y < WALL; y += 7) P.rect(0, y, w, 1, M.tileLine); for (let x = 0; x < w; x += 9) P.rect(x, 0, 1, WALL, M.tileLine); }
+  else if (k === 'stone') { P.rect(0, 0, w, WALL, M.stoneW); for (let r2 = 0, y = 4; y < WALL; r2++, y += 9) { P.rect(0, y, w, 1, M.stoneLine); for (let x = (r2 % 2) * 11; x < w; x += 22) P.rect(x, y, 1, 9, M.stoneLine); } }
+  else {
+    P.rect(0, 0, w, WALL, k === 'green' ? M.wallGreen : k === 'blue' ? M.wallBlue : M.wall);
+    for (let x = 6; x < w; x += 8) P.rect(x, 3, 1, WALL - 10, M.stripe);
+    if (k === 'panel') { P.rect(0, WALL - 30, w, 30, M.panel); for (let x = 4; x < w; x += 24) P.rect(x, WALL - 26, 18, 20, M.panelLine); for (let x = 5; x < w; x += 24) P.rect(x, WALL - 25, 16, 18, M.panel); P.rect(0, WALL - 32, w, 3, M.dado); }
+  }
+  P.rect(0, 0, w, 3, M.trim); P.rect(0, WALL - 6, w, 6, M.skirting);
+}
+// (windows: on the back wall where it's the house's outside wall, the north)
+const outsideBack = r => r.y < 0.5;
+function window_(P, x) { P.rect(x, 12, 34, 34, M.frame); P.rect(x + 3, 15, 28, 28, M.glass); P.rect(x + 16, 15, 2, 28, M.frame); P.rect(x + 3, 28, 28, 2, M.frame); P.rect(x - 2, 45, 38, 3, M.frame); P.rect(x - 4, 10, 6, 37, M.curtain); P.rect(x + 32, 10, 6, 37, M.curtain); }
+const roomCache = new Map();
+function room(id) {
+  if (roomCache.has(id)) return roomCache.get(id);
+  const r = House.room(id), w = PAD * 2 + X(r.w), h = WALL + D(r.h) + PAD;
+  const toPx = (x, y) => [PAD + (x - r.x) * PXM, WALL + (y - r.y) * DEP], toM = (px, py) => [r.x + (px - PAD) / PXM, r.y + (py - WALL) / DEP];
+  const P = Pix.buffer(w, h);
+  paintWall(P, r, w);
+  paintFloor(P, floorOf(id), 0, WALL, w, h - WALL, id.length * 7);
+  // (rugs, flat on the floor)
+  for (const f of House.FURNITURE[id] || []) if (f.kind === 'rug') {
+    const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h), c = id === 'passage' || id === 'hall' ? M.rugB : M.rug;
+    P.rect(L, b, R - L, fr - b, c); P.rect(L + 3, b + 2, R - L - 6, 2, M.rugBorder); P.rect(L + 3, fr - 4, R - L - 6, 2, M.rugBorder); P.rect(L + 3, b + 2, 2, fr - b - 4, M.rugBorder); P.rect(R - 5, b + 2, 2, fr - b - 4, M.rugBorder);
+    for (let x = L + 10; x < R - 8; x += 8) for (let y = b + 8; y < fr - 6; y += 6) P.px(x + ((y / 6) % 2) * 4, y, M.rugDot);
+  }
+  // (the stairs: the flights, tread by tread, and the well's balustrade on the landing)
+  for (const f of House.FURNITURE[id] || []) if (f.kind === 'flight' || f.kind === 'well') {
+    const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h);
+    if (f.kind === 'well') { P.rect(L, b, R - L, fr - b, M.dark); continue; }
+    const along = (R - L) > (fr - b) * 1.6;
+    P.rect(L, b, R - L, fr - b, M.oak);
+    if (along) for (let x = L; x < R; x += 7) { P.rect(x, b, 1, fr - b, M.woodD); P.rect(x + 1, b, 2, fr - b, M.oakTop); }
+    else for (let y = b; y < fr; y += 4) { P.rect(L, y, R - L, 1, M.woodD); P.rect(L, y + 1, R - L, 1, M.oakTop); }
+  }
+  // the side and front walls: a trim, as Subbi's
+  P.rect(0, 0, PAD, h, M.trim); P.rect(w - PAD, 0, PAD, h, M.trim); P.rect(0, h - PAD, w, PAD, M.trim);
+  // windows on an outside back wall, between the doors
+  const doors = House.DOORS.filter(d => (d[0] === id || d[1] === id) && !(d[0] === 'stairs' && d[1] === 'landing'));
+  if (outsideBack(r)) for (let x = 40; x < w - 60; x += 110) if (!doors.some(d => Math.abs(d[3] - r.y) < 0.4 && Math.abs(toPx(d[2], 0)[0] - x - 17) < 50)) window_(P, x);
+  // doorways
+  for (const d of doors) {
+    const [, , dx, dy, dw = 1.2] = d, other = d[0] === id ? d[1] : d[0];
+    if (d[5] && d[5].gate) continue;
+    const [px, py] = toPx(dx, dy), half = X(dw / 2), outside = House.room(other) && House.room(other).kind !== 'in' && other !== 'barn';
+    if (Math.abs(dy - r.y) < 0.4) {               // the back wall: a doorway, upright
+      P.rect(px - half - 3, WALL - 66, half * 2 + 6, 66, M.doorFrame); P.rect(px - half, WALL - 63, half * 2, 63, outside ? M.glass : M.dark);
+      if (outside) P.rect(px - half, WALL - 20, half * 2, 20, M.grass);
+    } else if (Math.abs(dy - (r.y + r.h)) < 0.4) { // the front wall: a gap in the trim, a mat inside it
+      P.rect(px - half, h - PAD, half * 2, PAD, M.dark); P.rect(px - half + 2, h - PAD - 7, half * 2 - 4, 6, M.mat); for (let x = px - half + 4; x < px + half - 3; x += 3) P.rect(x, h - PAD - 6, 1, 4, M.matLine);
+    } else {                                       // a side wall: the doorway in the trim, and a threshold
+      const left = Math.abs(dx - r.x) < 0.4, x = left ? 0 : w - PAD, hh = D(dw);
+      P.rect(x, py - hh / 2, PAD, hh, M.dark); P.rect(left ? PAD : w - PAD - 5, py - hh / 2, 5, hh, M.mat);
+    }
+  }
+  const props = [];
+  for (const f of House.FURNITURE[id] || []) { const p = build(f, id, toPx); if (p) props.push(p); }
+  if (id === 'stairs') for (const bch of House.BENCHES) props.push(build({ kind: 'bench', x: bch.x, y: bch.y, w: bch.w, h: bch.h }, 'stairs', toPx));
+  if (id === 'landing') for (const f of House.FURNITURE.landing.filter(f => f.kind === 'well')) { const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h); props.push(piece(L - 2, fr - U(0.95) - 4, R - L + 4, U(0.95) + 8, fr, o => { o.rect(L, fr - U(0.95), R - L, 3, M.woodD); for (let x = L + 2; x < R - 2; x += 5) o.rect(x, fr - U(0.95) + 3, 2, U(0.95) - 3, M.oak); })); }
+  const out = { bg: Pix.toCanvas(Pix.render(P, mats), w, h), props, w, h, toPx, toM };
+  roomCache.set(id, out); return out;
+}
+
+// ── The grounds ──
+let groundsCache = null;
+const TOPM = 170;   // (room above the house's footprint for its south face and roof to stand up into)
+function grounds() {
+  if (groundsCache) return groundsCache;
+  const fl = House.ROOMS.filter(r => r.floor === 0), gx = -1, W0 = Math.max(...fl.map(r => r.x + r.w)) + 2, H0 = Math.max(...fl.map(r => r.y + r.h)) + 1;
+  const w = X(W0), h = TOPM + D(H0);
+  const toPx = (x, y) => [(x - gx) * PXM, TOPM + y * DEP], toM = (px, py) => [gx + px / PXM, (py - TOPM) / DEP];
+  const P = Pix.buffer(w, h);
+  paintFloor(P, 'woods', 0, 0, w, h, 5);
+  const outdoor = fl.filter(r => r.kind !== 'in' && r.id !== 'barn');
+  for (const r of outdoor) { const [L, b] = toPx(r.x, r.y), [R, f] = toPx(r.x + r.w, r.y + r.h); paintFloor(P, floorOf(r.id), Math.round(L), Math.round(b), Math.round(R - L), Math.round(f - b), r.id.length * 13); }
+  const props = [];
+  for (const r of outdoor) for (const f of House.FURNITURE[r.id] || []) { const p = build(f, r.id, toPx); if (p) props.push(p); }
+  // the walls and fences, standing up
+  for (const bd of House.BOUNDS) {
+    const hm = bd.kind === 'stone' ? 2.0 : bd.kind === 'fence' ? 1.8 : 0.9, hp = U(hm);
+    const [x1, y1] = toPx(Math.min(bd.x1, bd.x2), Math.min(bd.y1, bd.y2)), [x2, y2] = toPx(Math.max(bd.x1, bd.x2), Math.max(bd.y1, bd.y2));
+    const along = Math.abs(x2 - x1) > Math.abs(y2 - y1), t = bd.kind === 'picket' ? 3 : 8;
+    const L = along ? x1 : x1 - t / 2, R = along ? x2 : x1 + t / 2, b = along ? y1 - 4 : y1, f = along ? y1 + 2 : y2;
+    props.push(piece(L - 2, b - hp - 4, R - L + 4, f - b + hp + 8, f, o => {
+      if (bd.kind === 'picket') { for (let x = L; x < R; x += 5) o.rect(x, f - hp, 3, hp, M.picket); o.rect(L, f - hp + 5, R - L, 2, M.picket); o.rect(L, f - 8, R - L, 2, M.picket); return; }
+      const top = bd.kind === 'stone' ? M.wallSTop : M.fenceTop, front = bd.kind === 'stone' ? M.wallS : M.fence;
+      box(o, L, R, b, f, hp, top, front);
+      if (along && bd.kind === 'stone') for (let r2 = 0, y = f - hp + 6; y < f - 2; r2++, y += 8) { o.rect(L, y, R - L, 1, M.stoneLine); for (let x = L + (r2 % 2) * 9; x < R; x += 18) o.rect(x, y, 1, 8, M.stoneLine); }
+      if (along && bd.kind === 'fence') for (let x = L; x < R; x += 6) o.rect(x, f - hp, 1, hp, M.woodD);
+    }));
+  }
+  // the iron gate in the west wall
+  { const g = House.IRON_GATE, [px, py] = toPx(0, g.y); props.push(piece(px - 6, py - 30 - U(2.1), 12, 60 + U(2.1), py + 25, o => { o.rect(px - 5, py - 25 - U(2.0), 10, D(2.4) + U(2.0) - 8, M.gate); for (let y = py - 22 - U(2.0); y < py + 20; y += 6) o.rect(px - 4, y, 8, 1, M.ring); })); }
+  // the buildings: the house, the scullery, the barn; their roofs and their south faces
+  const building = (x0, y0, x1, y1, eaves, roofM, lineM, faceM, doorsAt, kind) => {
+    const [L, b] = toPx(x0, y0), [R, f] = toPx(x1, y1), hp = U(eaves);
+    return piece(L - 8, b - hp - 8, R - L + 16, f - b + hp + 12, f, o => {
+      o.rect(L - 4, b - hp - 4, R - L + 8, f - b + 4, roofM);
+      for (let r2 = 0, y = b - hp - 4; y < f - hp; r2++, y += 6) { o.rect(L - 4, y, R - L + 8, 1, lineM); for (let x = L - 4 + (r2 % 2) * 6; x < R + 4; x += 12) o.rect(x, y, 1, 6, lineM); }
+      if (kind !== 'scullery') o.rect(L - 4, Math.round(b - hp + (f - b) / 2) - 1, R - L + 8, 3, M.ridge);
+      if (kind === 'house') for (const cx of [L + 60, R - 90, (L + R) / 2]) box(o, cx, cx + 22, b - hp + (f - b) / 2 - 10, b - hp + (f - b) / 2 + 2, U(1.4), M.chimneyTop, M.chimney, false);
+      o.rect(L, f - hp, R - L, hp, faceM);
+      if (kind === 'barn') { for (let r2 = 0, y = f - hp + 4; y < f; r2++, y += 9) { o.rect(L, y, R - L, 1, M.stoneLine); for (let x = L + (r2 % 2) * 11; x < R; x += 22) o.rect(x, y, 1, 9, M.stoneLine); } }
+      else { for (let y = f - hp + 8; y < f; y += 12) o.rect(L, y, R - L, 1, M.facadeLine); }
+      o.rect(L, f - 4, R - L, 4, M.trim);
+      // windows, upstairs and down, clear of the doors
+      if (kind === 'house') for (let x = L + 30; x < R - 40; x += 70) {
+        for (const wy of [f - hp + 18, f - 64]) if (wy === f - hp + 18 || !doorsAt.some(dx => Math.abs(dx - x - 14) < 40)) { o.rect(x, wy, 28, 34, M.frame); o.rect(x + 3, wy + 3, 22, 28, M.glass); o.rect(x + 13, wy + 3, 2, 28, M.frame); o.rect(x + 3, wy + 16, 22, 2, M.frame); }
+      }
+      if (kind === 'barn') for (const x of [L + 40, R - 70]) { o.rect(x, f - 70, 26, 22, M.woodD); o.rect(x + 3, f - 67, 20, 16, M.dark); }
+      for (const dx of doorsAt) { o.rect(dx - X(0.7) - 3, f - 66, X(1.4) + 6, 66, M.doorFrame); o.rect(dx - X(0.7), f - 63, X(1.4), 63, M.wood); o.rect(dx - X(0.7) + 4, f - 58, X(1.4) - 8, 22, M.woodD); o.px(dx + X(0.5), f - 32, M.metal); }
+    });
+  };
+  const house = fl.filter(r => r.kind === 'in' && r.id !== 'scullery');
+  const hx0 = Math.min(...house.map(r => r.x)), hx1 = Math.max(...house.map(r => r.x + r.w)), hy1 = Math.max(...house.map(r => r.y + r.h));
+  const houseDoors = House.DOORS.filter(d => (House.room(d[0]).kind === 'in') !== (House.room(d[1]).kind === 'in') && Math.abs(d[3] - hy1) < 0.4).map(d => toPx(d[2], 0)[0]);
+  props.push(building(hx0, 0, hx1, hy1, 5.0, M.slate, M.slateLine, M.facade, houseDoors, 'house'));
+  const sc = House.room('scullery'); props.push(building(sc.x, sc.y, sc.x + sc.w, sc.y + sc.h, 2.7, M.slate, M.slateLine, M.facade, [toPx(3, 0)[0]], 'scullery'));
+  const bn = House.room('barn'); props.push(building(bn.x, bn.y, bn.x + bn.w, bn.y + bn.h, 2.4, M.tileR, M.tileRLine, M.stoneF, [], 'barn'));
+  props.forEach(p => { p.building = p.h > 200; });
+  groundsCache = { bg: Pix.toCanvas(Pix.render(P, mats), w, h), props, w, h, toPx, toM };
+  return groundsCache;
+}
+root.Art = { room, grounds, floorOf, PXM, DEP, WALL };
+})(window);
