@@ -5,7 +5,9 @@
 // correction speed. While you're asleep, or away on a day off you skip, the clock jumps forward, and what happened is waiting on the tablet.
 (function () {
 'use strict';
-const { Sim, Bot, House, Content: C, Engine, Avatar, Pix, Spank, Guests, Figure, Icons, Sound } = window;
+const { Sim, Bot, House, Content: C, Engine, Avatar, Pix, Spank, Guests, Figure, Icons, Sound, Dialogue, Talk } = window;
+// (what's said on screen and nowhere else: its own dice, so the sim's stay the same)
+const ur = { pick: l => l[Math.floor(Math.random() * l.length)], chance: p => Math.random() < p };
 const $ = id => document.getElementById(id);
 // (map.html: the house and grounds to walk round, and nobody in them: no sim, no clock, no tablet)
 const WALK = document.body.classList.contains('walk');
@@ -18,7 +20,7 @@ cv.width = CW; cv.height = CH; ctx.imageSmoothingEnabled = false;
 let S, A, speed = 1, held = false, keys = {}, live = null, last = performance.now(), frame = 0, zoom = 2;
 let animT = 0;   // (real seconds the house has been running: the figures' work and glances, still while it's paused)
 let note = null;   // (what you've just seen for yourself, across the top of the view a few seconds: a room looked over, someone sent back)
-const NOTED = { inspect: 1, sentBack: 1, defied: 1, lying: 1, caught: 1 };
+const NOTED = { inspect: 1, sentBack: 1, defied: 1, lying: 1, caught: 1, overheard: 1, told: 1, term: 1, intake: 1 };
 let tabOpen = false, tab = 'pages', fileOf = null, pages = [], seenLog = 0, jumping = null, cam = { x: 0, y: 0 }, pic = null;
 const WARDEN_LOOK = { skin: '#c98d68', hair: '#3a3a3e', hairStyle: 'short', eyes: '#4a3020', top: '#3a3a3e', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
 const DEPUTY_LOOK = { skin: '#8d5a3c', hair: '#1a1416', hairStyle: 'short', eyes: '#3a2418', top: '#5a3a4a', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
@@ -168,6 +170,7 @@ function draw() {
   } }); }
   people.sort((a, b) => a.at - b.at).forEach(p => p.f());
   ctx.restore();
+  if (!WALK) drawBubbles();
   // (the doorways' signs: where each goes)
   for (const d of doorsOf(P.room)) { const [qx, qy] = signAt(d), x = qx - cam.x, y = qy - cam.y; if (x > -20 && x < CW + 20 && y > -10 && y < CH + 10) label('› ' + d.label, Math.max(30, Math.min(CW - 30, x)), Math.max(10, Math.min(CH - 4, y + 3)), '#3a2228', '#f2e2c4'); }
   if (note && animT < note.until) {
@@ -248,15 +251,15 @@ function through(d) {
 function hud() {
   const v = Sim.view(S), P = S.player;
   $('when').textContent = v.clock;
-  const doing = P.asleep ? 'asleep' : P.lunch ? 'at lunch' : P.busy ? (P.busy.kind === 'hearing' ? 'talking it over' : P.busy.kind === 'decide' ? 'deciding' : P.busy.kind === 'after' ? 'aftercare' : 'busy') : '';
+  const doing = P.asleep ? 'asleep' : P.lunch ? 'at lunch' : P.busy ? (P.busy.kind === 'hearing' ? 'talking it over' : P.busy.kind === 'decide' ? 'deciding' : P.busy.kind === 'after' ? 'aftercare' : P.busy.kind === 'talk' ? 'talking' : 'busy') : '';
   $('block').textContent = v.block + (doing ? ' · you: ' + doing : '') + (held ? ' · paused' : '') + (P.busy && !held ? ' · slowed' : '');
   $('where').textContent = indoor(P.room) ? House.room(P.room).label : 'The grounds' + (House.room(P.room) ? ' · ' + House.room(P.room).label : '');
   const n = pages.filter(p => !p.read).length; $('unread').textContent = n ? n : ''; $('pager').classList.toggle('lit', n > 0);
-  talk(v);
+  talk(v); talkRun(v); afterTalk(v); chatterIn(v);
 }
 
 // ── Pages: the bracelets and the staff's tablets, as they come ──
-const PAGED = { ping: 'Bracelet', cook: 'Cook', deputy: 'Deputy', night: 'Night Steward', staff: 'Staff', decide: 'Deputy', answered: 'Deputy', rise: 'Morning' };
+const PAGED = { ping: 'Bracelet', cook: 'Cook', deputy: 'Deputy', night: 'Night Steward', staff: 'Staff', decide: 'Deputy', answered: 'Deputy', rise: 'Morning', arrived: 'The house', departed: 'The house', left: 'The house', leaving: 'The house', verdict: 'The licence' };
 function pageLog() {
   const L = S.log;
   if (seenLog > L.length) seenLog = 0;
@@ -268,6 +271,7 @@ function pageLog() {
     if (l.kind === 'decide' && !/Deputy/.test(l.text)) continue;
     if (l.kind === 'answered' && !/Deputy/.test(l.text)) continue;
     if (jumping) { jumping.lines.push(l); continue; }
+    if (l.kind === 'verdict') setTimeout(() => openTablet('house'), 50);
     pages.push({ t: l.t, from: PAGED[l.kind], text: l.text, id: l.id, read: false });
     if (Sound) Sound.play('pager');
   }
@@ -316,7 +320,7 @@ function renderTablet() {
     const inSuite = S.player.room === 'study' || S.player.room === 'stairs';
     h = `<h3>Waiting for you <span class="dim">(${v.bench} of ${House.BENCH.length})</span></h3>`;
     const q = v.queues.warden.map(id => v.guests.find(g => g.id === id)).filter(Boolean);
-    h += q.length ? q.map(g => `<div class="rowi"><b>${esc(g.name)}</b>${g.wait ? `<span class="bar"><i style="width:${Math.min(100, 100 * g.wait.mins / g.wait.of)}%;background:${WAITC[g.wait.band]}"></i></span><span>${Math.round(g.wait.mins)} min</span>` : `<span>${esc(g.state)}</span>`}${g.wait ? `<button class="btn mini" data-serve="${g.id}" ${inSuite && !S.player.busy ? '' : 'disabled title="From your study"'}>See now</button>` : ''}</div>`).join('') : '<p class="dim">Nobody.</p>';
+    h += q.length ? q.map(g => `<div class="rowi"><b>${esc(g.name)}</b>${g.wait && g.wait.kind ? `<span class="dim">${{ intake: 'their intake', review: 'their review', leaving: 'to say goodbye' }[g.wait.kind]}</span>` : g.wait ? `<span class="bar"><i style="width:${Math.min(100, 100 * g.wait.mins / g.wait.of)}%;background:${WAITC[g.wait.band]}"></i></span><span>${Math.round(g.wait.mins)} min</span>` : `<span>${esc(g.state)}</span>`}${g.wait ? `<button class="btn mini" data-serve="${g.id}" ${inSuite && !S.player.busy ? '' : 'disabled title="From your study"'}>See now</button>` : ''}</div>`).join('') : '<p class="dim">Nobody.</p>';
     const coming = v.guests.filter(g => g.report); if (coming.length) h += `<p>On their way: ${coming.map(g => `${esc(g.name)} (${g.report.left > 0 ? Math.ceil(g.report.left) + ' min' : 'late'})`).join(', ')}</p>`;
     h += `<h3>See me tonight <span class="dim">(${v.tonight} of ${House.BENCH.length})</span></h3><p>${v.ledger.length ? v.ledger.map(name).join(', ') : '<span class="dim">Nobody.</span>'}</p>`;
   } else if (tab === 'today') {
@@ -333,9 +337,15 @@ function renderTablet() {
   } else if (tab === 'guests') {
     if (fileOf) h = guestFile(fileOf);
     else h = v.guests.map(g => `<div class="rowi"><button class="btn mini" data-file="${g.id}">${esc(g.name)}</button><span>${esc(House.room(g.room) ? House.room(g.room).label : g.room)}${g.owed.length ? ` · <em class="red">owes ${g.owed.length}</em>` : ''}</span></div>`).join('');
+    if (v.sunday) h += `<h3>Changeover</h3><p>Leaving today (to see you from 16:00, gone by 17:00): ${v.sunday.leaving.length ? v.sunday.leaving.map(esc).join(', ') : 'nobody'}. Intakes still to do: ${v.sunday.intakes.length ? v.sunday.intakes.map(esc).join(', ') : 'none'}.</p>`;
+    const ending = S.guests.filter(g => g.present && g.term && g.term.ends - S.day <= 14 && g.term.ends > S.day).map(g => `${esc(g.name)} (${g.term.ends - S.day <= 7 ? 'this Sunday' : 'in a fortnight'})`);
+    if (ending.length) h += `<p>Terms ending soon: ${ending.join(', ')}. Reviews are two weeks before, at the Sunday Reckoning.</p>`;
   } else if (tab === 'house') {
     const d = v.today, avg = S.standing.length ? Math.round(S.standing.slice(-7).reduce((a, x) => a + x, 0) / Math.min(7, S.standing.length)) : null;
-    h = `<h3>The house's standing: ${avg == null ? '—' : avg}</h3><p class="dim">The last seven days. It rises as the guests' habits settle and the breaches thin out.</p>` +
+    const V = S.verdict, wk = Math.max(0, 56 - S.day);
+    h = (V ? `<div class="panel verdict"><h3>The season's review: ${V.score}</h3><p>The licence is <b>${V.level === 'renewed' ? 'renewed' : V.level === 'conditions' ? 'renewed, with conditions' : 'revoked'}</b>. ${V.completed} finished their terms (${V.well} settled); ${V.left} walked out.</p><p class="dim">The house runs on.</p></div>` : `<p class="dim">The licence is reviewed at the end of the season: day 56, ${wk ? wk + ' days from now' : 'today'}. ${Sim.SEASON.renew} or more renews it; ${Sim.SEASON.conditions} renews it with conditions; under that, it's revoked.</p>`) +
+      `<p>Finished their terms: <b>${S.completed.length}</b> (${S.completed.filter(c => c.well).length} settled) · walked out: <b>${S.left.length}</b></p>` +
+      `<h3>The house's standing: ${avg == null ? '—' : avg}</h3><p class="dim">The last seven days. It rises as the guests' habits settle and the breaches thin out (a newcomer counts for less until they've had a fortnight).</p>` +
       [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Owned up', d.confessions], ['Passing smacks', d.smacks], ['Fair / too light / too hard', `${d.fair} / ${d.under} / ${d.over}`], ['Punishments set / done / dodged', `${d.sanctions} / ${d.sanctionsDone} / ${d.dodged}`], ['Aftercare given', d.aftercare], ['Undisciplined', d.undisciplined]].map(([k, x]) => `<div class="rowi"><span>${k}</span><b>${x}</b></div>`).join('');
   } else if (tab === 'saves') {
     h = `<p class="dim">The house saves itself every minute, and when you leave the page. Three slots of your own besides, kept in this browser.</p>` +
@@ -358,10 +368,12 @@ function renderTablet() {
 }
 // A guest's file: their Accord, what they owe, the bracelet, and what you can set from here (appointments, tonight, a punishment).
 function guestFile(id) {
-  const g = S.guests.find(x => x.id === id && x.present); if (!g) return '<p class="dim">Moved on.</p><button class="btn mini" data-back>‹ Back</button>';
+  const g = S.guests.find(x => x.id === id && x.present); if (!g) return '<p class="dim">Gone: their term over, or they walked out.</p><button class="btn mini" data-back>‹ Back</button>';
   const owed = g.owed.length > 0, free = owed && g.state === 'routine' && !g.sanction, tod = S.t % 86400, word = x => x >= 0.8 ? 'settled' : x >= 0.55 ? 'coming on' : x >= 0.3 ? 'shaky' : 'poor';
   let h = `<button class="btn mini" data-back>‹ Back</button><h3>${esc(g.name)} ${esc(g.surname)}, ${g.age}</h3>`;
   h += `<p>${esc(C.STREAMS[g.stream].label)} · ${esc(C.TRAITS[g.trait].label)} · team: ${esc(g.team ? C.TEAMS[g.team].label : '—')}</p>`;
+  if (g.term) h += `<p><b>Term:</b> ${g.term.weeks} weeks, to ${esc(C.WEEK ? 'Sunday' : '')} day ${g.term.ends}${g.term.extended ? ` (extended ${g.term.extended}×)` : ''}; ${Math.max(0, Math.ceil((g.term.ends - S.day) / 7))} weeks left.${g.welcome && g.welcome.done && !g.welcome.missed && g.welcome.day != null && g.notes ? ` Induction: ${g.welcome.band ? Engine.BANDS[g.welcome.band].label : 'none'}.` : ''}</p>`;
+  if (g.notes && g.notes.length) h += `<p><b>At intake they said:</b></p>${g.notes.slice(0, 5).map(n => `<p class="say">“${esc(n.text)}”</p>`).join('')}`;
   h += `<p><b>Owes:</b> ${owed ? g.owed.map(o => `${esc(C.BREACHES[o.key].label)} (${Engine.BANDS[o.band].label}, ${esc(o.how)})`).join('; ') : 'nothing'}</p>`;
   h += `<p><b>Habits:</b> ${Object.entries(g.habits).map(([k, x]) => `${esc(k)} ${word(x)}`).join(', ')}</p>`;
   h += `<p><b>Accord:</b> ${g.accord.witnessed ? 'may be witnessed' : 'private only'}; ${g.accord.held ? 'may be held after' : 'not held'}; ${g.accord.implements.map(esc).join(', ')}; ${g.accord.bare ? 'bare' : 'not bare'}. Their word: <b>${esc(g.accord.word)}</b>.</p>`;
@@ -381,7 +393,7 @@ function portrait(g, expr) {
 }
 function talk(v) {
   const T = $('convo'), P = S.player, g = P.busy && S.guests.find(x => x.id === P.busy.id);
-  const kind = live ? null : v.hearing ? 'hearing' : v.decide ? 'decide' : v.after ? 'after' : null;
+  const kind = live ? null : v.hearing ? 'hearing' : v.decide ? 'decide' : null;   // (aftercare: afterTalk)
   const ac = v.account, key = kind && g ? kind + ':' + g.id + (ac ? ':' + ac.state + ac.pressed + ac.log + (ac.said || '') : '') : '';
   if (!key) { T.hidden = true; talkKey = ''; return; }
   if (key === talkKey) return;
@@ -404,10 +416,58 @@ function talk(v) {
       if (b.dataset.k === 'spank') S.player.busy.live = !!Spank;
       A.decide(d.id, b.dataset.k); talkKey = '';
     };
-  } else if (kind === 'after') {
-    box.innerHTML = `<b>Afterwards, with ${esc(g.name)}</b><div class="row">` + Object.entries(C.AFTER).map(([k, a]) => { const ok = !a.accord || g.accord[a.accord]; return `<label class="chk" title="${ok ? a.mins + ' min' : 'Not in their Accord'}"><input type="checkbox" value="${k}" ${ok ? '' : 'disabled'} ${k === 'corner' || k === 'kind' ? 'checked' : ''}> ${esc(a.label)}</label>`; }).join('') + '</div><button class="btn good" type="button">Done</button>';
-    box.querySelector('button').onclick = () => { A.after(g.id, [...box.querySelectorAll('input:checked')].map(i => i.value)); talkKey = ''; };
   }
+}
+// Aftercare, as a conversation: how they are (by how it went: v.afterQ), what you say (which is what aftercare it is: Talk.AFTER), and theirs.
+let afterRun = null;
+function afterTalk(v) {
+  const id = live ? null : v.after;
+  if (!id) { if (afterRun && !v.after) { afterRun.D.close(); afterRun = null; } return; }
+  if (afterRun && afterRun.id === id) return;
+  const g = S.guests.find(x => x.id === id); if (!g || !Dialogue || !Talk) return;
+  const D = Dialogue.create(lookOf(g)), run = afterRun = { id, D }, q = v.afterQ || 'fair', T = Talk.AFTER;
+  (async () => {
+    await D.line({ who: 'sub', text: Talk.say(T.theirs[q], g, ur), expr: q === 'over' ? 'crying' : q === 'word' ? 'sad' : Talk.tier(g) === 'defiant' ? 'sulk' : 'sad' }, 'choices');
+    const opts = T.choices.filter(o => !o.accord || g.accord[o.accord]);
+    const o = await D.choose(opts);
+    if (afterRun !== run) return;
+    await D.line({ who: 'you', text: o.label, react: o.k === 'held' ? 'tender' : 'neutral' }, 'click');
+    if (afterRun !== run) return;
+    await D.line({ who: 'sub', text: Talk.say(T.reply[o.k], g, ur), expr: o.k === 'held' || o.k === 'kind' ? 'tender' : o.k === 'none' ? 'sulk' : 'neutral' }, 'click');
+    if (afterRun !== run) return;
+    A.after(id, o.kinds);
+    D.close(); afterRun = null;
+  })();
+}
+
+// ── Conversations (Sim's talk: a guest, or one of the staff): their lines, then your choices; what you chose is said, and the next of
+// it plays. Done, a tap closes it (A.say('end')). ──
+let convo = null;
+const STAFF_LOOK = { cook: () => ({ look: COOK_LOOK, body: 'f' }), steward: () => ({ look: NIGHT_STEWARD_LOOK, body: 'f' }), deputy: () => ({ look: DEPUTY_LOOK, body: 'm' }) };
+function lookOf(g) { return { name: g.name, look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, expr: 'neutral' }; }
+function talkRun(v) {
+  const t = live ? null : v.talk;
+  if (!t || !Dialogue) { if (convo) { convo.D.close(); convo = null; } return; }
+  const key = t.id + ':' + t.topic;
+  if (!convo || convo.key !== key) {
+    if (convo) convo.D.close();
+    const g = t.staff ? null : S.guests.find(x => x.id === t.id), who = g ? lookOf(g) : Object.assign({ name: t.name, expr: 'neutral' }, STAFF_LOOK[t.staff]());
+    convo = { key, n: 0, D: Dialogue.create(who), echo: null };
+  }
+  if (convo.n === t.n || convo.running) return;
+  const c = convo; c.n = t.n; c.running = true;
+  (async () => {
+    const lines = (c.echo ? [{ who: 'you', text: c.echo }] : []).concat(t.lines); c.echo = null;
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i], lastHold = i === lines.length - 1 && !t.done ? 'choices' : 'click';
+      await c.D.line({ who: l.who === 'you' ? 'you' : 'sub', text: l.text, expr: l.expr }, lastHold);
+      if (convo !== c) return;
+    }
+    if (t.done) { if (!lines.length) await c.D.say('…'); c.running = false; if (convo === c) A.say('end'); return; }
+    const o = await c.D.choose(t.choices, null, t.prompt);
+    if (convo !== c) return;
+    c.echo = o.act ? null : o.label; c.running = false; A.say(o.k);
+  })();
 }
 
 // ── Corrections: Subbi's scene, full screen, in this room and where you've put them ──
@@ -421,8 +481,22 @@ function correct(id, how, place) {
 const walking = () => { const B = S.player.busy, g = B && !B.kind && B.until == null && S.guests.find(x => x.id === B.id); return !!g && (S.player.path.length > 0 || g.path.length > 0); };
 function arrived() {
   const B = S.player.busy; if (live || jumping || !Spank || !B || B.kind || B.until != null) return;
-  const g = S.guests.find(x => x.id === B.id); if (g && !S.player.path.length && !g.path.length) scene(g);
+  const g = S.guests.find(x => x.id === B.id); if (!g || S.player.path.length || g.path.length) return;
+  if (B.x && B.x.induction || !Dialogue || !Talk) { scene(g); return; }
+  if (B.pre || preRun) return;
+  // (before it begins: they say something; you explain it, ask them why, or say nothing; they answer; then it begins)
+  const D = Dialogue.create(lookOf(g)), run = preRun = { id: g.id }, rule = C.RULES && C.RULES[C.BREACHES[B.c.key].rule], T = Talk.PRE;
+  (async () => {
+    await D.line({ who: 'sub', text: Talk.say(T.arrive, g, ur), expr: Talk.tier(g) === 'defiant' ? 'defiant' : 'sad' }, 'choices');
+    const o = await D.choose(T.choices);
+    A.words(g.id, o.k);
+    if (o.k !== 'none') await D.line({ who: 'you', text: Talk.fill(T.you[o.k], { rule: (rule && rule.label || C.BREACHES[B.c.key].label).toLowerCase() }) }, 'click');
+    await D.line({ who: 'sub', text: Talk.say(T.reply[o.k], g, ur), expr: Talk.tier(g) === 'defiant' ? 'sulk' : 'sad' }, 'click');
+    D.close(); preRun = null;
+    const B2 = S.player.busy; if (B2 && B2.id === run.id && !B2.kind && B2.until == null) scene(g);
+  })();
 }
+let preRun = null;
 function scene(g) {
   const id = g.id; live = id; $('convo').hidden = true; $('radial').hidden = true;
   const c = S.player.busy.c, st = Sim.view(S).player.station, room = (st && st.room) || S.player.room;
@@ -430,7 +504,7 @@ function scene(g) {
   Spank.open({ look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, profile: g.profile, rel: Guests.rel(g), marks: {},
     rng: Engine.Rng.create((S.t * 31 + 7) >>> 0), name: g.name, word: 'Red', scale: 1, hideMarks: false, still: false, setting,
     clothes: { top: 'down', bottoms: g.accord.bare ? 'down' : 'up', under: g.accord.bare ? 'down' : 'up' },
-    voice: { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12],
+    voice: Talk ? { you: k => Talk.SCENE.you[k] || null, react: k => Talk.SCENE.you[k] ? Talk.say(Talk.SCENE.react, g, ur) : null } : { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12],
     aim: Object.assign({}, Engine.BANDS[c.band]), overLabel: st && st.over || undefined, otkOnly: !!(st && !st.over), position: st && st.place === 'over' && st.over ? 'arm' : 'otk' }).then(res => {
     live = null;
     if (S.player.busy && S.player.busy.id === id) A.finish(id, { peak: res && res.peak || 0, word: res && res.outcome === 'word' });
@@ -456,6 +530,7 @@ function radial(g, px, py, menu) {
   else if (menu === 'when') items = Sim.slotsFor(S).filter(t => t > tod + 300).map(t => [Sim.hhmm(t), free, () => A.appoint(g.id, t), 'Two to a slot']).concat([['Tonight', free && !S.ledger.includes(g.id), () => A.writeUp(g.id), 'Six at the Reckoning, at most']]);
   else if (menu === 'punish') items = Object.entries(C.SANCTIONS).map(([k, x]) => [x.label, free && (x.when !== 'now' || (!busy && near <= 6)) && !(k === 'early' && tod >= 20.5 * 3600), () => A.sanction(g.id, k), x.blurb]);
   else items = [
+    [g.approach ? 'They want a word' : 'Talk', !busy && near <= 2.5 && g.state === 'routine' && !g.breach && !g.sanction, () => A.talk(g.id), 'Walk up to them first (and not while they\'re in the middle of something)'],
     ['Passing smack', !busy && near <= 2.5, () => A.smack(g.id), 'Walk up to them first'],
     ['Correct here…', !busy && owed && g.state !== 'waiting', sub('where'), 'Nothing to answer for', true],
     ['Go and wait', !busy && free && Sim.benchCount(S) < House.BENCH.length, () => A.report(g.id), 'Nothing to answer for, or the bench is full'],
@@ -474,6 +549,31 @@ function radial(g, px, py, menu) {
     R.appendChild(b);
   });
 }
+function staffRadial(px, py) {
+  const R = $('radial'), P = S.player, K = S.cook; R.innerHTML = ''; R.hidden = false; R.style.left = px + 'px'; R.style.top = py + 'px';
+  const who = document.createElement('div'); who.className = 'who panel'; who.textContent = K.who === 'relief' ? 'Relief cook' : 'Cook'; R.appendChild(who);
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Talk'; const ok = !P.busy && Math.hypot(K.x - P.x, K.y - P.y) <= 3; b.disabled = !ok; if (!ok) b.title = 'Walk up to them first';
+  b.style.left = '0px'; b.style.top = '-72px'; b.onclick = e => { e.stopPropagation(); A.talk('cook'); R.hidden = true; }; R.appendChild(b);
+}
+// ── Overheard: what guests say to each other, as a bubble over them a few seconds (real ones: the house's are too quick to read) ──
+const bubbles = []; let heardT = 0;
+function chatterIn(v) {
+  for (const c of S.chatter) if (c.t > heardT && c.t <= S.t) { heardT = c.t; bubbles.push({ id: c.id, text: c.text, kind: c.kind, until: animT + 3.5 + c.text.length * 0.04 }); }
+  while (bubbles.length && (bubbles[0].until < animT || bubbles.length > 4)) bubbles.shift();
+}
+function drawBubbles() {
+  ctx.font = "8px 'Subbi Pixel', monospace";
+  for (const b of bubbles) {
+    const g = S.guests.find(x => x.id === b.id); if (!g || !g.present || g.room !== S.player.room && !sees(S.player, g)) continue;
+    const [gx, gy] = pic.toPx(g.x, g.y), words = b.text.split(' '), lines = [''];
+    for (const w of words) { const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (ctx.measureText(t).width > 110) lines.push(w); else lines[lines.length - 1] = t; }
+    const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 6, h = lines.length * 9 + 4;
+    const x = Math.round(Math.max(2, Math.min(CW - w - 2, gx - cam.x - w / 2))), y = Math.round(Math.max(2, gy - cam.y - 70 - h));
+    ctx.fillStyle = b.kind === 'plan' ? 'rgba(250,228,200,0.94)' : 'rgba(251,243,228,0.92)'; ctx.fillRect(x, y, w, h);
+    ctx.fillRect(Math.round(gx - cam.x) - 1, y + h, 3, 3);
+    ctx.fillStyle = b.kind === 'plan' ? '#8a3a1a' : '#3a2228'; lines.forEach((l, i) => ctx.fillText(l, x + 3, y + 9 + i * 9));
+  }
+}
 const toWorld = e => {
   const b = cv.getBoundingClientRect(), cx = (e.clientX - b.left) / b.width * CW + cam.x, cy = (e.clientY - b.top) / b.height * CH + cam.y, [mx, my] = pic.toM(cx, cy);
   return { mx, my, cx, cy, sx: e.clientX - b.left, sy: e.clientY - b.top };
@@ -483,6 +583,7 @@ cv.addEventListener('click', e => {
   const R = $('radial'); if (!R.hidden) { R.hidden = true; return; }
   const { mx, my, cx, cy, sx, sy } = toWorld(e);
   const g = guestAt(cx, cy); if (g) { radial(g, sx, sy); return; }
+  { const K = S.cook; if (K.on && !K.away && sees(S.player, K)) { const [x, y] = pic.toPx(K.x, K.y); if (Math.abs(cx - x) < 15 && cy < y + 4 && cy > y - 62) { staffRadial(sx, sy); return; } } }
   const d = doorsOf(S.player.room).find(d => { const [x, y] = signAt(d); return Math.abs(x - cx) < 34 && Math.abs(y - 3 - cy) < 9; }); if (d && !S.player.busy) { through(d); return; }
   if (S.player.busy) return;
   if (indoor(S.player.room)) {
@@ -602,7 +703,8 @@ function autosave() { sinceSave = 0; saveTo('auto', true); }
 function loadFrom(k) {
   let d; try { d = JSON.parse(localStorage.getItem(SAVE + k)); } catch (e) { d = null; }
   if (!d || !d.S) return false;
-  S = Sim.revive(d.S); A = Sim.api(S); pages = d.pages || []; seenLog = Math.min(d.seenLog || 0, S.log.length);
+  S = Sim.revive(d.S); S.human = true; A = Sim.api(S); heardT = S.t;
+  if (convo) { convo.D.close(); convo = null; } if (afterRun) { afterRun.D.close(); afterRun = null; } pages = d.pages || []; seenLog = Math.min(d.seenLog || 0, S.log.length);
   live = null; jumping = null; talkKey = ''; note = { text: `Loaded: ${Sim.view(S).clock}.`, until: animT + 3 }; sinceSave = 0;
   // (saved mid-walk to a correction: it opens when you're both there, as ever)
   return true;
@@ -610,9 +712,10 @@ function loadFrom(k) {
 addEventListener('pagehide', () => { if (S && !WALK) autosave(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && S && !WALK) autosave(); });
 function start(o) {
-  S = Sim.create({ seed: o.seed, offMode: o.off }); A = Sim.api(S);
+  S = Sim.create({ seed: o.seed, offMode: o.off, dayZero: true }); S.human = true; A = Sim.api(S);
   Object.assign(S.player, House.SUITE); seenLog = S.log.length; pages = [];
-  pages.push({ t: S.t, from: 'Linden Hold', text: 'Welcome, Warden. Your tablet takes the bracelets\' pings and the staff\'s reports. Click the floor to walk (or WASD), click a guest for what you can do, a doorway\'s sign to go through. T opens the tablet (the clock stops while it\'s open); Space pauses.', read: false });
+  pages.push({ t: S.t, from: 'Linden Hold', text: 'Welcome, Warden. Your tablet takes the bracelets\' pings and the staff\'s reports. Click the floor to walk (or WASD), click a guest for what you can do (Talk, among the rest), a doorway\'s sign to go through. T opens the tablet (the clock stops while it\'s open); Space pauses.', read: false });
+  pages.push({ t: S.t, from: 'Linden Hold', text: 'Sunday evening. The first six are arriving for cold supper. At the Reckoning (18:30) see each of them in your study for their intake: go over their Accord, hear them out, settle their term, and decide their induction. Listen to how they talk: it tells you what they\'ll need. Nothing counts against them until 07:00 tomorrow.', read: false });
 }
 const q = new URLSearchParams(location.search);
 function enter() {

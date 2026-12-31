@@ -9,10 +9,9 @@ const Bot = require('../js/bot.js');
 const C = require('../js/content.js');
 
 function run(policy, days, seed, order, guests, grow) {
-  const S = Sim.create({ seed, guests, grow });
+  const S = Sim.create({ seed, guests, grow, dayZero: true });
   const ctl = Bot.make(policy, { order });
-  const end = C.CLOCK.dayStart + days * 24 * C.H;
-  while (S.t < end) Sim.step(S, 10, ctl);
+  while (S.day <= days) Sim.step(S, 10, ctl);
   return S;
 }
 const mean = xs => xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : 0;
@@ -39,7 +38,10 @@ function summary(runs) {
     standingFirstWeek: +mean(runs.map(S => mean(S.standing.slice(0, 7)))).toFixed(1), standingLastWeek: +mean(lastWeek).toFixed(1),
     habitEnd: +mean(runs.map(S => S.days[S.days.length - 1].meanHabit)).toFixed(3), trustEnd: +mean(runs.map(S => S.days[S.days.length - 1].trust)).toFixed(3),
     guestsEnd: +mean(runs.map(S => S.guests.filter(g => g.present).length)).toFixed(1),
-    movedOn: +mean(runs.map(S => S.movedOn.length)).toFixed(2), left: +mean(runs.map(S => S.left.length)).toFixed(2),
+    talks: f('talks'), approaches: f('approaches'), asked: f('asked'), overheard: f('overheard'), reviews: f('reviews'), extended: f('extended'),
+    inductions: f(d => Object.values(d.inductions).reduce((a, x) => a + x, 0)), inductionsFair: f(d => d.inductions.fair || 0),
+    completed: +mean(runs.map(S => S.completed.length)).toFixed(2), completedWell: +mean(runs.map(S => S.completed.filter(c => c.well).length)).toFixed(2),
+    verdictScore: +mean(runs.map(S => S.verdict ? S.verdict.score : 0)).toFixed(1), verdicts: ['renewed', 'conditions', 'revoked'].map(k => runs.filter(S => S.verdict && S.verdict.level === k).length).join('/'), left: +mean(runs.map(S => S.left.length)).toFixed(2),
   };
 }
 

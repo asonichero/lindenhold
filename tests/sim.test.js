@@ -11,6 +11,7 @@ const Bot = require('../js/bot.js');
 const { H, M } = C;
 
 const at = (S, hours, ctl) => { const to = C.CLOCK.dayStart + hours * H; while (S.t < to) Sim.step(S, 10, ctl); };
+const till = (S, day, hours, ctl) => { while (S.day < day || (S.day === day && S.t % (24 * H) < hours * H)) Sim.step(S, 10, ctl); };
 const owe = (g, key = 'skipping', band = 2) => g.owed.push({ key, band, t: 0, how: 'act' });
 
 test('every guest is an adult under an Accord with Red as their word', () => {
@@ -33,16 +34,18 @@ test('a house is eight, half elective and half referred, each with friends', () 
   assert.strictEqual(new Set(gs.map(g => g.name)).size, 8);
 });
 
-test('the house starts at 6 and fills to 12 in pairs by day 15, and patience grows with it', () => {
-  const S = Sim.create({ seed: 12 });
+test('the house starts at 6 on a Sunday evening, and fills by Sunday arrivals to 9 and then 12; patience grows with it', () => {
+  const S = Sim.create({ seed: 12, dayZero: true });
   const ctl = Bot.make('balanced');
+  assert.strictEqual(S.day, 0); assert.strictEqual(Sim.dowOf(S), 6, 'a Sunday');
   assert.strictEqual(S.guests.filter(g => g.present).length, 6);
+  assert.ok(S.guests.every(g => g.welcome.due && g.graceUntil > S.t && g.term.ends % 7 === 0), 'an intake to come, a night\'s grace, a term ending on a Sunday');
   const p6 = Sim.patience(S.guests[0], S);
-  at(S, 24 * 6 + 1, ctl);                          // day 7, 08:00
-  const six = S.guests.filter(g => g.present && g.intake);
-  assert.strictEqual(six.length, 2, 'the first pair arrived');
-  assert.ok(six[0].friends.includes(six[1].id) && six[1].friends.includes(six[0].id), 'a pair arrive as friends');
-  at(S, 24 * 14 + 1, ctl);                         // day 15, 08:00
+  till(S, 7, 17.5, ctl);
+  const three = S.guests.filter(g => g.present && g.arrived === 8);
+  assert.strictEqual(S.guests.filter(g => g.present).length, 9); assert.strictEqual(three.length, 3, 'three arrive on the first Sunday');
+  assert.ok(three.every(g => g.welcome.due && g.room && g.graceUntil > S.t));
+  till(S, 14, 17.5, ctl);
   const here = S.guests.filter(g => g.present);
   assert.strictEqual(here.length, 12);
   assert.ok(here.every(g => g.age >= 18 && g.friends.length >= 1));
@@ -262,8 +265,8 @@ test('lines: what they owe goes to them, served at a reading table in their next
 });
 
 test('the bench seats six: a seventh is not sent to wait, and tonight takes six at most', () => {
-  const S = Sim.create({ seed: 12 }), A = Sim.api(S);
-  at(S, 24 * 15 + 2);                             // day 16, 09:00: twelve guests
+  const S = Sim.create({ seed: 12, guests: 12 }), A = Sim.api(S);
+  at(S, 2);                                       // day 1, 09:00: twelve guests
   const gs = S.guests.filter(g => g.present && g.state === 'routine').slice(0, 8);
   assert.ok(gs.length >= 8);
   for (const g of gs) { g.owed = []; owe(g, 'kitchen', 2); g.sanction = null; }
@@ -519,7 +522,7 @@ test('a passing smack settles nothing: upkeep on their mood, while what they owe
   at(S, 2.2);
   const g = S.guests.find(x => x.present && x.state === 'routine' && !x.breach); g.defiantUntil = g.defiantFade = -1;
   Object.assign(S.player, { x: g.x + 1, y: g.y, room: g.room, path: [] });
-  owe(g, 'late', 0);
+  g.owed = []; owe(g, 'late', 0);
   assert.ok(A.appoint(g.id, 16 * H + 20 * M) || A.appoint(g.id, 16 * H + 40 * M), 'booked');
   assert.ok(A.smack(g.id));
   assert.strictEqual(g.owed.length, 1, 'still owed'); assert.ok(S.appts.some(a => a.id === g.id), 'the appointment stands');
@@ -546,4 +549,102 @@ test('a saved house, loaded (through JSON, then Sim.revive), runs on exactly as 
     for (let i = 0; i < 900; i++) { Sim.step(S, 10); Sim.step(T, 10); }
     assert.strictEqual(JSON.stringify(T), JSON.stringify(S), `${seed}, from ${hours} h on`);
   }
+});
+
+// ── Conversations, intake, terms ──
+const sayAll = (S, A, pick) => { for (let k = 0; k < 20 && S.player.busy && S.player.busy.kind === 'talk'; k++) { const c = S.player.busy.conv; A.say(c.done ? 'end' : pick ? pick(c) : c.choices[0].k); } };
+const toReckoning = S => { while (Sim.dowOf(S) !== 6 || S.t % (24 * H) < 18.6 * H) Sim.step(S, 10); Object.assign(S.player, House.SUITE, { path: [] }); };
+test('day zero: nothing counts against the newcomers before 07:00 Monday, and their intakes are at the Reckoning', () => {
+  const S = Sim.create({ seed: 3, dayZero: true });
+  const before = () => S.guests.reduce((a, g) => a + (g.committed || 0), 0);
+  toReckoning(S);
+  assert.ok(S.guests.every(g => g.state === 'waiting' && g.wait.kind === 'intake'), 'all six on the bench for their intake');
+  while (S.t < S.guests[0].graceUntil - 20) Sim.step(S, 10);
+  assert.strictEqual(before(), 0, 'no breaches in their night of grace');
+  while (S.day < 1) Sim.step(S, 10);
+  assert.ok(S.guests.every(g => g.welcome.done && g.welcome.missed), 'unseen intakes are marked missed at lights out');
+  assert.strictEqual(S.days.length, 0, 'day zero is not a day of the season');
+});
+test('what they say at intake follows how they are: the defiant sound it, and their induction is judged against what they needed', () => {
+  for (const [d, want] of [[0.1, 1], [0.4, 2], [0.7, 3]]) {
+    const S = Sim.create({ seed: 11, dayZero: true }), A = Sim.api(S); toReckoning(S);
+    const g = Sim.byId(S, S.queues.warden[0]); g.stats.defiance = d; g.stats.resentment = 0;
+    assert.strictEqual(Sim.inductionNeed(g), want);
+    assert.ok(A.serve(g.id)); assert.strictEqual(S.player.busy.conv.topic, 'intake');
+    const open = S.player.busy.conv.lines[0].text, lv = d < 0.3 ? 'lo' : d < 0.55 ? 'mid' : 'hi';
+    assert.ok(require('../js/talk.js').INTAKE.open[g.stream][lv].includes(open), `${open} is a ${lv} opener`);
+    const fair0 = S.cur.fair;
+    sayAll(S, A, c => c.choices.some(x => x.k === 'i' + want) ? 'i' + want : c.choices[0].k);
+    assert.ok(S.player.busy && !S.player.busy.kind && S.player.busy.x.induction, 'the induction follows');
+    assert.strictEqual(S.player.busy.c.band, want);
+    while (S.player.busy && !S.player.busy.kind) Sim.step(S, 10);
+    assert.strictEqual(S.player.busy.kind, 'after'); const q = S.player.busy.q;
+    assert.ok(['fair', 'under', 'over', 'word'].includes(q)); assert.strictEqual(S.cur.fair, fair0, 'an induction is not in the fairness count');
+    if (q === 'fair') assert.ok(g.certainty >= 0.75, 'right for them: they know it\'s real');
+    assert.ok(g.notes.length >= 4 && g.term.weeks >= 4, 'what they said is in their file, and their term set');
+  }
+});
+test('terms: reviewed two weeks before the end on a Sunday, extended a fortnight at most to 12 weeks, and seen off on their last Sunday', () => {
+  const S = Sim.create({ seed: 5 }), A = Sim.api(S), g = S.guests[0];
+  Object.assign(g.term, { from: 0, weeks: 4, ends: 28 }); g.stream = 'elective'; g.stats.trust = 0.8; for (const k in g.habits) g.habits[k] = 0.4;
+  // (the Reckoning: whoever's on the bench seen, a firm word for what they owe; and their review, when it comes)
+  let state = null; const bot = Bot.make('balanced');
+  const ctl = (S2, A2) => {
+    const B = S2.player.busy;
+    if (S2.day !== 14 && !(B && B.kind === 'talk')) return bot(S2, A2);
+    if (S2.day === 14 && !state) { g.stats.trust = 0.8; g.stats.resentment = 0; for (const k in g.habits) g.habits[k] = 0.4; }
+    if (B && B.kind === 'talk') { if (B.conv.topic === 'review' && !state) state = B.conv.data.state; const c = B.conv; A2.say(c.done ? 'end' : c.choices.some(x => x.k === 'extend') ? (S2.day === 14 ? 'extend' : 'finish') : c.choices[0].k); return; }
+    if (B && (B.kind === 'hearing' || B.kind === 'decide')) { if (B.account && B.account.state === 'open') A2.ask(B.id, 'accept'); if (S2.player.busy && S2.player.busy.kind === 'decide') A2.decide(B.id, 'word'); return; }
+    if (B && B.kind === 'after') { A2.after(B.id, ['kind']); return; }
+    if (!B && S2.day === 14 && S2.t % (24 * H) >= 18.5 * H) { Object.assign(S2.player, House.SUITE, { path: [] }); const w = S2.queues.warden.map(id => Sim.byId(S2, id)).find(x => x && x.state === 'waiting'); if (w) A2.serve(w.id); }
+  };
+  while (S.day < 15) Sim.step(S, 10, ctl);
+  assert.strictEqual(state, 'wants', 'reviewed, and they want to stay on');
+  assert.strictEqual(g.term.weeks, 6); assert.strictEqual(g.term.ends, 42);
+  const T = Sim.TERMS; assert.strictEqual(T.cap, 12);
+  // their last Sunday: to the bench at 16:00 to see you, and gone by 17:00
+  while (S.day < 42 || S.t % (24 * H) < 16.2 * H) Sim.step(S, 10, ctl);
+  assert.strictEqual(g.term.weeks, 6, 'kept to six at the second review'); g.stats.resentment = 0; g.stats.trust = 0.8;
+  assert.ok(g.leaving && g.wait && g.wait.kind === 'leaving' || g.state === 'reporting');
+  while (S.t % (24 * H) < 17.1 * H) Sim.step(S, 10);
+  assert.ok(!g.present, 'gone by 17:00'); assert.ok(S.completed.some(c => c.id === g.id && c.weeks === 6));
+});
+test('a walk-out\'s bed waits for Sunday\'s arrivals; the season\'s verdict comes at day 56, and the house runs on', () => {
+  const S = Sim.create({ seed: 9, dayZero: true }), ctl = Bot.make('balanced');
+  while (S.day < 3) Sim.step(S, 10, ctl);
+  const g = S.guests[1]; g.stats.resentment = 0.99; g.stats.trust = 0.1;
+  while (S.day < 4) Sim.step(S, 10, ctl);
+  assert.ok(!g.present && S.left.some(x => x.id === g.id));
+  assert.strictEqual(S.guests.filter(x => x.present).length, 5, 'nobody in their bed until Sunday');
+  while (S.day < 7 || S.t % (24 * H) < 17.2 * H) Sim.step(S, 10, ctl);
+  assert.strictEqual(S.guests.filter(x => x.present).length, 9, 'Sunday fills the house to nine, the empty bed with it');
+  while (S.day < 57) Sim.step(S, 10, ctl);
+  assert.ok(S.verdict && S.verdict.day === 56 && ['renewed', 'conditions', 'revoked'].includes(S.verdict.level));
+  assert.strictEqual(S.movedOn.length, 0, 'nobody "moves on": they finish their terms');
+});
+test('talk to anyone: what you ask depends on how things stand; asked, the guilty may own up; and they come to find you', () => {
+  const S = Sim.create({ seed: 4 }), A = Sim.api(S);
+  at(S, 4.2);
+  const g = S.guests.find(x => x.present && x.state === 'routine' && !x.breach && !x.sanction && !x.approach);
+  Object.assign(S.player, { x: g.x + 1, y: g.y, room: g.room, path: [] }); S.player.busy = null;
+  g.owed = []; g.unseen = [{ key: 'kitchen', band: 1, t: S.t - 600, until: S.t - 300, seen: false, smacks: 0 }]; g.stats.guilt = 0.95; g.stats.trust = 0.9; g.stats.defiance = 0;
+  assert.ok(A.talk(g.id)); const c = S.player.busy.conv;
+  assert.ok(g.talking && c.topic === 'chat' && c.choices.some(x => x.k === 'anything') && !c.choices.some(x => x.k === 'owed'));
+  let owned = false; for (let k = 0; k < 10 && !owned; k++) {
+    if (!S.player.busy) { g.unseen = [{ key: 'kitchen', band: 1, t: S.t - 600, until: S.t - 300, seen: false, smacks: 0 }]; A.talk(g.id); }
+    A.say('anything'); owned = g.owed.some(o => o.how === 'confession'); sayAll(S, A);
+  }
+  assert.ok(owned, 'owned up when asked'); assert.ok(!g.talking && !S.player.busy, 'and back to it');
+  // coming to find you: walks up, and the talk opens
+  const h = S.guests.find(x => x !== g && x.present && x.state === 'routine' && !x.breach);
+  h.approach = { topic: 'thanks', until: S.t + 15 * M }; h.correctedAt = S.t; h.lastQ = 'fair'; h.stats.trust = 0.9;
+  for (let k = 0; k < 400 && !(S.player.busy && S.player.busy.kind === 'talk'); k++) Sim.step(S, 2);
+  assert.strictEqual(S.player.busy && S.player.busy.conv.topic, 'thanks');
+});
+test('asked to keep an eye on someone, the cook deters them from the larder (and the Night Steward hears them more)', () => {
+  const S = Sim.create({ seed: 2 }), g = S.guests[0], b = { kind: 'free' }; g.habits.kitchen = 0.1;
+  const u0 = Sim.urges(S, g, b).kitchen; assert.ok(u0 > 0);
+  S.cook.watch = { id: g.id, until: S.t + 3600 };
+  assert.ok(Math.abs(Sim.urges(S, g, b).kitchen - u0 / 2) < 1e-12);
+  S.t += 7200; assert.strictEqual(Sim.urges(S, g, b).kitchen, u0, 'for a day or so, not for ever');
 });

@@ -15,6 +15,7 @@
 const req = (name, file) => root[name] || require(file);
 const C = req('Content', './content.js');
 const House = req('House', './house.js');
+const Talk = req('Talk', './talk.js');
 const Guests = req('Guests', './guests.js');
 const Engine = req('Engine', './engine.js');
 const Play = req('Play', './play.js');
@@ -40,7 +41,7 @@ const EVIDENCE = { kitchen: 0.5, bounds: 0.35, skipping: 0.6, noise: 0.5, idling
 // ── Creation ──
 function create(o = {}) {
   const seed = o.seed == null ? 1 : o.seed, rng = Engine.Rng.create(seed);
-  const S = { seed, grow: o.grow !== false, rng: rng.state, t: CLOCK.dayStart, day: 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [],
+  const S = { seed, grow: o.grow !== false, size: o.guests || INTAKE.start, rng: rng.state, t: o.dayZero ? 6 * 24 * H + 16 * H + 55 * M : CLOCK.dayStart, day: o.dayZero ? 0 : 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [], completed: [], chatter: [], verdict: null,
     guests: [], player: { x: 26, y: 20, room: 'hall', path: [], busy: null, sightAt: 0, asleep: false },
     queues: { warden: [] }, ledger: [], deferred: [], phone: [], mess: {}, inspect: {}, phase: null, intake: 0, book: [], appts: [], rota: [], rotaNext: 0, reported: true,
     steward: { on: false, who: 'A', x: House.STEWARD_BED.x, y: House.STEWARD_BED.y, room: 'stewardRoom', path: [], plan: [], task: null, answer: null, doing: 'asleep (off duty by day)' },
@@ -49,6 +50,10 @@ function create(o = {}) {
   S.player.who = 'warden';
   const r = rngOf(S);
   for (const g of Guests.house(r, o.guests || INTAKE.start, INTAKE.minEach, INTAKE.referred)) S.guests.push(wrap(S, g, r));
+  // Day zero (o.dayZero): Sunday evening, the first of them at the door; their intakes at the Reckoning, and the house proper from Monday.
+  // Otherwise straight into Monday morning, intakes long done.
+  for (const g of S.guests) if (o.dayZero) newcomer(S, g, r); else { firstTerm(S, g, r); g.welcome = { done: true, band: 0, day: 0 }; }
+  if (o.dayZero) { Object.assign(S.player, House.SUITE); log(S, 'arrived', `Sunday evening: the first ${S.guests.length} arrive, for cold supper, and to see you at the Reckoning.`); }
   S.rng = r.state;
   S.cur = newDay(S);
   postRota(S);
@@ -71,7 +76,8 @@ function newDay(S) {
   return { day: S.day, dow: dowOf(S), deputy: 0, cookSent: 0, hearings: 0, decided: {}, breaches: { minor: 0, moderate: 0, serious: 0 }, caught: 0, smacks: 0, unwarranted: 0, here: 0, sentWarden: 0,
     writeUps: 0, sanctions: 0, sanctionsDone: 0, dodged: 0, appointments: 0, aftercare: 0, reported: 0, noReport: 0, slipped: 0, pings: 0, pingsAnswered: 0, nightCaught: 0, checked: 0, wardenServedDay: 0, deferredAt18: 0, reckoningQueue: 0, reckoningServed: 0,
     undisciplined: 0, waits: [], reds: 0, words: 0, fair: 0, under: 0, over: 0, praise: 0, confessions: 0, evidence: 0,
-    sentBack: 0, defied: 0, tells: 0, balked: 0, inspected: 0, foundOut: 0, liesCaught: 0, liesBelieved: 0, excused: 0, doubted: 0 };
+    sentBack: 0, defied: 0, tells: 0, balked: 0, inspected: 0, foundOut: 0, liesCaught: 0, liesBelieved: 0, excused: 0, doubted: 0,
+    breachW: { minor: 0, moderate: 0, serious: 0 }, talks: 0, intakes: 0, inductions: {}, reviews: 0, extended: 0, completed: 0, completedWell: 0, asked: 0, granted: 0, overheard: 0, approaches: 0 };
 }
 const log = (S, kind, text, x) => { S.log.push(Object.assign({ t: S.t, day: S.day, kind, text }, x || {})); if (S.log.length > 2000) S.log.splice(0, 500); };
 const byId = (S, id) => S.guests.find(g => g.id === id);
@@ -79,7 +85,7 @@ const tod = S => S.t % (24 * H);
 // The house day runs from 07:00 to 07:00 (S.day turns at 07:00): its weekday sets its timetable and turning points. The calendar day sets
 // who's on duty (day 1 is a Monday, from 00:00).
 const htod = S => tod(S) < 7 * H ? tod(S) + 24 * H : tod(S);
-const dowOf = S => (S.day - 1) % 7, calDow = S => Math.floor(S.t / (24 * H)) % 7;
+const dowOf = S => ((S.day - 1) % 7 + 7) % 7, calDow = S => Math.floor(S.t / (24 * H)) % 7;
 const planOf = S => dayPlan(dowOf(S)), turnsOf = S => turnsFor(dowOf(S));
 function block(S) { const t = htod(S), D = planOf(S); return D.find(b => t >= b.from && t < b.to) || D[D.length - 1]; }
 // Who's in charge now: you, the Deputy Warden, or neither (the staff hold the house: early on a day off).
@@ -194,6 +200,7 @@ function urges(S, g, b) {
   const u = k => TEMPT * settle(S, g) * BASE[k] * (T[k] || 1) * d * Math.pow(1 - g.habits[BREACHES[k].rule], 1.5);
   if (b.kind === 'work' && g.room === g.duty && arrived(g)) { out.idling = u('idling'); out.skipping = u('skipping'); }
   if (b.kind === 'free') { out.kitchen = u('kitchen'); out.bounds = u('bounds'); }
+  if (out.kitchen && watched(S, S.cook, g)) out.kitchen *= 0.5;   // (the cook's been asked to keep an eye on them, and they know it)
   if (b.kind === 'quiet') { out.kitchen = 0.6 * u('kitchen'); out.bounds = 0.3 * u('bounds'); }
   if (b.kind === 'night') { out.noise = u('noise'); out.kitchen = 0.4 * u('kitchen'); }
   return out;
@@ -203,7 +210,7 @@ function urges(S, g, b) {
 function commit(S, g, key, r, x) {
   const B = BREACHES[key];
   g.today[key] = (g.today[key] || 0) + 1;
-  S.cur.breaches[B.tier]++;
+  S.cur.breaches[B.tier]++; S.cur.breachW[B.tier] += S.day - (g.arrived || 1) < 7 ? 0.5 : 1;
   const extra = (g.today[key] > 1 ? AGGRAVATE.repeat : 0) + (x && x.led ? AGGRAVATE.led : 0) + (x && x.defied ? AGGRAVATE.defied : 0);
   const band = Math.min(4, B.band + Math.min(2, extra));
   g.committed = (g.committed || 0) + 1;
@@ -398,6 +405,7 @@ function api(S) {
       { const T = turnsOf(S); if (tod(S) >= T.defer && tod(S) < T.reckoning) return false; }
       if (P.who === 'warden' && S.deputy.on) return false;   // (on your day off the bench is the Deputy's)
       const g = byId(S, id); if (!g || P.busy || P.asleep || g.state !== 'waiting' || g.wait.queue !== 'warden' || P.room !== 'study' && P.room !== 'stairs') return false;
+      if (g.wait.kind) { const rr = r(), kind = g.wait.kind; dropFromQueue(S, g); walkTo(g, Object.assign({ room: 'study' }, House.SUITE_GUEST)); openTalk(S, g, kind, rr); save(rr); return true; }
       const c = caseOf(g); if (!c) { dropFromQueue(S, g); return false; }
       const rr = r();
       if (g.wait.appt || tod(S) >= turnsOf(S).reckoning) { hearing(S, g, rr); P.busy.live = o.live; save(rr); return true; }   // (an appointment, or the Reckoning)
@@ -411,6 +419,24 @@ function api(S) {
     ask(id, how) { const g = byId(S, id), job = P.busy; if (!g || !job || (job.kind !== 'hearing' && job.kind !== 'decide') || job.id !== id || !job.account) return false; const rr = r(); const ok = answer(S, g, job, how, rr); save(rr); return ok; },
     finish(id, res) { const g = byId(S, id); if (g && P.busy && P.busy.id === id && !P.busy.kind) end(S, g, res); },
     word(id) { const g = byId(S, id); if (g) end(S, g, { word: true }); },
+    // Talk to someone near you: a guest (by id), or the cook. Then say(k): one of the conversation's choices, or anything to end it once
+    // it's done.
+    talk(who) {
+      if (P.busy || P.asleep || P.who !== 'warden') return false;
+      const rr = r();
+      if (who === 'cook') { const K = S.cook; if (!K.on || K.away || Math.hypot(K.x - P.x, K.y - P.y) > 3) return false; openTalk(S, 'cook', 'cook', rr); save(rr); return true; }
+      const g = byId(S, who); if (!g || !g.present || g.state !== 'routine' || g.breach || g.talking || g.sanction || Math.hypot(g.x - P.x, g.y - P.y) > 2.5) return false;
+      openTalk(S, g, g.approach ? g.approach.topic : 'chat', rr, g.approach ? g.approach.data : null); save(rr); return true;
+    },
+    say(k) { const rr = r(); const ok = sayTo(S, k, rr); save(rr); return ok; },
+    // Before a correction you're about to give (played live): explain it, ask them why, or say nothing. Once.
+    words(id, k) {
+      const g = byId(S, id), job = P.busy; if (!g || !job || job.kind || job.id !== id || job.pre) return false;
+      job.pre = k; const t = Talk.tier(g);
+      if (k === 'explain') { g.certainty = c01(g.certainty + 0.02); if (t !== 'defiant') g.stats.trust = c01(g.stats.trust + 0.01); }
+      if (k === 'ask') { g.stats.guilt = c01(g.stats.guilt + 0.03); if (t === 'defiant') g.stats.resentment = c01(g.stats.resentment + 0.01); else g.stats.trust = c01(g.stats.trust + 0.01); }
+      return true;
+    },
   };
   return A;
 }
@@ -436,6 +462,13 @@ const inCase = (c, o) => c.all.some(x => sameOwed(x, o));
 // (the breach itself, the unseen, the bracelet's log, the Steward's book), marked seen in one and taken out of the others by identity. Tie
 // them back together; and a correction under way back to what it answers. Goals are shared too, but never changed or compared by identity.
 function revive(S) {
+  // (a house saved before terms and talk: what it lacks, filled in)
+  S.completed = S.completed || []; S.chatter = S.chatter || []; S.size = S.size || INTAKE.start; S.verdict = S.verdict || null;
+  S.cur = Object.assign(newDay(S), S.cur);
+  for (const g of S.guests) {
+    if (!g.term) { const from = Math.max(0, (g.arrived || 1) - 1); g.term = { from: from - ((from % 7) + 7) % 7 + (from % 7 ? 7 : 0), weeks: 6 }; g.term.ends = g.term.from + 42; }
+    if (!g.welcome) g.welcome = { done: true, band: 0, day: 0 };
+  }
   for (const g of S.guests) {
     const m = new Map(), one = br => { if (!br) return br; const k = br.key + '|' + br.t; if (!m.has(k)) m.set(k, br); return m.get(k); };
     g.breach = one(g.breach); g.unseen = (g.unseen || []).map(one); g.log = (g.log || []).map(one);
@@ -535,10 +568,12 @@ function decideFor(S, g) {
 // A job of yours done: a firm word judged, the conversation over (to the decision), aftercare over (corner time begun), or a correction ended.
 function finishJob(S, r) {
   const P = S.player, job = P.busy, g = byId(S, job.id);
+  if (job.kind === 'talk') { closeTalk(S, r); return; }
   if (job.kind === 'hearing') { P.busy = { id: job.id, kind: 'decide', start: S.t, until: null, account: job.account }; return; }
   if (job.kind === 'word') { P.busy = null; if (g) { finishSanction(S, g, r); } return; }
   if (job.kind === 'after') {
     P.busy = null; if (!g || g.state !== 'after') return;
+    if (reviewDue(S, g) && P.who === 'warden') { g.state = 'routine'; openTalk(S, g, 'review', r); return; }   // (due a review too: now, while they're here)
     if (job.corner) { g.sanction = { kind: 'corner', post: true, mins: AFTER.corner.mins, state: 'on', began: null, at: S.t }; g.state = 'sanction'; walkTo(g, cornerFor(S, g, 'after', r)); }
     else resume(S, g, r);
     return;
@@ -622,6 +657,13 @@ function end(S, g, res) {
   // (played live and cut off before it ended, at lights out: as far as it got, which the scene alone knows, so counted as nothing reached)
   const reached = res && res.peak != null ? Engine.bandOf(res.peak) : job.plan ? job.plan.reached : 0;
   const word = !!(res && res.word) || job.plan && job.plan.word;
+  if (job.x.induction) {
+    const q = inducted(S, g, reached, word);
+    P.busy = { id: g.id, kind: 'after', start: S.t, until: null, q, induction: true };
+    g.state = 'after'; g.path = []; g.correctedAt = S.t; g.lastQ = q;
+    log(S, 'answered', `${g.name}'s induction: ${q === 'fair' ? 'right for them' : q === 'under' ? 'lighter than they needed' : q === 'over' ? 'harder than they needed' : 'their word'}.`, { id: g.id, q });
+    return;
+  }
   // The worst of what they owed is judged against what was reached; the rest are covered by it (a little habit each, if it was fair).
   const main = job.c.all.find(o => o.key === job.c.key) || job.c.all[0];
   const worst = judge(S, g, Object.assign({}, main, { band: job.plan && job.plan.need != null ? job.plan.need : job.c.band }), reached, Object.assign({}, job.x, { by: job.by, word }));
@@ -631,8 +673,8 @@ function end(S, g, res) {
   if (job.by === 'deputy') S.cur.deputy++;
   g.lastRule = BREACHES[main.key].rule;
   // Then aftercare (AFTER), which the controller chooses (A.after); left unchosen, a kind word.
-  P.busy = { id: g.id, kind: 'after', start: S.t, until: null };
-  g.state = 'after'; g.path = []; g.correctedAt = S.t;
+  P.busy = { id: g.id, kind: 'after', start: S.t, until: null, q: worst };
+  g.state = 'after'; g.path = []; g.correctedAt = S.t; g.lastQ = worst;
   log(S, 'answered', `${g.name}: ${worst === 'fair' ? 'a fair answer' : worst === 'under' ? 'let off lightly' : worst === 'over' ? 'too hard' : 'their word'}.`, { id: g.id, q: worst });
 }
 function onlookers(S, g, r) {
@@ -779,10 +821,14 @@ function step(S, dt, ctl) {
   if (T.lunch && crossed(T.lunch[1])) lunch(S, r, false);
   if (crossed(T.muster)) muster(S, r);
   if (crossed(T.defer)) defer(S, r);
-  if (crossed(T.bench)) eveningBench(S, r);
+  if (crossed(T.bench)) { eveningBench(S, r); if (dowOf(S) === 6) sundayBench(S, r); }
+  if (dowOf(S) === 6 && crossed(16 * H)) sundayLeavers(S, r);
+  // (due a review, and on the bench for something else when it was called: called again once that's done)
+  if (dowOf(S) === 6 && now >= T.bench && now < T.lightsOut) for (const g of S.guests) if (reviewDue(S, g) && g.state === 'routine' && !g.breach && !g.sanction && !g.talking && !g.owed.length) callFor(S, g, 'review');
+  if (dowOf(S) === 6 && crossed(TERMS.arrive)) { leaversGo(S, r); if (S.day > 0) arrivals(S, r); }
   if (crossed(T.reckoning)) reckoning(S, r);
   if (crossed(STAFF.night.from)) stewardOn(S, r);
-  if (crossed(T.lightsOut)) lightsOut(S, r);
+  if (crossed(T.lightsOut)) { if (dowOf(S) === 6) sundayLate(S, r); lightsOut(S, r); }
   if (crossed(MORNING.rise) && wardenOn(S)) rise(S, r);
   if (crossed(T.muster + 60 * M)) for (const g of S.guests) g.rotaToday = false;
   staffStep(S, r);
@@ -793,6 +839,9 @@ function step(S, dt, ctl) {
     if (g.state !== 'routine' || g.breach || benchCount(S) >= House.BENCH.length) { if (S.t > a.at + 60 * M) S.appts = S.appts.filter(x => x !== a); continue; }
     S.appts = S.appts.filter(x => x !== a); callIn(S, g, 8); g.report.appt = true; log(S, 'report', `${g.name}, as you told them: to the bench.`, { id: g.id });
   }
+  // A talk: answered by the controller; headless and left unanswered, the first choice (and once it's said, the end).
+  if (P.busy && P.busy.kind === 'talk' && !S.human && S.t > P.busy.conv.at + TALK_WAIT) { const c = P.busy.conv; if (c.done) closeTalk(S, r); else sayTo(S, c.choices[0].k, r); }
+  if (S.human && S.pending && !P.busy && !P.asleep && P.who === 'warden') { const k = S.pending; S.pending = null; openTalk(S, k, k, r); }
   // You move.
   if (P.path.length && !P.asleep) moveAlong(P, PLAYER_WALK, dt);   // (to wherever it's to happen too: the walk's part of it)
   // The guests.
@@ -814,6 +863,7 @@ function step(S, dt, ctl) {
   }
   // The work: the rooms' mess, who's doing their share, and looking a room over after its duty.
   work(S, b0, b, dt, r);
+  chatter(S, b, dt, r);
   // Your study: a job done; aftercare left unchosen a while is a kind word.
   if (P.busy && P.busy.until != null && S.t >= P.busy.until) finishJob(S, r);
   if (P.busy && P.busy.kind === 'after' && !P.busy.chosen && S.t > P.busy.start + 3 * M) { const g = byId(S, P.busy.id); if (g) aftercare(S, g, ['kind']); }
@@ -829,7 +879,7 @@ function step(S, dt, ctl) {
 function guestStep(S, g, b, dt, r, changed) {
   moveAlong(g, WALK * (g.slow || 1), dt);
   if (g.slow && !g.path.length && !g.pending) g.slow = null;
-  if (g.state === 'correcting' || g.state === 'after') return;
+  if (g.state === 'correcting' || g.state === 'after' || g.talking) return;
   if (g.sanction && sanctionStep(S, g, b, r)) return;
   // Reporting: on their way, or not going at all.
   if (g.state === 'reporting') {
@@ -849,7 +899,14 @@ function guestStep(S, g, b, dt, r, changed) {
     if (S.t > g.breach.until) { if (!g.breach.seen && !g.breach.under) g.unseen.push(g.breach); g.breach = null; g.ledBy = null; walkTo(g, placeFor(S, g, b, r)); }
     return;
   }
+  if (g.approach && approachStep(S, g, b, r, changed)) return;
   routine(S, g, b, r, changed);
+  // Coming to find you (approachTopic): one at a time, each guest at most every few hours, when you're about and it's not a timed block.
+  { const P = S.player;
+    if (!g.approach && g.state === 'routine' && !g.breach && !g.tell && P.who === 'warden' && !P.asleep && !grace(S, g) && (b.kind === 'free' || b.kind === 'quiet') && S.t > (g.approachAt || 0) && !S.guests.some(o => o.approach)) {
+      const a = approachTopic(S, g, b);
+      if (a && r.chance(a[1] * dt / M)) { g.approach = { topic: a[0], until: S.t + 15 * M, data: a[2] ? { other: a[2].id, key: (a[2].unseen.find(x => x) || {}).key } : null }; g.approachAt = S.t + 3 * H; S.cur.approaches++; if (a[0] === 'complain') g.complainedDay = S.day; return; }
+    } }
   // Temptation.
   // A tell: looking about them, a minute or two, before they slip off; if someone's there to see by then, they think better of it.
   if (g.tell) {
@@ -864,7 +921,7 @@ function guestStep(S, g, b, dt, r, changed) {
     if (!g.shiftAt) g.shiftAt = S.t + r.range(8, 22) * M;
     else if (S.t >= g.shiftAt) { g.shiftAt = 0; const pt = useFor(S, g, g.goal.room, 'work', r); if (pt.id && pt.id !== g.goal.id) walkTo(g, pt); }
   }
-  if (!g.breach && b.kind !== 'muster') {
+  if (!g.breach && b.kind !== 'muster' && !grace(S, g)) {
     const fear = riskFor(S, g); g.risk = fear;
     for (const [k, u] of Object.entries(urges(S, g, b))) {
       if (r.chance(u * (1 - fear) * dt / M)) {
@@ -878,12 +935,13 @@ function guestStep(S, g, b, dt, r, changed) {
   }
   // Cheek, near you.
   const P = S.player;
-  if (!g.breach && Math.hypot(g.x - P.x, g.y - P.y) < 5 && House.sees(g, P) && S.t > g.defiantFade) {
+  if (!g.breach && !grace(S, g) && Math.hypot(g.x - P.x, g.y - P.y) < 5 && House.sees(g, P) && S.t > g.defiantFade) {
     const T = TRAITS[g.trait].tempt.cheek || 1;
     if (r.chance(settle(S, g) * CHEEK * T * g.stats.defiance * (1 - g.habits.manners) * (0.5 + g.stats.resentment) * dt / M)) cheek(S, g, r);
   }
-  // Guilt: owning up, by coming to find you.
-  if (g.unseen.length && g.stats.guilt > 0.6 && r.chance(0.03 * g.stats.guilt * dt / M)) {
+  // Guilt: owning up, by coming to find you (if you're about: else at once, to whoever's in charge).
+  if (g.unseen.length && g.stats.guilt > 0.6 && !g.approach && r.chance(0.03 * g.stats.guilt * dt / M)) {
+    if (P.who === 'warden' && !P.asleep && g.state === 'routine' && !S.guests.some(o => o.approach)) { g.approach = { topic: 'confess', until: S.t + 20 * M }; S.cur.approaches++; return; }
     for (const br of g.unseen) owe(S, g, br, 'confession');
     g.unseen = []; S.cur.confessions++; g.stats.guilt = c01(g.stats.guilt - 0.2);
     log(S, 'confession', `${g.name} owns up to something you didn't see.`, { id: g.id });
@@ -906,7 +964,7 @@ function routine(S, g, b, r, changed) {
   const N = nextBlock(S);
   if (TIMED(N.b.kind, g) && (!g.next || g.next.at !== N.at) && N.at - S.t <= PLAN) {
     const pt = placeFor(S, g, N.b, r), walk = House.dist(g, House.route(g, pt)) / WALK;
-    const late = r.chance(0.5 * (1 - g.habits.punctual) * (TRAITS[g.trait].tempt.late || 1));
+    const late = !grace(S, g) && r.chance(0.5 * (1 - g.habits.punctual) * (TRAITS[g.trait].tempt.late || 1));
     const delay = late ? r.range(5, N.b.kind === 'work' ? 35 : 24) * M : 0;
     const early = r.range(1, 3) * M;
     g.next = { at: N.at, pt, early, delay, setOff: N.at - walk - early + delay, gone: false, absent: late && N.b.kind === 'work' && delay > BRACELET.absent };
@@ -940,7 +998,7 @@ function routine(S, g, b, r, changed) {
 }
 function toBench(S, g, to, r) {
   g.state = 'waiting';
-  g.wait = { queue: to, since: S.t, arrivedAt: S.t, order: g.report ? g.report.sentAt : S.t, appt: !!(g.report && g.report.appt) };
+  g.wait = { queue: to, since: S.t, arrivedAt: S.t, order: g.report ? g.report.sentAt : S.t, appt: !!(g.report && g.report.appt), kind: g.report && g.report.kind || null };
   const q = S.queues[to]; if (!q.includes(g.id)) q.push(g.id);
   seat(S, r);
 }
@@ -950,6 +1008,7 @@ function seat(S) {
 }
 function waiting(S, g, r) {
   if (!g.wait) { g.state = 'routine'; return; }
+  if (g.wait.kind) return;   // (waiting to be seen for their intake, a review, or leaving: no impatience, nothing to slip from)
   const band = waitBand(S, g);
   if (band === 'red') {
     g.stats.resentment = c01(g.stats.resentment + 0.0004);
@@ -997,7 +1056,7 @@ function bracelet(S, g, b, r) {
   if (due && !due.arrived && g.state === 'routine' && zoneOk(S, g, b, z)) {
     due.arrived = S.t;
     const by = S.t - due.at;
-    if (due.counts && by > BRACELET.late && !g.breach) {
+    if (due.counts && by > BRACELET.late && !g.breach && !grace(S, g)) {
       const br = commit(S, g, 'late', r); br.lateBy = Math.round(by / M); br.until = S.t + 2 * M; br.pinged = true; g.breach = br;
       g.log.push(br);
     }
@@ -1059,7 +1118,7 @@ function stewardStep(S, dt, r) {
   if (!St.task) { const i = St.plan.findIndex(p => p.at <= S.t); if (i >= 0) { St.task = St.plan.splice(i, 1)[0]; St.stop = -1; St.dwellUntil = 0; St.doing = St.task.kind; St.path = []; } }
   if (St.task) {
     if (St.task.kind === 'report' && St.room === 'study' && !St.path.length) {
-      if (S.player.room === 'study' && !S.player.busy) { deliverBook(S, 'report'); St.task = null; }
+      if (S.player.room === 'study' && !S.player.busy) { const book = S.book.map(b => ({ id: b.id })); deliverBook(S, 'report'); St.task = null; if (S.human) openTalk(S, 'steward', 'steward', r, { book }); }
       else if (tod(S) >= MORNING.rota) { deliverBook(S, 'desk'); St.task = null; }
       if (St.task) return;
     }
@@ -1205,8 +1264,10 @@ function stewardHears(S, g, r) {
   const St = S.steward; if (!St.on) return false;
   const hops = House.rooms(St.room, g.room), floorOf = room => House.room(room).floor;
   const p = hops && hops.length <= 2 ? NIGHT.hears.near : floorOf(St.room) === floorOf(g.room) ? NIGHT.hears.floor : NIGHT.hears.far;
-  return r.chance(p * (St.asleep ? NIGHT.asleepHears : 1));
+  return r.chance(Math.min(1, p * (St.asleep ? NIGHT.asleepHears : 1) * (watched(S, St, g) ? 1.6 : 1)));
 }
+// (whether one of the staff has been asked to keep an eye on them: Talk's 'watch', a day or so)
+const watched = (S, who, g) => !!(who.watch && who.watch.id === g.id && S.t < who.watch.until);
 // The Night Steward notes it for you to answer in the morning.
 function nightFinds(S, g, br, how) {
   br.seen = true; S.book.push({ id: g.id, br }); g.unseen = g.unseen.filter(x => x !== br); S.cur.nightCaught++;
@@ -1259,6 +1320,8 @@ function reckoning(S, r) {
 // 22:00: anyone not seen goes undisciplined (docs/design.md §8): no habit from it, the house learns you can be outlasted, guilt unresolved.
 function lightsOut(S, r) {
   const P = S.player;
+  if (P.busy && P.busy.kind === 'talk') dropTalk(S);
+  S.pending = null;
   for (let k = 0; P.busy && k < 4; k++) {
     if (P.busy.kind === 'decide') { const g = byId(S, P.busy.id); P.busy = null; if (g) resume(S, g, r); continue; }
     if (P.busy.kind === 'after' && !P.busy.chosen) aftercare(S, byId(S, P.busy.id), ['kind']); finishJob(S, r);
@@ -1275,7 +1338,7 @@ function lightsOut(S, r) {
       g.owed = [];
     }
     if (g.wait || g.state === 'reporting' || g.state === 'waiting') dropFromQueue(S, g);
-    g.state = 'routine'; g.report = null; g.breach = null; g.goal = null;
+    g.state = 'routine'; g.report = null; g.breach = null; g.goal = null; g.approach = null; g.talking = false;
   }
   S.queues.warden = []; S.ledger = []; S.deferred = []; S.appts = []; S.reported = false; S.book = [];
   // Tomorrow's breakfast rota: the next ROTA in turn.
@@ -1300,7 +1363,7 @@ function stewardOn(S, r) {
 function muster(S, r) {
   for (const g of S.guests) {
     if (!g.present) continue;
-    if (r.chance(0.5 * (1 - g.habits.tidy) * (TRAITS[g.trait].tempt.untidy || 1))) { const br = commit(S, g, 'untidy', r); owe(S, g, br, 'evidence'); g.breach = null; }
+    if (!grace(S, g) && r.chance(0.5 * (1 - g.habits.tidy) * (TRAITS[g.trait].tempt.untidy || 1))) { const br = commit(S, g, 'untidy', r); owe(S, g, br, 'evidence'); g.breach = null; }
   }
   if (wardenOn(S)) deliverBook(S, 'muster');
 }
@@ -1324,8 +1387,9 @@ function staffStep(S, r) {
     const g = House.IRON_GATE; Object.assign(P, { who: 'deputy', asleep: false, busy: null, path: [], x: g.x + 1.2, y: g.y, room: 'sideyard', lunch: false });
     handBook(); log(S, 'staff', 'The Deputy Warden arrives, by the iron gate.');
   } else if (want === 'warden' && P.who !== 'warden') {
-    if (P.who === 'deputy') log(S, 'staff', 'The Deputy hands over to you: who\'s been answered, who\'s still owed, and what\'s appointed.');
+    if (P.who === 'deputy') { log(S, 'staff', 'The Deputy hands over to you: who\'s been answered, who\'s still owed, and what\'s appointed.'); S.pending = 'deputy'; }
     Object.assign(P, { who: 'warden', asleep: false, lunch: false, path: [] }, House.SUITE);
+    if (P.busy && P.busy.kind === 'talk') dropTalk(S);
     if (P.busy && P.busy.kind !== 'after') P.busy = null;
   } else if (!want && P.who === 'deputy') { P.who = 'away'; P.busy = null; P.path = []; Object.assign(P, House.BED); P.asleep = true; }
   else if (!want && P.who === 'warden' && !P.asleep && tod(S) < 22 * H && tod(S) >= 7 * H) { P.who = 'away'; P.path = []; Object.assign(P, House.BED); P.asleep = true; }
@@ -1358,51 +1422,51 @@ function morning(S, r) {
     g.stats.resentment = c01(g.stats.resentment * 0.97);
   }
   endDay(S, r);
+  const z = S.day === 0 ? S.cur : null;
   S.day++; S.cur = newDay(S);
+  if (z) for (const k of ['talks', 'intakes', 'inductions', 'approaches']) S.cur[k] = z[k];   // (day zero's intakes count with Monday)
   if (dowOf(S) === 0) postRota(S);
   for (const g of S.guests) { g.today = {}; g.smacked = {}; g.log = g.log.filter(br => !br.seen && S.t - br.t < 24 * H); }
 }
 function standingToday(S) {
   const gs = S.guests.filter(g => g.present);
-  const habit = gs.reduce((a, g) => a + Object.values(g.habits).reduce((x, y) => x + y, 0) / Object.keys(g.habits).length, 0) / gs.length;
-  const B = S.cur.breaches, weighted = B.minor + 2 * B.moderate + 4 * B.serious;
+  // (the house is judged on what it's done with them: a newcomer's habits count for less until they've been here a fortnight, and their first
+  // week's breaches count half)
+  if (!gs.length) return 0;   // (an empty house: everyone's walked out)
+  const wOf = g => clamp((S.day - (g.arrived || 1)) / 14, 0.15, 1), W = gs.reduce((a, g) => a + wOf(g), 0);
+  const habit = gs.reduce((a, g) => a + wOf(g) * meanHabit(g), 0) / W;
+  const B = S.cur.breachW, weighted = B.minor + 2 * B.moderate + 4 * B.serious;
   return Math.round(100 * (0.6 * habit + 0.4 * Math.max(0, 1 - weighted / (gs.length * 6))));
 }
 function endDay(S, r) {
+  if (S.day === 0) return;   // (day zero: their first night)
   const d = S.cur, gs = S.guests.filter(g => g.present);
   d.standing = standingToday(S);
   const W = d.waits.slice().sort((a, z) => a - z);
   d.medianWait = W.length ? W[Math.floor((W.length - 1) / 2)] : null;
-  d.meanHabit = +(gs.reduce((a, g) => a + Object.values(g.habits).reduce((x, y) => x + y, 0) / Object.keys(g.habits).length, 0) / gs.length).toFixed(3);
-  d.trust = +(gs.reduce((a, g) => a + g.stats.trust, 0) / gs.length).toFixed(3);
-  d.resentment = +(gs.reduce((a, g) => a + g.stats.resentment, 0) / gs.length).toFixed(3);
+  d.meanHabit = +(gs.reduce((a, g) => a + Object.values(g.habits).reduce((x, y) => x + y, 0) / Object.keys(g.habits).length, 0) / Math.max(1, gs.length)).toFixed(3);
+  d.trust = +(gs.reduce((a, g) => a + g.stats.trust, 0) / Math.max(1, gs.length)).toFixed(3);
+  d.resentment = +(gs.reduce((a, g) => a + g.stats.resentment, 0) / Math.max(1, gs.length)).toFixed(3);
   S.days.push(d); S.standing.push(d.standing);
-  // Leaving, and moving on.
+  // Walking out: their bed waits for Sunday's arrivals. (Finishing a term is a Sunday's: sundayLeavers.)
   for (const g of gs) {
     const leaveAt = STREAMS[g.stream].leaveAt;
-    if (g.stats.resentment >= leaveAt && g.stats.trust < 0.35) { g.present = false; S.left.push({ id: g.id, name: g.name, day: S.day, stream: g.stream }); log(S, 'left', `${g.name} has left the Hold.`); }
-    else if (Object.values(g.habits).every(h => h >= 0.8) && g.stats.trust >= 0.7) { g.present = false; S.movedOn.push({ id: g.id, name: g.name, day: S.day, stream: g.stream }); log(S, 'movedOn', `${g.name} has moved on.`); }
+    if (g.stats.resentment >= leaveAt && g.stats.trust < 0.35) { g.present = false; dropFromQueue(S, g); S.left.push({ id: g.id, name: g.name, day: S.day, stream: g.stream }); log(S, 'left', `${g.name} has left the Hold.`); }
   }
-  // New arrivals take the empty beds.
-  for (const g of S.guests.filter(g => !g.present)) {
-    const i = S.guests.indexOf(g), n = arrive(S, r, r.chance(INTAKE.referred) ? 'referred' : 'elective');
-    S.guests[i] = n;
-  }
-  // The house grows (INTAKE): the next morning's arrivals, in pairs who come as friends, each stream a coin toss.
-  if (S.grow) for (const a of INTAKE.arrivals) if (a.day === S.day + 1) {
-    const pair = [];
-    for (let k = 0; k < a.n; k++) {
-      const st = r.chance(INTAKE.referred) ? 'referred' : 'elective';
-      if (S.guests.filter(g => g.present).length >= INTAKE.cap) break;
-      const n = arrive(S, r, st); S.guests.push(n); pair.push(n);
-      log(S, 'arrived', `${n.name} arrives: ${n.stream}, ${TRAITS[n.trait].label.toLowerCase()}.`, { id: n.id });
-    }
-    if (pair.length === 2) { pair[0].friends.push(pair[1].id); pair[1].friends.push(pair[0].id); }
-  }
+  if (S.day === SEASON.days) verdict(S);
+}
+// ── The season: eight weeks, and the licence reviewed on the house's standing (docs/design.md §1). Play goes on after it. ──
+const SEASON = { days: 56, renew: 64, conditions: 50 };
+function verdict(S) {
+  const st = S.standing, last = st.slice(-14), mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  const score = Math.round(0.4 * mean(st) + 0.6 * mean(last));
+  const level = score >= SEASON.renew ? 'renewed' : score >= SEASON.conditions ? 'conditions' : 'revoked';
+  S.verdict = { day: S.day, score, season: Math.round(mean(st)), last: Math.round(mean(last)), level, completed: S.completed.length, well: S.completed.filter(c => c.well).length, left: S.left.length };
+  log(S, 'verdict', `The season's review: standing ${score}. The licence is ${level === 'renewed' ? 'renewed' : level === 'conditions' ? 'renewed, with conditions' : 'revoked'}.`);
 }
 // A new guest: generated, given a friend or two among those already here, and a bed.
 function arrive(S, r, stream) {
-  const used = new Set(S.guests.filter(g => g.present).map(g => g.name));
+  const used = new Set(S.guests.map(g => g.name).concat(S.completed.map(c => c.name), S.left.map(c => c.name)));
   let n; do { n = Guests.generate(r, { id: 'g' + (S.guests.length + S.intake++) + 'n', stream }); } while (used.has(n.name));
   n.friends = [];
   const others = S.guests.filter(g => g.present);
@@ -1412,6 +1476,458 @@ function arrive(S, r, stream) {
   }
   const w = wrap(S, n, r); w.arrived = S.day + 1; w.intake = true;
   return w;
+}
+
+// ── Conversations (js/talk.js has what's said). You and one other: a guest (a talk you start, one they start by coming to find you, their
+// intake, a review of their term, leaving) or one of the staff. While it lasts you're busy (the clock at its scene rate) and they stand
+// with you. A conversation is a run of nodes: what's said (lines), then your choices; or, the last, just what's said. Played live (S.human)
+// it waits for you; headless, the controller answers (Bot), or the first choice is taken after TALK_WAIT. ──
+const TALK_WAIT = 4 * M;
+const speakSecs = lines => lines.reduce((a, l) => a + 3 + (l.text || '').length * 0.3, 0);
+const meanHabit = g => Object.values(g.habits).reduce((a, x) => a + x, 0) / Object.keys(g.habits).length;
+const WELL = 0.62, settled = g => meanHabit(g) >= WELL && g.stats.trust >= 0.6;
+const weakest = g => Object.keys(g.habits).reduce((a, k) => g.habits[k] < g.habits[a] ? k : a);
+const WHAT = { kitchen: 'was in the larder when I shouldn\'t have been', bounds: 'went out past the wall', skipping: 'skipped duty', idling: 'sat about when I should\'ve been working', noise: 'was up after lights out', late: 'was late and hoped you hadn\'t noticed', untidy: 'left my things in a state', dodged: 'didn\'t do what you set me', slipped: 'slipped off the bench', cheek: 'was rude', lying: 'lied to you' };
+const whatOf = brs => brs.map(b => WHAT[b.key] || BREACHES[b.key].label.toLowerCase()).filter((x, i, a) => a.indexOf(x) === i).join(', and I ');
+const STAFF_NAME = { cook: 'Cook', steward: 'Night Steward', deputy: 'Deputy Warden' };
+function openTalk(S, who, topic, r, data) {
+  const P = S.player, g = typeof who === 'string' ? null : who;
+  const conv = { id: g ? g.id : who, staff: g ? null : who, name: g ? g.name : STAFF_NAME[who], topic, n: 0, lines: [], choices: [], prompt: null, done: false, at: S.t, ready: S.t, data: data || {}, live: !!S.human };
+  P.busy = { id: conv.id, kind: 'talk', conv, start: S.t, until: null }; P.path = [];
+  if (g) { g.talking = true; g.path = []; g.approach = null; g.tell = null; }
+  S.cur.talks++;
+  TOPICS[topic].open(S, g, conv, r);
+  return conv;
+}
+// The next node: what's said, and your choices (none: it ends once said).
+function node(S, conv, lines, choices, prompt) {
+  conv.n++; conv.lines = lines.filter(l => l && l.text); conv.choices = (choices || []).filter(Boolean); conv.prompt = prompt || null;
+  conv.done = !conv.choices.length; conv.at = S.t; conv.ready = S.t + speakSecs(conv.lines);
+}
+const them = (g, text, expr) => ({ who: 'them', text, expr });
+const you = text => ({ who: 'you', text });
+const exprOf = g => ({ defiant: 'defiant', contrite: 'sad', warm: 'content', wary: 'neutral' })[Talk.tier(g)];
+function sayTo(S, k, r) {
+  const P = S.player, job = P.busy; if (!job || job.kind !== 'talk') return false;
+  const conv = job.conv, g = conv.staff ? null : byId(S, conv.id);
+  if (conv.done) { closeTalk(S, r); return true; }
+  const ch = conv.choices.find(c => c.k === k); if (!ch) return false;
+  conv.data.said = (conv.data.said || []).concat(k);
+  TOPICS[conv.topic].answer(S, g, conv, k, r);
+  return true;
+}
+function dropTalk(S) { const job = S.player.busy, g = job && job.conv && !job.conv.staff ? byId(S, job.id) : null; S.player.busy = null; if (g) { g.talking = false; resume(S, g); } }
+function closeTalk(S, r, quiet) {
+  const P = S.player, job = P.busy; if (!job || job.kind !== 'talk') return;
+  const conv = job.conv, g = conv.staff ? null : byId(S, conv.id);
+  P.busy = null;
+  if (g) g.talking = false;
+  const T = TOPICS[conv.topic];
+  if (T.close && !quiet) T.close(S, g, conv, r);
+  else if (g && (g.state === 'routine' || g.state === 'talk')) resume(S, g, r);
+}
+// (a little less each time the same day: being talked to is worth most the first time)
+function dim(S, g) { if (!g.talks || g.talks.day !== S.day) g.talks = { day: S.day, n: 0 }; return 1 / (1 + g.talks.n); }
+const nudge = (g, k, d) => { if (k === 'certainty') g.certainty = c01(g.certainty + d); else g.stats[k] = c01(g.stats[k] + d); };
+
+const TOPICS = {
+  // You go up to someone: what about (by how they are and what's going on), what they say, your reply, and theirs.
+  chat: {
+    open(S, g, conv, r) {
+      const C = Talk.CHAT.subjects, fr = g.friends.map(id => byId(S, id)).find(f => f && f.present);
+      conv.data.friend = fr ? fr.id : null;
+      const f = { friend: fr ? fr.name : '', ruleShort: Talk.RULE_SAY[weakest(g)] };
+      node(S, conv, [them(g, r.pick(['Warden?', 'Yes?', 'Hello.']), exprOf(g))], [
+        { k: 'how', label: C.how }, g.owed.length && { k: 'owed', label: C.owed }, g.correctedAt && S.t - g.correctedAt < 3 * H && { k: 'after', label: C.after },
+        { k: 'anything', label: C.anything }, fr && { k: 'friend', label: Talk.fill(C.friend, f) }, { k: 'rule', label: Talk.fill(C.rule, f) },
+        !g.askedWhy && { k: 'why', label: C.why }, { k: 'bye', label: C.bye }]);
+    },
+    answer(S, g, conv, k, r) {
+      const CH = Talk.CHAT, d = conv.data, f = {};
+      if (!d.subject) {
+        d.subject = k;
+        if (k === 'bye') return node(S, conv, [them(g, r.pick(['Okay.', 'Right.']))], []);
+        let text;
+        if (k === 'anything') {
+          const tell = g.unseen.length && r.chance(c01(0.15 + 0.6 * g.stats.guilt + 0.3 * g.stats.trust - 0.4 * g.stats.defiance));
+          if (tell) {
+            text = Talk.fill(r.pick(CH.anythingYes), { what: whatOf(g.unseen) });
+            for (const br of g.unseen) owe(S, g, br, 'confession');
+            log(S, 'confession', `Asked, ${g.name} owns up to ${g.unseen.length === 1 ? 'something you didn\'t see' : g.unseen.length + ' things you didn\'t see'}.`, { id: g.id });
+            g.unseen = []; S.cur.confessions++; g.stats.guilt = c01(g.stats.guilt - 0.2);
+            return node(S, conv, [them(g, text, 'sad')], CH.replies.anything);
+          }
+          text = Talk.say(CH.anythingNo, g, r);
+          return node(S, conv, [them(g, text, exprOf(g))], [{ k: 'ok', label: 'All right. My door\'s open.' }]);
+        }
+        if (k === 'friend') {
+          const fr = byId(S, d.friend); f.friend = fr ? fr.name : 'them';
+          const lead = fr && fr.trait === 'ringleader'; text = Talk.fill(r.pick(lead ? CH.friend.lead : g.stats.trust > 0.5 ? CH.friend.close : CH.friend.cool), f);
+          d.lead = !!lead;
+        } else if (k === 'rule') text = r.pick(g.habits[weakest(g)] > 0.55 ? CH.rule.good : CH.rule.bad);
+        else if (k === 'why') { text = Talk.say(CH.why[g.stream], g, r); g.askedWhy = true; }
+        else text = Talk.say(CH[k], g, r);
+        return node(S, conv, [them(g, text, exprOf(g))], CH.replies[k]);
+      }
+      // Your reply: a little trust, or certainty (they know you mean it), or both.
+      const m = dim(S, g), s = d.subject; g.talks.n++;
+      if (k === 'encourage') { nudge(g, 'trust', 0.02 * m * (1 - g.stats.trust)); if (s === 'rule') { const rl = weakest(g); g.habits[rl] = c01(g.habits[rl] + HB(0.008) * m); } }
+      if (k === 'push' || k === 'warn' || k === 'firm') { nudge(g, 'certainty', 0.025 * m); if (Talk.tier(g) === 'defiant') nudge(g, 'resentment', 0.01); else nudge(g, 'defiance', -0.01 * m); }
+      if (k === 'listen' || k === 'kind' || k === 'thanks') { nudge(g, 'trust', 0.03 * m * (1 - g.stats.trust)); nudge(g, 'resentment', -0.015 * m); }
+      if (k === 'why') { nudge(g, 'trust', 0.01 * m); nudge(g, 'guilt', 0.05); }
+      if (k === 'careful' && d.lead) nudge(g, 'certainty', 0.03);
+      if (k === 'noted') nudge(g, 'trust', 0.01 * m);
+      if (k === 'push' && s === 'why') nudge(g, g.stream === 'elective' ? 'guilt' : 'defiance', g.stream === 'elective' ? 0.03 : -0.01);
+      node(S, conv, [them(g, Talk.say(Talk.CHAT.close, g, r), exprOf(g))], []);
+    },
+  },
+  // They come to find you.
+  confess: {
+    open(S, g, conv, r) {
+      const brs = g.unseen.slice(); conv.data.n = brs.length;
+      const text = Talk.fill(Talk.say(Talk.APPROACH.confess.open, g, r), { what: whatOf(brs) });
+      for (const br of brs) owe(S, g, br, 'confession'); conv.data.keys = brs.map(b => b.t);
+      g.unseen = []; S.cur.confessions++; g.stats.guilt = c01(g.stats.guilt - 0.25);
+      log(S, 'confession', `${g.name} comes to find you, and owns up to ${brs.length === 1 ? 'something you didn\'t see' : brs.length + ' things you didn\'t see'}.`, { id: g.id });
+      node(S, conv, [them(g, text, 'sad')], Talk.APPROACH.confess.replies);
+    },
+    answer(S, g, conv, k, r) {
+      // (owning up counts: a band less, for coming to you, if you say so; else it's tonight's)
+      if (k === 'thank') { for (const o of g.owed) if (conv.data.keys.includes(o.t)) o.band = Math.max(0, o.band - 1); nudge(g, 'trust', 0.04 * (1 - g.stats.trust)); }
+      else if (!S.ledger.includes(g.id) && tod(S) < turnsOf(S).reckoning) S.ledger.push(g.id);
+      node(S, conv, [them(g, r.pick(Talk.APPROACH.confess.after[k]), 'neutral')], []);
+    },
+  },
+  thanks: {
+    open(S, g, conv, r) { g.thanked = g.correctedAt; node(S, conv, [them(g, r.pick(Talk.APPROACH.thanks.open), 'tender')], Talk.APPROACH.thanks.replies); },
+    answer(S, g, conv, k, r) { if (k === 'warm') nudge(g, 'trust', 0.03 * (1 - g.stats.trust)); else nudge(g, 'certainty', 0.01); node(S, conv, [them(g, r.pick(Talk.APPROACH.thanks.after[k]), 'content')], []); },
+  },
+  ask: {
+    open(S, g, conv, r) {
+      const a = r.pick(Talk.APPROACH.ask.asks); conv.data.ask = a.k; conv.data.fair = a.fair; g.askedDay = S.day;
+      node(S, conv, [them(g, Talk.fill(a.text, { duty: (House.room(g.duty) || {}).label || 'duty' }), exprOf(g))], Talk.APPROACH.ask.replies);
+    },
+    answer(S, g, conv, k, r) {
+      const fair = conv.data.fair, A = Talk.APPROACH.ask.after;
+      if (k === 'yes') { nudge(g, 'trust', (fair ? 0.03 : 0.02) * (1 - g.stats.trust)); if (!fair) { nudge(g, 'certainty', -0.04); nudge(g, 'defiance', 0.02); } }
+      else { if (fair) { nudge(g, 'trust', -0.02); nudge(g, 'resentment', 0.01); } else nudge(g, 'certainty', 0.03); }
+      S.cur.asked++; if (k === 'yes') S.cur.granted++;
+      node(S, conv, [them(g, r.pick(A[(k === 'yes' ? 'yes' : 'no') + (fair ? 'Fair' : 'Unfair')]), k === 'yes' ? 'happy' : 'sulk')], []);
+    },
+  },
+  complain: {
+    open(S, g, conv, r) {
+      const o = byId(S, conv.data.other), key = conv.data.key, A = Talk.APPROACH.complain;
+      node(S, conv, [them(g, Talk.fill(r.pick(A.open), { other: o.name, doing: A.doing[key] || A.doing.any }), 'neutral')], A.replies);
+    },
+    answer(S, g, conv, k, r) {
+      const o = byId(S, conv.data.other);
+      if (k === 'look') {
+        const found = o && o.present ? o.unseen.filter(b => b.key === conv.data.key) : [];
+        for (const br of found) owe(S, o, br, 'evidence');
+        if (o) o.unseen = o.unseen.filter(b => !found.includes(b));
+        log(S, 'told', found.length ? `You look into what ${g.name} told you: ${o.name} has ${found.length === 1 ? 'something' : found.length + ' things'} to answer for.` : `You look into what ${g.name} told you about ${o ? o.name : 'them'}: nothing to it.`, { id: o && o.id });
+        nudge(g, 'trust', 0.01);
+      } else { nudge(g, 'trust', -0.01); nudge(g, 'certainty', 0.01); }
+      node(S, conv, [them(g, r.pick(Talk.APPROACH.complain.after[k]), 'neutral')], []);
+    },
+  },
+  test: {
+    open(S, g, conv, r) { g.tested = true; node(S, conv, [them(g, Talk.fill(r.pick(Talk.APPROACH.test.open), { duty: (House.room(g.duty) || {}).label || 'duty' }), 'defiant')], Talk.APPROACH.test.replies); },
+    answer(S, g, conv, k, r) {
+      if (k === 'firm') { nudge(g, 'certainty', 0.05); if (g.stats.defiance > 0.6) nudge(g, 'resentment', 0.01); else nudge(g, 'defiance', -0.02); }
+      else if (k === 'explain') { nudge(g, 'certainty', 0.03); nudge(g, 'trust', 0.02 * (1 - g.stats.trust)); }
+      else { nudge(g, 'certainty', 0.01); nudge(g, 'trust', 0.01); }
+      node(S, conv, [them(g, r.pick(Talk.APPROACH.test.after[k]), 'neutral')], []);
+    },
+  },
+  // Intake: the evening they arrive, across your desk. What they say tells you how they come in: defiant or not, trusting or not, guilty,
+  // honest; you set the tone, go over their Accord, hear why they're here and what they'll find hardest, settle their term, and decide
+  // their induction (a spanking to start them off, so they know it's real, or none).
+  intake: {
+    open(S, g, conv, r) {
+      const I = Talk.INTAKE, lvD = Talk.lv(g.stats.defiance, 0.3, 0.55), line = r.pick(I.open[g.stream][lvD]);
+      note(g, S, line);
+      node(S, conv, [them(g, line, exprOf(g))], [{ k: 'warm', label: 'Welcome them warmly', act: true }, { k: 'firm', label: 'Firm and businesslike', act: true }, { k: 'strict', label: 'Strict, from the start', act: true }], 'How do you begin?');
+    },
+    answer(S, g, conv, k, r) {
+      const I = Talk.INTAKE, d = conv.data; d.step = (d.step || 0) + 1;
+      if (d.step === 1) {
+        if (k === 'warm') { nudge(g, 'trust', 0.04 * (1 - g.stats.trust)); nudge(g, 'certainty', -0.02); }
+        if (k === 'firm') nudge(g, 'certainty', 0.03);
+        if (k === 'strict') { nudge(g, 'certainty', 0.06); nudge(g, 'trust', -0.03); if (g.stats.trust < 0.45) nudge(g, 'resentment', 0.03); }
+        const t = I.tone[k], reply = r.pick(t[Talk.tier(g)] || t.wary);
+        const A = g.accord, imps = A.implements.map(x => x === 'hand' ? 'the hand' : 'the ' + x), list = imps.length > 1 ? imps.slice(0, -1).join(', ') + ' and ' + imps[imps.length - 1] : imps[0];
+        const limits = `It allows ${list}; ${A.bare ? 'bare, when it\'s a spanking' : 'over your underwear, never bare'}; ${A.witnessed ? 'where others can see, if that\'s where it happens' : 'always in private'}${A.held ? '; and being held after, if you want it' : ''}.`;
+        const ac = g.stats.defiance >= 0.55 ? I.accord.dhi : I.accord[Talk.lv(g.stats.trust, 0.45, 0.6)], line = r.pick(ac);
+        note(g, S, line);
+        return node(S, conv, [you(t.you), them(g, reply, exprOf(g)), you(Talk.fill(I.accord.you, { limits })), them(g, line, exprOf(g))],
+          [{ k: 'careful', label: 'Go through it properly, line by line', act: true }, { k: 'brief', label: 'Any questions? No? Good.' }]);
+      }
+      if (d.step === 2) {
+        if (k === 'careful') nudge(g, 'trust', (g.stats.trust < 0.45 ? 0.05 : 0.03) * (1 - g.stats.trust));
+        const why = g.stream === 'elective' ? I.why.elective[g.profile.reasons[0]] || I.why.elective.habits : I.why.referred[Talk.lv(g.stats.defiance, 0.4, 0.6)];
+        const line = Talk.fill(r.pick(why), { origin: g.stream === 'referred' ? `It was this or ${Talk.origin(g)}.` : '' }).trim();
+        note(g, S, line);
+        return node(S, conv, [you('So. Tell me why you\'re here.'), them(g, line, exprOf(g))], [{ k: 'accept', label: 'Thank you for being honest.' }, { k: 'press', label: 'And what do you want out of it?' }]);
+      }
+      if (d.step === 3) {
+        const lines = [];
+        if (k === 'press') { lines.push(them(g, g.stats.defiance >= 0.55 ? r.pick(['To get out the other end.', 'For it to be over.']) : g.stream === 'elective' ? r.pick(['To come out better than I went in.', 'To stop letting myself down.']) : r.pick(['A clean slate.', 'To not end up back in front of the officer.']), exprOf(g))); if (g.stats.defiance >= 0.55) nudge(g, 'resentment', 0.01); else nudge(g, 'trust', 0.01); }
+        const honest = g.habits.honest >= 0.3 && g.stats.defiance < 0.6, rl = weakest(g), rs = Talk.RULE_SAY[rl];
+        const line = Talk.fill(r.pick(honest ? I.hardest.honest : I.hardest.evasive), { rule: rs, Rule: rs[0].toUpperCase() + rs.slice(1) });
+        note(g, S, line);
+        lines.push(you('What will you find hardest here?')); lines.push(them(g, line, exprOf(g)));
+        // Their term: told (referred: the officer set it), or theirs to choose (elective).
+        if (g.stream === 'referred') {
+          const w = g.term.weeks, tl = r.pick(I.term.told[Talk.lv(g.stats.defiance, 0.35, 0.55)]);
+          lines.push(you(`The officer has set your term at ${w} weeks.`)); lines.push(them(g, Talk.fill(tl, { weeks: w }), exprOf(g)));
+          return node(S, conv, lines, [{ k: 'agree', label: 'Then let\'s make them count.' }]);
+        }
+        const six = g.stats.trust >= 0.65 || g.stats.guilt >= 0.6; d.pick = six ? 6 : 4;
+        const tl = r.pick(six ? I.term.six : I.term.four); note(g, S, tl);
+        lines.push(you('How long are you staying with us: four weeks, or six?')); lines.push(them(g, tl, exprOf(g)));
+        return node(S, conv, lines, [{ k: 'agree', label: `${d.pick} weeks it is.` }, { k: 'other', label: six ? 'Let\'s start with four, and see.' : 'I\'d suggest six.' }]);
+      }
+      if (d.step === 4) {
+        const lines = [];
+        if (g.stream === 'elective') {
+          let w = d.pick;
+          if (k === 'other') { const want = d.pick === 4 ? 6 : 4; if (want === 4 || r.chance(c01(g.stats.trust))) { w = want; lines.push(them(g, w === 6 ? 'Six, then. Okay.' : 'Four. Fair enough.', 'neutral')); } else lines.push(them(g, 'I\'d rather start with four, if that\'s all right.', 'neutral')); }
+          setTerm(S, g, w);
+        }
+        return node(S, conv, lines, [{ k: 'i2', label: 'An induction: Moderate (the house\'s usual)', act: true }, { k: 'i1', label: 'An induction: Light', act: true }, { k: 'i3', label: 'An induction: Firm', act: true }, { k: 'i0', label: 'No induction: the talk is enough', act: true }], 'Their induction: what do they need, to start?');
+      }
+      // Their induction, said.
+      const band = +k.slice(1); d.band = band;
+      const I2 = I.induct, reply = band ? r.pick(I2[Talk.tier(g)]) : Talk.say(I2.none, g, r);
+      node(S, conv, [you(I2.you[band]), them(g, reply, band ? (Talk.tier(g) === 'defiant' ? 'defiant' : 'sad') : 'neutral')], []);
+    },
+    close(S, g, conv, r) {
+      g.welcome = { done: true, band: conv.data.band || 0, day: S.day }; S.cur.intakes++;
+      log(S, 'intake', `${g.name}'s intake: ${g.term.weeks} weeks; ${conv.data.band ? `a ${Engine.BANDS[conv.data.band].label} induction` : 'no induction'}.`, { id: g.id });
+      if (conv.data.band) induct(S, g, conv.data.band, conv.live, r);
+      else { inducted(S, g, null); resume(S, g, r); }
+    },
+  },
+  // Two weeks before their term ends: stay on, or go as planned. An elective chooses (you can ask them to stay); for a referred guest you
+  // recommend to the officer: signed off on time, or another fortnight. Twelve weeks at most.
+  review: {
+    open(S, g, conv, r) {
+      const R = Talk.REVIEW, h = meanHabit(g), cap = g.term.weeks >= TERMS.cap; let state, line, choices;
+      if (g.stream === 'elective') {
+        state = cap ? 'ready' : g.stats.trust < 0.5 || g.stats.resentment > 0.35 ? 'unhappy' : g.stats.trust >= 0.6 && h < WELL - 0.02 ? 'wants' : 'ready';
+        line = r.pick(R.elective[state]); choices = R.replies.elective[state];
+      } else { state = h >= 0.55 ? 'good' : 'poor'; line = r.pick(R.referred[state]); choices = R.replies.referred; }
+      if (cap) choices = choices.filter(c => c.k === 'finish' || c.k === 'signoff');
+      conv.data.state = state;
+      node(S, conv, [you(R.you), them(g, line, exprOf(g))], choices, cap ? 'Twelve weeks is the most anyone stays.' : null);
+    },
+    answer(S, g, conv, k, r) {
+      const A = Talk.REVIEW.after; let line;
+      if (k === 'extend') { extend(S, g); nudge(g, 'trust', 0.02); line = r.pick(A.extend); }
+      else if (k === 'finish') line = r.pick(A.finish);
+      else if (k === 'ask') { if (r.chance(c01(g.stats.trust * 0.9 - g.stats.resentment))) { extend(S, g); nudge(g, 'resentment', 0.02); line = r.pick(A.askYes); } else { nudge(g, 'resentment', 0.04); nudge(g, 'trust', -0.02); line = r.pick(A.askNo); } }
+      else if (k === 'signoff') { nudge(g, 'trust', 0.03); g.term.signedOff = meanHabit(g); line = r.pick(A.signoff); }
+      else if (k === 'require') { extend(S, g); nudge(g, 'resentment', 0.06); nudge(g, 'certainty', 0.03); if (g.stats.defiance > 0.5) nudge(g, 'defiance', 0.02); line = Talk.say(A.require, g, r); }
+      node(S, conv, [them(g, line, exprOf(g))], []);
+    },
+    close(S, g, conv, r) { g.term.reviewed = S.day; S.cur.reviews++; resume(S, g, r); },
+  },
+  // Their last day: a word before they go.
+  leaving: {
+    open(S, g, conv, r) {
+      const L = Talk.LEAVING, h = meanHabit(g), how = settled(g) ? 'well' : h < 0.5 || g.stats.trust < 0.4 ? 'poor' : 'fair';
+      conv.data.how = how;
+      node(S, conv, [you(L.you), them(g, r.pick(L[how][g.stream] || L[how].any), how === 'well' ? 'tender' : how === 'poor' ? 'sulk' : 'neutral')], L.replies);
+    },
+    answer(S, g, conv, k, r) { node(S, conv, [them(g, r.pick(Talk.LEAVING.after[k]), 'content')], []); },
+    close(S, g, conv, r) { depart(S, g, true); },
+  },
+  // The staff: what they've seen, what they think, and whether you'd have them keep an eye on someone.
+  cook: {
+    open(S, g, conv, r) {
+      const T = Talk.STAFF.cook, gs = S.guests.filter(x => x.present);
+      const sus = gs.slice().sort((a, z) => ((z.today.kitchen || 0) * 3 + (1 - z.habits.kitchen)) - ((a.today.kitchen || 0) * 3 + (1 - a.habits.kitchen)))[0];
+      const good = gs.filter(x => x.team === 'kitchen').sort((a, z) => z.habits.diligent - a.habits.diligent)[0];
+      conv.data.who = sus && sus.id;
+      const lines = [them(null, r.pick(T.open))];
+      if (sus && (sus.today.kitchen || sus.habits.kitchen < 0.45)) lines.push(them(null, Talk.fill(r.pick(T.larder), { who: sus.name })));
+      if (good) lines.push(them(null, Talk.fill(r.pick(T.good), { who: good.name })));
+      lines.push(them(null, r.pick((S.mess.kitchen || 0) > 0.5 ? T.mess.hi : T.mess.lo)));
+      node(S, conv, lines, sus ? T.replies.map(c => Object.assign({}, c, { label: Talk.fill(c.label, { who: sus.name }) })) : [T.replies[1]]);
+    },
+    answer(S, g, conv, k, r) { if (k === 'watch') S.cook.watch = { id: conv.data.who, until: S.t + 24 * H }; node(S, conv, [them(null, r.pick(Talk.STAFF.cook.after[k]))], []); },
+  },
+  steward: {
+    open(S, g, conv, r) {
+      const T = Talk.STAFF.steward, book = conv.data.book || [], gs = S.guests.filter(x => x.present);
+      const counts = {}; for (const b of book) counts[b.id] = (counts[b.id] || 0) + 1;
+      const most = Object.keys(counts).sort((a, z) => counts[z] - counts[a])[0], ranked = gs.filter(x => x.habits.quiet < 0.55 || counts[x.id]).sort((a, z) => ((counts[z.id] || 0) + (1 - z.habits.quiet) * (TRAITS[z.trait].tempt.noise || 1)) - ((counts[a.id] || 0) + (1 - a.habits.quiet) * (TRAITS[a.trait].tempt.noise || 1))), worry = ranked.length && r.chance(0.7) ? r.pick(ranked.slice(0, 3)) : null;
+      conv.data.who = worry && worry.id;
+      const lines = [them(null, r.pick(T.open)), them(null, book.length === 1 ? Talk.fill(r.pick(T.one), { who: (byId(S, most) || {}).name }) : book.length ? Talk.fill(r.pick(T.busy), { n: book.length, who: (byId(S, most) || {}).name }) : r.pick(T.quiet))];
+      if (worry) lines.push(them(null, Talk.fill(r.pick(T.worry), { who: worry.name })));
+      node(S, conv, lines, worry ? T.replies.map(c => Object.assign({}, c, { label: Talk.fill(c.label, { who: worry.name }) })) : [T.replies[1]]);
+    },
+    answer(S, g, conv, k, r) { if (k === 'watch') S.steward.watch = { id: conv.data.who, until: S.t + 26 * H }; node(S, conv, [them(null, r.pick(Talk.STAFF.steward.after[k]))], []); },
+  },
+  deputy: {
+    open(S, g, conv, r) {
+      const T = Talk.STAFF.deputy, since = S.t - 60 * H, who = {};
+      let caught = 0, served = 0;
+      for (const e of S.log) if (e.t >= since && (e.kind === 'deputy' || e.kind === 'caught' || e.kind === 'cook') && e.id) { caught++; who[e.id] = (who[e.id] || 0) + 1; }
+      for (const d of S.days.slice(-2).concat([S.cur])) served += d.deputy || 0;
+      const order = Object.keys(who).filter(id => byId(S, id) && byId(S, id).present).sort((a, z) => who[z] - who[a]);
+      const name = id => (byId(S, id) || {}).name, owed = S.guests.filter(x => x.present && x.owed.length).map(x => x.name);
+      conv.data.trouble = order[0]; conv.data.second = order[1];
+      const f = { caught, served, trouble: name(order[0]) || 'nobody in particular', second: name(order[1]) || '', owed: owed.length > 1 ? owed.slice(0, -1).join(', ') + ' and ' + owed[owed.length - 1] + ' still owe' : owed[0] + ' still owes' };
+      const lines = [them(null, r.pick(T.open)), them(null, Talk.fill(r.pick(caught > 4 && order[0] ? T.summary : T.quiet), f))];
+      if (owed.length) lines.push(them(null, Talk.fill(r.pick(T.owed), f)));
+      conv.data.f = f;
+      node(S, conv, lines, order[0] ? T.replies : [T.replies[1]]);
+    },
+    answer(S, g, conv, k, r) {
+      const T = Talk.STAFF.deputy;
+      if (k === 'more') return node(S, conv, [them(null, Talk.fill(r.pick(conv.data.second ? T.more : [T.more[0]]), conv.data.f)), them(null, r.pick(T.after.more))], []);
+      node(S, conv, [them(null, r.pick(T.after.thanks))], []);
+    },
+  },
+};
+// What they said at intake, kept in their file.
+function note(g, S, text) { (g.notes = g.notes || []).push({ day: S.day, text }); }
+
+// ── Terms (docs/design.md, Terms): a referred guest's set by the officer (4, 6 or 8 weeks), an elective's chosen at intake (4 or 6);
+// reviewed two weeks before the end, when it may be extended by a fortnight (12 weeks at most). Arrivals and departures are on Sundays:
+// leavers are seen in your study once you're back at 16:00 and go by 17:45; newcomers arrive at 17:00 and are seen at the Reckoning, on
+// the bench with whoever's waiting for it. Beds open only as terms end (or someone walks out); the waiting list fills them, more of them
+// electives the better the house's standing. ──
+const TERMS = { referred: [[4, 0.5], [6, 0.3], [8, 0.2]], elective: 4, cap: 12, leaveBy: 17 * H + 45 * M, arrive: 17 * H, perSunday: 4 };
+function setTerm(S, g, weeks) { const from = g.term && g.term.from != null ? g.term.from : g.arrived - 1; g.term = Object.assign(g.term || {}, { weeks, from, ends: from + 7 * weeks }); }
+function extend(S, g) { setTerm(S, g, Math.min(TERMS.cap, g.term.weeks + 2)); g.term.extended = (g.term.extended || 0) + 1; S.cur.extended++; log(S, 'term', `${g.name}'s term: extended to ${g.term.weeks} weeks.`, { id: g.id }); }
+function firstTerm(S, g, r) {
+  g.term = { from: g.arrived - 1 };
+  setTerm(S, g, g.stream === 'referred' ? r.weighted(TERMS.referred) : g.stats.trust >= 0.65 || g.stats.guilt >= 0.6 ? 6 : TERMS.elective);
+}
+// Called to the bench for something other than a correction: intake, a review, leaving (kind). The bench's six seats don't limit it.
+function callFor(S, g, kind) { if (g.state !== 'routine' && g.state !== 'dinner' && g.state !== 'eating') return false; callIn(S, g, 10); g.report.kind = kind; return true; }
+// 16:00 on a Sunday (you're back): today's leavers to the bench, to see you before they go.
+function sundayLeavers(S, r) {
+  for (const g of S.guests) if (g.present && g.term && g.term.ends <= S.day && !g.leaving) { g.leaving = true; g.graceUntil = 1e15; if (!callFor(S, g, 'leaving')) g.leaveLater = true; log(S, 'leaving', `${g.name}'s last day: to the bench, to see you before they go.`, { id: g.id }); }
+}
+// 17:45: whoever's leaving and wasn't seen goes anyway.
+function leaversGo(S, r) { for (const g of S.guests) if (g.present && g.leaving && !(S.player.busy && S.player.busy.id === g.id)) depart(S, g, false); }
+function depart(S, g, seen) {
+  dropFromQueue(S, g); g.present = false; g.talking = false;
+  const h = +meanHabit(g).toFixed(3), well = settled(g);
+  S.completed.push({ id: g.id, name: g.name, day: S.day, stream: g.stream, weeks: g.term.weeks, habit: h, trust: +g.stats.trust.toFixed(3), well, signedOffPoor: g.term.signedOff != null && g.term.signedOff < 0.5 });
+  S.cur.completed++; if (well) S.cur.completedWell++;
+  log(S, 'departed', `${g.name} leaves the Hold after ${g.term.weeks} weeks${seen ? '' : ', without a word from you'}: ${well ? 'settled' : h >= 0.45 ? 'better than they came' : 'not much changed'}.`, { id: g.id });
+}
+// 17:00 on a Sunday: newcomers, at the front door, into the empty beds (up to the house's size: 6, 9 from the first week, then 12).
+function arrivals(S, r) {
+  const present = S.guests.filter(g => g.present && !g.leaving).length;
+  const want = S.grow ? (S.day < 7 ? INTAKE.start : S.day < 14 ? 9 : INTAKE.cap) : S.size;
+  const n = Math.max(0, Math.min(TERMS.perSunday, want - present)); if (!n) return;
+  const st = S.standing.slice(-7), avg = st.length ? st.reduce((a, x) => a + x, 0) / st.length : 50, pEl = clamp(0.2 + 0.6 * avg / 100, 0.25, 0.75);
+  const group = [];
+  for (let k = 0; k < n; k++) {
+    const g = arrive(S, r, r.chance(pEl) ? 'elective' : 'referred');
+    const i = S.guests.findIndex(x => !x.present); if (i >= 0) S.guests[i] = g; else S.guests.push(g);
+    newcomer(S, g, r); group.push(g);
+    log(S, 'arrived', `${g.name} arrives: ${g.stream}, ${TRAITS[g.trait].label.toLowerCase()}.`, { id: g.id });
+  }
+  if (group.length >= 2) for (let k = 0; k + 1 < group.length; k += 2) { group[k].friends.push(group[k + 1].id); group[k + 1].friends.push(group[k].id); }
+}
+// A newcomer: in at the front door, a night's grace (nothing counts until the next morning), and an intake to come.
+function newcomer(S, g, r) {
+  const door = House.openNear(18.5, 17.4, 'hall');
+  Object.assign(g, { x: door.x, y: door.y, room: 'hall', path: [], goal: null, arrived: S.day + 1, graceUntil: S.t - tod(S) + 31 * H, welcome: { due: true } });
+  if (g.stream === 'referred' || !g.term) firstTerm(S, g, r);
+}
+const reviewDue = (S, g) => dowOf(S) === 6 && g.present && g.term && !g.leaving && g.term.ends - 14 === S.day && g.term.reviewed !== S.day && (!g.welcome || g.welcome.done) && tod(S) >= turnsOf(S).bench;
+const grace = (S, g) => g.graceUntil && S.t < g.graceUntil;
+// The evening's bench on a Sunday: the newcomers, for their intake, and anyone due a review.
+function sundayBench(S, r) {
+  for (const g of S.guests) if (g.present && g.welcome && g.welcome.due && !g.welcome.done) callFor(S, g, 'intake');
+  for (const g of S.guests) if (reviewDue(S, g)) callFor(S, g, 'review');
+}
+// Lights out: an intake never held is a quick word from the Night Steward (no induction); a review never held keeps the term as it is.
+function sundayLate(S, r) {
+  for (const g of S.guests) if (g.present && g.welcome && g.welcome.due && !g.welcome.done) { g.welcome = { done: true, band: 0, day: S.day, missed: true }; nudge(g, 'trust', -0.03); inducted(S, g, null); log(S, 'intake', `You never saw ${g.name} for their intake.`, { id: g.id }); }
+  for (const g of S.guests) if (g.present && g.term && g.term.ends - 14 === S.day && g.term.reviewed !== S.day) g.term.reviewed = S.day;
+}
+
+// ── The induction: a spanking that's no punishment, for nothing done (so the fairness count leaves it alone), to start them off knowing it's
+// real. Its fit is judged against what they came in needing: Light for the compliant, Moderate for most, Firm for the defiant. Right, and
+// they're sure of the house from the start (certainty up, defiance down); too light, they'll test you; too hard, they resent it. None: an
+// elective who came for it is let down a little; a defiant guest starts out cocky. ──
+const inductionNeed = g => 1 + (g.stats.defiance >= 0.3 ? 1 : 0) + (g.stats.defiance >= 0.55 ? 1 : 0);
+function induct(S, g, band, live, r) {
+  const c = { band, key: 'induction', all: [] };
+  g.state = 'correcting'; toStation(S, g, House.STATIONS.study, 'otk');
+  begin(S, g, c, 'warden', { live, walk: true, station: 'study', induction: true }, r);
+}
+function inducted(S, g, reached, word) {
+  const need = inductionNeed(g);
+  let q;
+  if (reached == null) {
+    q = 'none';
+    if (g.stream === 'elective' && ['release', 'guilt'].includes(g.profile.reasons[0])) nudge(g, 'trust', -0.03);
+    if (g.stats.defiance > 0.4) nudge(g, 'defiance', 0.03);
+  } else if (word) { q = 'word'; nudge(g, 'trust', -0.01); }
+  else {
+    const d = reached - need; q = d === 0 ? 'fair' : d < 0 ? 'under' : 'over';
+    if (q === 'fair') { g.certainty = Math.max(g.certainty, 0.75); nudge(g, 'defiance', -0.06); nudge(g, 'trust', 0.03 * (1 - g.stats.trust)); }
+    if (q === 'under') { g.certainty = Math.max(g.certainty, 0.55); nudge(g, 'defiance', 0.02); }
+    if (q === 'over') { g.certainty = Math.max(g.certainty, 0.8); nudge(g, 'resentment', 0.06 * Math.abs(d)); nudge(g, 'trust', -0.04 * Math.abs(d)); }
+  }
+  S.cur.inductions[q] = (S.cur.inductions[q] || 0) + 1;
+  return q;
+}
+
+// ── Someone comes to find you: to own up, to thank you, to ask for something, to tell on someone, to test you. When you're about, free,
+// and it's not a timed block; one at a time, each at most every few hours. ──
+function approachTopic(S, g, b) {
+  if (g.unseen.length && g.stats.guilt > 0.5) return ['confess', 0.05];
+  if (g.lastQ === 'fair' && g.correctedAt && S.t - g.correctedAt < 4 * H && g.thanked !== g.correctedAt && g.stats.trust > 0.6) return ['thanks', 0.02];
+  if (g.stream === 'referred' && !g.tested && S.day - g.arrived <= 10 && g.stats.defiance > 0.35 && g.stats.defiance < 0.8) return ['test', 0.008];
+  if ((g.askedDay || -9) < S.day - 2 && g.stats.trust > 0.45) return ['ask', 0.004];
+  if ((g.complainedDay || -9) < S.day - 2 && (g.stats.resentment > 0.2 || g.trait === 'sneak')) {
+    const o = S.guests.find(o => o !== g && o.present && o.unseen.length && !o.friends.includes(g.id));
+    if (o) return ['complain', 0.004, o];
+  }
+  return null;
+}
+function approachStep(S, g, b, r, changed) {
+  const P = S.player, A = g.approach;
+  if (changed || S.t > A.until || P.who !== 'warden' || P.asleep || g.state !== 'routine' || g.breach) { g.approach = null; resume(S, g, r); return false; }
+  const d = Math.hypot(g.x - P.x, g.y - P.y);
+  if (d <= 1.6 && !P.busy && !P.path.length) { openTalk(S, g, A.topic, r, A.data); return true; }
+  if (!g.path.length || S.t - (A.routed || 0) > 30) { const pt = House.openNear(P.x + (g.x < P.x ? -0.9 : 0.9), P.y, P.room); walkTo(g, Object.assign({}, pt, { room: P.room })); A.routed = S.t; }
+  return true;
+}
+
+// ── Overheard: guests talk to each other; you catch it near enough (in the room, or next door through the doorway). Out of your sight they
+// say what they think (plans, grumbles); with you there, they mind themselves. A plan overheard is noted for you. ──
+function chatter(S, b, dt, r) {
+  const P = S.player; if (P.who !== 'warden' || P.asleep || P.busy || b.kind === 'night') return;
+  for (const g of S.guests) {
+    if (!g.present || g.state !== 'routine' || g.talking || g.breach || g.path.length || Math.hypot(g.x - P.x, g.y - P.y) > 8) continue;
+    if (S.t - (g.saidAt || -1e9) < 12 * M) continue;
+    const o = S.guests.find(o => o !== g && o.present && o.room === g.room && o.state === 'routine' && !o.talking && Math.hypot(o.x - g.x, o.y - g.y) < 2.6);
+    if (!o || !r.chance(0.08 * dt / M)) continue;
+    const near = g.room === P.room || (House.rooms(g.room, P.room) || []).length === 2; if (!near) continue;
+    const seen = House.sees(g, P), Ch = Talk.CHATTER, u = urges(S, g, b), top = Object.keys(u).filter(k => Ch.plan[k]).sort((a, z) => u[z] - u[a])[0];
+    let text, kind = 'chat', plan = null;
+    if (seen) text = g.stats.defiance > 0.5 && r.chance(0.4) ? r.pick(Ch.hushed) : g.stats.trust > 0.6 ? r.pick(Ch.warm) : r.pick(Ch.banter);
+    else if (top && u[top] > 0.003 && !grace(S, g)) { text = r.pick(Ch.plan[top]); kind = 'plan'; plan = top; }
+    else if (g.stream === 'referred' && o.stream === 'elective' && g.stats.defiance > 0.45 && r.chance(0.5)) { text = r.pick(Ch.clash); kind = 'clash'; }
+    else if (g.stats.resentment > 0.3 || g.stats.trust < 0.4) { text = r.pick(Ch.grumble); kind = 'grumble'; }
+    else text = r.pick(g.stats.trust > 0.6 ? Ch.warm : Ch.banter);
+    g.saidAt = S.t; S.chatter.push({ t: S.t, id: g.id, to: o.id, text, kind }); if (S.chatter.length > 12) S.chatter.shift();
+    if (kind === 'clash' && r.chance(0.6)) { S.chatter.push({ t: S.t + 2, id: o.id, to: g.id, text: r.pick(Ch.clashBack), kind: 'clash' }); o.saidAt = S.t; }
+    if (plan) { S.cur.overheard++; g.overheard = { key: plan, t: S.t }; log(S, 'overheard', `You overhear ${g.name}, to ${o.name}: “${text}”`, { id: g.id, key: plan }); }
+  }
 }
 
 // ── What's on screen ──
@@ -1427,7 +1943,7 @@ function view(S) {
     track: S.guests.filter(g => g.present && g.track).map(g => ({ id: g.id, name: g.name, where: ZONE_LABEL(g.track.zone), ok: !(g.away && g.away.pinged), log: g.log.filter(x => !x.seen).length })),
     phone: S.phone.slice(-8).reverse().map(p => Object.assign({}, p, { mins: (S.t - p.t) / M, still: !!(byId(S, p.id) && byId(S, p.id).away && byId(S, p.id).away.pinged) })),
     guests: S.guests.filter(g => g.present).map(g => ({ team: g.team ? TEAMS[g.team].label : null, duty: g.duty, id: g.id, name: g.name, x: g.x, y: g.y, room: g.room, state: g.state, markers: markers(S, g), pose: poseOf(g),
-      wait: g.wait && g.state === 'waiting' ? { queue: g.wait.queue, mins: (S.t - g.wait.since) / M, of: patience(g, S) / M, band: waitBand(S, g) } : null,
+      wait: g.wait && g.state === 'waiting' ? { queue: g.wait.queue, mins: (S.t - g.wait.since) / M, of: patience(g, S) / M, band: waitBand(S, g), kind: g.wait.kind } : null,
       report: g.report && g.state === 'reporting' ? { to: g.report.to, left: (g.report.deadline - S.t) / M } : null,
       owed: g.owed.map(o => ({ key: o.key, band: o.band })), breach: g.breach && !g.breach.hidden ? g.breach.key : null, startled: S.t - (g.startleAt || -1e9) < 45 })),
     mess: Object.assign({}, S.mess),
@@ -1439,10 +1955,15 @@ function view(S) {
     decide: S.player.busy && S.player.busy.kind === 'decide' ? (g => g && { id: g.id, name: g.name, owed: g.owed.map(o => ({ key: o.key, label: BREACHES[o.key].label, band: o.band, how: o.how })), band: (caseOf(g) || {}).band, usual: decideFor(S, g), accord: g.accord })(byId(S, S.player.busy.id)) : null,
     hearing: S.player.busy && S.player.busy.kind === 'hearing' ? S.player.busy.id : null,
     account: S.player.busy && S.player.busy.account ? (a => ({ text: a.text, kind: a.kind, state: a.state, said: a.said || null, pressed: !!a.pressed, log: !!a.log && !a.logged }))(S.player.busy.account) : null,
+    talk: S.player.busy && S.player.busy.kind === 'talk' ? (c => ({ id: c.id, staff: c.staff, name: c.name, topic: c.topic, n: c.n, lines: c.lines, choices: c.choices, prompt: c.prompt, done: c.done }))(S.player.busy.conv) : null,
+    afterQ: S.player.busy && S.player.busy.kind === 'after' ? S.player.busy.q || null : null,
+    chatter: S.chatter.filter(c => S.t - c.t < 12 && c.t <= S.t).map(c => Object.assign({}, c)),
+    approach: (g => g ? { id: g.id, topic: g.approach.topic } : null)(S.guests.find(g => g.present && g.approach)),
+    verdict: S.verdict, sunday: dowOf(S) === 6 ? { leaving: S.guests.filter(g => g.present && g.leaving).map(g => g.name), intakes: S.guests.filter(g => g.present && g.welcome && !g.welcome.done).map(g => g.name) } : null,
   };
 }
 
-const api_ = { revive, working, idleAt, decideFor, turnsOf, slotsFor, wardenOn, deputyOn, inCharge, dowOf, calDow, poseOf, nextFree, benchCount, setTempt, medianWait, allowed, outOfPlace, zoneOf, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
+const api_ = { urges, TERMS, SEASON, TOPICS, inductionNeed, meanHabit, weakest, revive, working, idleAt, decideFor, turnsOf, slotsFor, wardenOn, deputyOn, inCharge, dowOf, calDow, poseOf, nextFree, benchCount, setTempt, medianWait, allowed, outOfPlace, zoneOf, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
 if (typeof module !== 'undefined' && module.exports) module.exports = api_;
 root.Sim = api_;
 })(typeof window !== 'undefined' ? window : globalThis);

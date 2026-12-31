@@ -432,3 +432,42 @@ out on looking over 0.5, lies caught 0.25, lies believed 0.02, fair excuses 0.44
   truthful costs a little trust (`doubted` 2.8 and 1.4 a day).
 - **Smacking alone now settles nothing**, so what's owed piles up to 22:00 (undisciplined 7.2 a day). Trust collapses
   and guests walk out.
+
+## Round 13: talk, terms and the season
+
+Runs now start on **day zero** (Sunday evening: six intakes at the Reckoning) and go 56 days. What changed:
+
+- **Terms replace moving on.** Every guest is here for 4, 6 or 8 weeks (an elective 4 or 6), reviewed two weeks before
+  the end (extended a fortnight, to 12 at most), and seen off on their last Sunday. Beds open only as terms end or
+  someone walks out, and are filled on Sundays (9 from the first, 12 from the second; at most 4 a Sunday after). So the
+  house keeps turning over, and newcomers keep the habits average down: a newcomer's habits count for less until
+  they've had a fortnight, and their first week's breaches half.
+- **Intake and the induction.** The bots' balanced way picks what they need (Light, Moderate or Firm by defiance), and
+  every one is fair; the others mostly pick Moderate (smacker Firm, lax none).
+- **Conversations cost time.** Talks, approaches (owning up, thanks, asking, telling, testing) and staff reports take
+  the Warden's time at the scene rate. The bots answer by policy (`Bot.talkPick`).
+- **The season's verdict** at day 56: 40% the season's mean standing, 60% its last fortnight. 64 renews, 50 renews
+  with conditions, below that it's revoked.
+
+56 days × 4 seeds, per day (round 12 → now):
+
+| | balanced | sender | dealer | smacker | lax |
+|---|---|---|---|---|---|
+| Breaches | 12.4 → 14.8 | 13.9 → 17.0 | 13.5 → 16.4 | 135 → 26.2 | 66 → 86 |
+| Undisciplined | 0.05 → 0.06 | 0.10 → 0.13 | 0.05 → 0.08 | 7.2 → 0.53 | 4.9 → 5.0 |
+| Standing, last week | 76.4 → 66.4 | 70.7 → 64.1 | 77.9 → 64.8 | 22.9 → 28.2 | 22.1 → 19.2 |
+| Trust at the end | 0.99 → 0.83 | 0.87 → 0.80 | 0.91 → 0.79 | 0.31 → 0.38 | 0.36 → 0.44 |
+| Talks / approaches | — → 3.5 / 5.2 | — → 5.2 / 7.4 | — → 4.8 / 7.5 | — → 1.7 / 1.5 | — → 3.4 / 5.1 |
+| Terms finished (settled), a run | — → 8.8 (7.8) | — → 9 (3) | — → 11.3 (10.3) | — → 0 | — → 11 (0) |
+| Walked out, a run | 0 → 0 | 0 → 0 | 0 → 0 | 33 → 33.8 | 0.3 → 0.5 |
+| Verdict (renewed/conditions/revoked of 4) | | 0/4/0 | 3/1/0 | 0/0/4 | 0/0/4 |
+
+Balanced: verdict 3/1/0, mean score 65.
+
+- **Standing sits in the mid-60s now, not the mid-70s,** because the house never settles into one cohort: a third of
+  it is new every month. The licence thresholds are set to that (64 to renew), so balanced and dealer play mostly
+  renew, sender play is renewed with conditions, and smacking or letting it all go loses the licence.
+- **Sender play finishes terms unsettled** (3 of 9 settled): sending everything to the bench gets compliance without
+  the trust.
+- **The smacker's guests still walk out**, but now the empty beds wait for Sunday, so the house runs at 4 or so by the
+  end and a smacker's standing counts the few left (28, up from 23).

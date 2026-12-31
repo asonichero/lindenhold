@@ -23,11 +23,44 @@ const BEAT = {
 };
 const DWELL = 90;   // game seconds in a room before moving on
 
+// What to say: the balanced way reads them (firm at intake; their induction what they need; a fair request granted, an unfair one refused;
+// an extension for an elective who wants one, another fortnight for a referred guest who isn't there yet); the strict ways (smacker) are
+// strict and firm, the lax let it all go; the rest take the first choice.
+function talkPick(S, c, policy) {
+  const g = c.staff ? null : Sim.byId(S, c.id), has = k => c.choices.some(x => x.k === k), first = c.choices[0].k;
+  const pick = (...ks) => ks.find(has) || first;
+  if (c.topic === 'intake') {
+    const step = c.data.step || 0;
+    if (step === 0) return policy === 'smacker' ? 'strict' : policy === 'lax' ? 'warm' : 'firm';
+    if (step === 1) return policy === 'balanced' ? 'careful' : 'brief';
+    if (step === 4) return policy === 'balanced' ? 'i' + Sim.inductionNeed(g) : policy === 'smacker' ? 'i3' : policy === 'lax' ? 'i0' : 'i2';
+    return first;
+  }
+  if (policy === 'lax') return pick('yes', 'finish', 'signoff', 'kind', 'thanks', 'warm');
+  if (policy === 'smacker') return pick('firm', 'push', 'warn', 'no', 'require', 'brisk', 'tales');
+  if (policy !== 'balanced') return first;
+  switch (c.topic) {
+    case 'ask': return c.data.fair ? 'yes' : 'no';
+    case 'test': return 'explain';
+    case 'complain': return 'look';
+    case 'confess': return 'thank';
+    case 'review': return g.stream === 'referred' ? pick(Sim.meanHabit(g) >= 0.55 ? 'signoff' : 'require') : pick(c.data.state === 'wants' ? 'extend' : 'finish');
+    case 'leaving': return 'warm';
+    case 'chat': return c.data.subject ? pick('listen', 'encourage', 'kind', 'thanks', 'careful', 'noted', 'ok') : pick(g && g.owed.length ? 'owed' : 'how');
+    default: return pick('thanks', 'warm');
+  }
+}
+
 function make(policy = 'balanced', o = {}) {
   const order = o.order || 'amber';
   const st = { dwellUntil: 0, chase: null, smackedAt: {}, pingSeen: 0 };
   return function ctl(S, A) {
     const P = S.player, t = Sim.block(S), tod = S.t % (24 * H), rng = Engine.Rng.create((S.t * 7919 + S.seed) >>> 0);
+    // A conversation: answered once it's said (talkPick), and ended once it's done.
+    if (P.busy && P.busy.kind === 'talk') {
+      const c = P.busy.conv; if (S.t < c.ready) return;
+      A.say(c.done ? 'end' : talkPick(S, c, policy)); return;
+    }
     // Aftercare, after a spanking: corner time always (balanced), a kind word, a firm one for the defiant, held after a Moderate or more if
     // their Accord allows it. Other policies: a kind word.
     if (P.busy && P.busy.kind === 'after' && !P.busy.chosen) {
@@ -57,6 +90,11 @@ function make(policy = 'balanced', o = {}) {
       if (tod > T.muster - 15 * M && P.room !== 'hall' && !P.path.length) A.goTo({ x: 26, y: 13, room: 'hall' });
       return;
     }
+    // Someone on the bench to be seen for leaving (Sunday, from 16:00): to your study, and see them.
+    { const kq = S.queues.warden.map(id => Sim.byId(S, id)).filter(g => g && g.state === 'waiting' && g.wait.kind === 'leaving' && !g.path.length);
+      if (kq.length && !S.deputy.on && tod < T.defer) { if (P.room === 'study' || P.room === 'stairs') { A.serve(kq[0].id); return; } if (!P.path.length || P.path[P.path.length - 1].room !== 'study') { A.goTo(House.SUITE); return; } return; } }
+    // Someone coming to find you: wait for them.
+    { const a = S.guests.find(g => g.present && g.approach); if (a && Math.hypot(a.x - P.x, a.y - P.y) < 14 && tod < T.reckoning) { if (P.path.length) A.goTo({ x: P.x, y: P.y, room: P.room }); return; } }
     const reck = tod >= T.reckoning && tod < T.lightsOut && !S.deputy.on;
     // The Reckoning: in your suite, seeing the queue in your order.
     if (reck) {
@@ -155,7 +193,7 @@ function plan(S, A, g, inPerson) {
   A.writeUp(g.id);
 }
 
-const api = { make, POLICIES };
+const api = { talkPick, make, POLICIES };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Bot = api;
 })(typeof window !== 'undefined' ? window : globalThis);

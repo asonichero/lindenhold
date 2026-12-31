@@ -165,6 +165,7 @@ const BREACHES = {
   late: { label: 'Late', rule: 'punctual', band: 0, tier: 'minor', marker: 'late', mins: 2, visible: true },
   idling: { label: 'Idling', rule: 'diligent', band: 0, tier: 'minor', marker: 'idle', mins: 20, visible: true, where: 'work' },
   untidy: { label: 'Untidy bed', rule: 'tidy', band: 0, tier: 'minor', marker: 'untidy', mins: 0, visible: false },
+  induction: { label: 'Induction', rule: 'report', band: 2, tier: 'minor', mins: 0, visible: true, none: true },
   cheek: { label: 'Cheek', rule: 'manners', band: 1, tier: 'minor', marker: 'defiant', mins: 1, visible: true },
   gloating: { label: 'Gloating', rule: 'manners', band: 0, tier: 'minor', marker: 'defiant', mins: 2, visible: true },
   skipping: { label: 'Absent from duty', rule: 'diligent', band: 2, tier: 'moderate', marker: 'skipping', mins: 45, visible: true, where: 'hide', block: true },
@@ -202,10 +203,11 @@ const STREAMS = {
 // W measured by tools/simulate.js (balanced play, 14 days × 3 seeds): a median of 64 minutes on the bench.
 // W grows with the house: more guests, longer queues (tools/simulate.js, balanced play: 67, 77 and 87 minutes at 8, 10 and 12 guests).
 const WAIT = { K: 1.75, W: 66 * M, perGuest: 5 * M, at: 8, green: 0.4, temperLo: 0.6, temperHi: 1.5 };
-// The house starts thin, 6 guests (at least minEach from each stream, the rest at random), and fills to 12 in pairs, who arrive as
-// friends, on days 7, 11 and 15 at the morning muster; each arrival's stream is a coin toss (referred with chance referred), and so is a
-// replacement's. Arrivals after the first cohort come in hotter (TUNING.settle.intake).
-const INTAKE = { start: 6, minEach: 2, cap: 12, referred: 0.5, arrivals: [{ day: 7, n: 2 }, { day: 11, n: 2 }, { day: 15, n: 2 }] };
+// The house starts thin, 6 guests on a Sunday evening (at least minEach from each stream, the rest at random), and fills to 12 on the
+// Sundays after: 9 from the first, 12 from the second (js/sim.js, arrivals). After that a bed opens only when a term ends or someone walks
+// out; the waiting list's mix of streams follows the house's standing (more electives when it's good). Arrivals after the first cohort come
+// in hotter (TUNING.settle.intake).
+const INTAKE = { start: 6, minEach: 2, cap: 12, referred: 0.5 };
 
 // ── Your responses. secs: game seconds of your time; the passing smack is one real second. ──
 // A defiance marker shows for markerSecs of play; a smack up to lateSecs after it fades counts half (docs/design.md §7).

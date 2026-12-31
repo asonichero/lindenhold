@@ -32,9 +32,11 @@ along.
 
 ### What's at stake
 
-The Hold's licence for the scheme is reviewed weekly by an inspector and decided at season's end on **House
-Standing**. Losing it is the fail state. Electives' word of mouth (who asks to come next season) is a second
-measure.
+The Hold's licence for the scheme is decided at the end of an eight-week **season** (day 56) on **House Standing**:
+the season's mean counts 40%, its last fortnight 60% (a house that has come right by the end is judged on that). 64 or
+more renews the licence; 50 or more renews it with conditions; under 50 it's revoked, which is the fail state. The
+house runs on after the review either way. Electives' word of mouth is a second measure: the better the standing, the
+more of the waiting list are electives.
 
 ---
 
@@ -42,12 +44,58 @@ measure.
 
 - **6 to 12 residents**, half elective and half referred, **generated procedurally** (`js/guests.js`): name, age within their stream's range
   (never under 18), trait, starting stats, habits, pain tolerance, friendships and Accord.
-- **The house starts thin and fills in pairs:** 6 guests at the start (at least 2 of each stream, the rest at
-  random), then a pair on each of days 7, 11 and 15 (each stream a coin toss; the two arrive as friends), making 12 by the start of week 3. Arrivals after
-  the first cohort come in much hotter: a new referred guest's temptation starts at 6×, a new elective guest's at
-  2.5×, cooling over about a fortnight. So week 3, not week 1, is the busiest. The median wait *W* (§8) grows with
-  the house, by 5 minutes a guest past 8, so patience grows with it. When one moves on or leaves, a new arrival takes the
-  bed, so the cast never grows.
+- **The house starts thin and fills on Sundays:** 6 guests arrive on day zero, a Sunday evening (at least 2 of each
+  stream, the rest at random), 3 more on the first Sunday and 3 on the second, making 12 by the start of week 3; arrivals
+  on the same evening are paired as friends. Arrivals after the first cohort come in much hotter: a new referred guest's
+  temptation starts at 6×, a new elective guest's at 2.5×, cooling over about a fortnight. The median wait *W* (§8)
+  grows with the house, by 5 minutes a guest past 8, so patience grows with it. After that a bed opens only when a term
+  ends or someone walks out, and stays empty until the next Sunday.
+
+### Terms, and Sunday changeover
+
+Every guest is here for a **term**: at least 4 weeks, in fortnights. A referred guest's is set by their officer (4, 6
+or 8 weeks); an elective chooses 4 or 6 at intake (the trusting and the guilty lean to 6). **Two weeks before it ends**,
+at the Sunday Reckoning, there is a **review**: an elective may ask to stay another fortnight (you can agree, suggest
+they finish as planned, or ask a reluctant one to stay, which a low-trust guest may refuse and resent); for a referred
+guest you recommend to the officer that they're signed off on time, or kept another fortnight (resented, but they know
+you mean it). Twelve weeks at most. A guest on the bench for something else when their review is called has it after.
+
+**Sunday is changeover day.** You're back at 16:00 (after the Deputy's handover). Whoever's term ends today is called to
+the bench to see you for a word before they go, and leaves by 17:00 whether you saw them or not. Newcomers arrive at
+17:00 by the front door, eat cold supper with the rest, and are called to the bench at 18:00 for their **intake** at the
+Reckoning (18:30), alongside anyone waiting to be disciplined: a trial by fire, proof that what they signed up for is
+real. Finishing a term well (every habit coming on and trust high: mean habit 0.62 or more, trust 0.6 or more) is the
+win; walking out through resentment is the loss.
+
+### Day zero, intake and the induction
+
+The game starts on **day zero**, a Sunday evening: the first six arrive, eat cold supper, and wait on the bench for their
+intakes at the Reckoning; you go to bed, and the house proper begins on Monday. **Nothing counts against a newcomer until
+07:00 the next morning** (their night of grace): no temptations, no cheek, no lateness, no untidy bed.
+
+An **intake** is a conversation across your desk (`js/talk.js`, `INTAKE`):
+
+1. **Their first words, and your tone.** Warm (trust, a little less certainty), firm (certainty) or strict (more
+   certainty, less trust, and resentment from the wary).
+2. **The Accord**, read back: what it allows (implements, bare or not, private or witnessed, held after) and **Red**,
+   which stops everything, at once, and is never held against them. Going through it properly reassures the wary.
+3. **Why they're here**, in their words: an elective's reason (guilt, habits, behaviour, a reset); a referred guest's
+   sanction, and how they feel about it.
+4. **What they'll find hardest**: their weakest habit, if they're honest; a shrug, if not.
+5. **Their term**: told (referred) or chosen (elective).
+6. **Their induction**: what they need, to start.
+
+What they say tracks their stats closely (a defiant guest sounds defiant, a trusting one sounds it, the guilty and the
+evasive likewise), so you can read them before you choose. It's all kept in their file.
+
+The **induction** is a spanking that is no punishment, for nothing done: Light, Moderate (the house's usual), Firm, or
+none. It follows their Accord like any other (in your study, within their implements and clothing; Red stops it), and it
+is never counted in the fairness tally. Its fit is judged against what they came in needing (Light for the compliant,
+Moderate for most, Firm for the defiant): right, and they're sure from the start that the stakes are real (certainty at
+least 0.75, defiance down, a little trust); too light, they'll test you (certainty 0.55, defiance up); too hard,
+they're in no doubt but resent it. None saves time, but an elective who came for it is let down a little, and a defiant
+referred guest starts out cocky. An intake never held (you didn't see them by lights out) costs a little trust and
+means no induction.
 - **Staff, and your week.** Running a house like this alone, every waking hour for eight weeks, isn't believable, so the
   house keeps a small staff (six, two of them living in besides you), bound by confidentiality, and you have a weekend.
   Only you and the Deputy ever correct anyone; the rest see, and send.
@@ -366,9 +414,35 @@ tonight".
 Reckoning at 20:00. So by the time it opens they've waited an hour, near their best moment (§8). Told after
 19:00, it means now.
 
+### Talk
+
+**Talk to anyone.** Walk up to a guest and choose Talk. What there is to talk about depends on how things stand: how
+they're getting on; what they owe (if they do); how they are after a correction (for a few hours after); whether there's
+anything they want to tell you (the guilty and trusting may own up to what you didn't see; the defiant won't); a friend;
+the rule they find hardest; why they're really here. Your reply nudges them: encouragement and listening build trust,
+pushing builds certainty (and, in the defiant, resentment). A talk is worth most the first time in a day.
+
+**They come to find you**, when you're about in free time: to own up (the guilty; thank them and it's a band less), to
+thank you after a fair correction, to ask for something (a letter home, an early night, out past the wall: grant a
+fair request and trust grows; grant an unfair one and certainty falls), to tell on someone (look into it, and what they
+did comes to light, or tell them to mind their own conduct), or, a new referred guest, to test you ("is the bench thing
+real?"). One at a time, each at most every few hours; they walk up to you and the talk begins.
+
+**The staff talk too.** The Night Steward's 06:00 report is a conversation: last night's book, and who they'd keep an eye
+on (ask them to, and they'll hear that guest more readily tonight). The cook, clicked, tells you who's been in the larder
+and who works hard (ask them to keep an eye on someone, and that guest keeps out of the larder for a day). The Deputy's
+handover at 16:00 on Sunday: how many caught, who gave them the most trouble, who still owes.
+
+### Words around a correction
+
+Played live, when you both reach the place: they say something (by how they are), and you **explain** it (certainty; a
+little trust from any but the defiant), **ask them why** (guilt; trust, or the defiant's resentment), or **say nothing**.
+In the scene, they react as the implement changes. Then aftercare.
+
 ### After a spanking (`AFTER`)
 
-Any of: **corner time** (outside the study, facing the stairwell's walls, or the nearest corner of the room it
+Aftercare is a conversation: they say how they are (by how it went: fair, too light, too hard, or their word), and what
+you say is the aftercare. Any of: **corner time** (outside the study, facing the stairwell's walls, or the nearest corner of the room it
 happened in: 10 minutes, and it doesn't take your time, so you can see the next), **a kind word** (trust, less
 resentment), **a firm word** (the lesson, less defiance), and **held after**, if their Accord allows it (trust, the
 most resentment eased, guilt let go: 4 minutes). No aftercare at all costs a little trust and adds resentment.
@@ -464,8 +538,9 @@ A "Red" stops everything and costs the resident nothing. It goes in your ledger 
 **House Standing** is the rolling 7-day conduct of the whole house. It feeds the inspector's weekly review and
 unlocks shared privileges, new spaces (with new temptations), new intakes and prefects.
 
-**Residents move on** when every Habit is strong and Trust is high. Moving on is the win; leaving through
-resentment is the loss.
+**Residents finish their terms** (§2); finishing settled (every habit coming on, trust high) is the win; leaving
+through resentment is the loss. Standing counts what the house has done with them: a newcomer's habits count for less
+until they've had a fortnight (from 15% to full), and their first week's breaches count half.
 
 **How it goes wrong:**
 
@@ -480,6 +555,11 @@ resentment is the loss.
 
 - **three.js** (current version, not the vendored r128), with recast-navigation-js for the navmesh and crowd. The
   sim is pure JS and testable in Node.
+- **Conversations** (`js/talk.js`: what's said; `js/sim.js`: what it does). A conversation is a run of nodes, each what's
+  said and then your choices (or, the last, just what's said); played, it waits for you (Subbi's `Dialogue`); headless,
+  the controller answers (`Bot.talkPick`), or the first choice after four minutes. You're busy meanwhile, and the clock
+  runs at the scene rate. **Overheard**: guests talk to each other within earshot (the same room, or the next one
+  through the doorway), as bubbles; out of your sight they say what they think, and a plan overheard is noted.
 - **Saves.** The whole house is plain JSON (the sim's state), so a save is that, with your tablet's pages, in the
   browser's storage (about 300 KB after eight weeks). It saves itself every minute of play and when you leave the page,
   never mid-scene; three slots of your own besides, on the tablet; the gate offers to continue. Loading ties back
