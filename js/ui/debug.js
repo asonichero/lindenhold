@@ -6,7 +6,7 @@
 (function () {
 'use strict';
 const { Sim, Bot, House, Content: C, Engine, Avatar, Pix, Spank, Guests } = window;
-const PX = 14, OY = 2.5, W = 72 * PX, H = (38 + OY) * PX;   // OY: room above the plan for the figures along its top edge
+const PX = 12, OY = 2.5, W = 91 * PX, H = (38 + OY) * PX;   // OY: room above the plan for the figures along its top edge
 const $ = id => document.getElementById(id);
 const cv = $('plan'), ctx = cv.getContext('2d');
 cv.width = W; cv.height = H;
@@ -17,7 +17,7 @@ const NIGHT_STEWARD_LOOK = { skin: '#eec1a0', hair: '#8a8a92', hairStyle: 'bob',
 function start() {
   const seed = +$('seed').value || 1;
   S = Sim.create({ seed }); A = Sim.api(S); sel = null; live = null;
-  S.player.x = 33; S.player.y = 20; S.player.room = 'study';
+  Object.assign(S.player, House.SUITE);
 }
 
 // ── Sprites ──
@@ -27,7 +27,7 @@ function sprite(look, body, pose, facing, f) {
   if (!sprites.has(k)) { const s = Avatar.draw(look, { body, pose, facing, frame: f }); sprites.set(k, { c: Pix.toCanvas(s.data, s.w, s.h), ax: s.ax, ay: s.ay }); }
   return sprites.get(k);
 }
-const SCALE = 0.62;
+const SCALE = 0.55;
 function drawFigure(look, body, x, y, o = {}) {
   const sp = sprite(look, body, o.pose || 'stand', o.facing || 'front', o.frame || 0);
   const w = sp.c.width * SCALE, h = sp.c.height * SCALE;
@@ -40,17 +40,28 @@ function drawFigure(look, body, x, y, o = {}) {
 const FLOOR = { in: '#4a3a32', out: '#33452e', oob: '#22301f' };
 function drawPlan() {
   for (const r of House.ROOMS) {
-    ctx.fillStyle = r.id.endsWith('Suite') ? '#5a3a3e' : r.id === 'corridor' ? '#54423a' : FLOOR[r.kind];
+    ctx.fillStyle = r.suite ? '#5a3a3e' : r.floor === 1 && !r.id.startsWith('dorm') && r.id !== 'passage' && r.id !== 'landing' ? '#4e3e3a' : FLOOR[r.kind];
     ctx.fillRect(r.x * PX, r.y * PX, r.w * PX, r.h * PX);
     ctx.strokeStyle = r.kind === 'in' ? '#c8b8a0' : '#5a6a4a'; ctx.lineWidth = r.kind === 'in' ? 2 : 1;
     ctx.strokeRect(r.x * PX + 1, r.y * PX + 1, r.w * PX - 2, r.h * PX - 2);
     ctx.fillStyle = 'rgba(242,226,196,0.55)'; ctx.font = '11px system-ui'; ctx.fillText(r.label, r.x * PX + 5, r.y * PX + 13);
   }
-  ctx.fillStyle = '#c8b8a0'; ctx.font = 'bold 11px system-ui'; ctx.fillText('UPSTAIRS', 60 * PX, 25.6 * PX);
+  ctx.fillStyle = '#c8b8a0'; ctx.font = 'bold 11px system-ui'; ctx.fillText('GROUND FLOOR', 0, -0.9 * PX); ctx.fillText('UPSTAIRS', House.UP_X * PX, -0.9 * PX);
   for (const [a, b, x, y] of House.DOORS) { if (a === 'stairs' && b === 'landing') continue; ctx.fillStyle = '#e8b84a'; ctx.fillRect(x * PX - 4, y * PX - 4, 8, 8); }
-  ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(17 * PX, 2 * PX); ctx.lineTo(62 * PX, 12 * PX); ctx.stroke(); ctx.setLineDash([]);
-  // The bench.
-  ctx.fillStyle = '#8a5a3a'; ctx.fillRect(26.3 * PX, 0.9 * PX, 6 * PX, 1 * PX);
+  // The stairs: a wide first flight rising to the back wall, then a narrower second along it; upstairs, the well they rise through.
+  const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1 * PX, y1 * PX); ctx.lineTo(x2 * PX, y2 * PX); ctx.stroke(); };
+  for (const ox of [0, House.UP_X]) {
+    ctx.strokeStyle = ox ? 'rgba(200,184,160,0.45)' : '#c8b8a0'; ctx.lineWidth = 1;
+    for (let k = 0; k <= 4; k++) line(ox + 14.1, 2.5 + k * 0.85, ox + 18.7, 2.5 + k * 0.85);   // first flight (treads across it)
+    line(ox + 18.7, 2.5, ox + 18.7, 5.9);
+    for (let k = 0; k <= 4; k++) line(ox + 18.7 + k * 0.82, 0.1, ox + 18.7 + k * 0.82, 2.5); // second flight
+    line(ox + 14.1, 2.5, ox + 22, 2.5);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect((House.UP_X + 14) * PX + 2, 2, 8 * PX, 6 * PX);
+  ctx.fillStyle = 'rgba(242,226,196,0.55)'; ctx.font = '10px system-ui'; ctx.fillText('(stairwell)', (House.UP_X + 15) * PX, 5 * PX);
+  ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; line(House.STAIR_FOOT.x, House.STAIR_FOOT.y, 22, 1.3); line(22, 1.3, House.STAIR_HEAD.x, House.STAIR_HEAD.y); ctx.setLineDash([]);
+  // The benches, either side of the study door.
+  ctx.fillStyle = '#8a5a3a'; for (const b of House.BENCHES) ctx.fillRect(b.x * PX, b.y * PX, b.w * PX, b.h * PX);
 }
 
 const MOOD = { calm: '#8ab8d8', restless: '#d8c87a', mischievous: '#e8963a', defiant: '#e0505a', contrite: '#b89ae0' };
@@ -94,7 +105,8 @@ function draw() {
   const v = Sim.view(S), vs = Object.fromEntries(v.guests.map(x => [x.id, x]));
   const tod = S.t % 86400;
   // The Night Steward, on the landing while you sleep.
-  if (S.player.asleep) { const L = House.room('landing'); drawFigure(NIGHT_STEWARD_LOOK, 'f', L.x + L.w / 2, L.y + L.h / 2, {}); }
+  if (S.player.asleep) drawFigure(NIGHT_STEWARD_LOOK, 'f', 70, 10, {});
+  else drawFigure(NIGHT_STEWARD_LOOK, 'f', 57, 5, {});   // off duty by day, in their room
   const order = S.guests.filter(g => g.present && vs[g.id]).sort((a, z) => a.y - z.y);
   for (const g of order) drawGuest(vs[g.id], g);
   const P = S.player, moving = P.path.length > 0;
@@ -111,7 +123,7 @@ const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', 
 function panel() {
   const v = Sim.view(S);
   $('when').textContent = v.clock; $('block').textContent = v.block + (paused ? ' · paused' : speed !== 1 ? ` · ${speed}×` : '');
-  const inSuite = S.player.room === 'wardenSuite' || S.player.room === 'corridor';
+  const inSuite = S.player.room === 'study' || S.player.room === 'stairs';
   const rows = [];
   for (const q of ['warden']) {
     const ids = v.queues[q]; rows.push(`<div><b>Waiting for you</b> (${ids.length})</div>`);

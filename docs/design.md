@@ -72,10 +72,14 @@ per trip. Figures off screen don't animate.
 
 Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable question.
 
-- **Ground floor:** hall, refectory, kitchen, library, your study, and the **discipline corridor**: your suite,
-  with a 4-seat bench outside it, and the Night Steward's room opposite. When the bench is full,
+- **Ground floor:** along the back wall, the kitchen, the **stairwell** and **your study**, where you correct
+  people. The stairs rise along the back wall: a wide first flight from the hall door, turning into a narrower
+  second. The study's door opens off the stairwell, centred in its wall, with **two benches of two** either side.
+  When they're full, arrivals stand facing the stairwell's front wall, which counts as corner time. Below: the
+  refectory, the hall and a long library.
+- **Upstairs:** the landing at the head of the stairs, over the stairwell; **your bedroom** over the study; the
+  **Night Steward's room** over the kitchen; a passage between the **West and East dorms** (six beds each). When the bench is full,
   arrivals stand facing the wall, which counts as corner time.
-- **Upstairs:** two dorms of four beds.
 - **Outside:** kitchen garden, workshop barn, orchard edge.
 - **Unlocked later:** the boathouse, a village walk.
 
@@ -117,8 +121,11 @@ Past the edge of resistance the engine's distress follows the pain's logarithm, 
 Firm: the curve is steeper at the top than the starting model (17.5 × distress^1.5) guessed, and Moderate and Firm
 come out shorter than it did. Hearing and aftercare are added on top (2–5 minutes each, by band).
 
-**The clock:** a fair Severe takes about 170 s of play, so the clock runs at **10 game minutes per real minute**,
-and the day from 07:00 to 22:00 is about **90 real minutes**.
+**The clock:** first set at 10 game minutes per real minute, so that a fair Severe (about 170 s of play) took
+27.5 game minutes. It now runs at **one game minute every two real seconds** (30 game minutes per real minute), so
+the day from 07:00 to 22:00 is **30 real minutes** and a fair Severe takes about **85 game minutes** (Moderate
+about 20, Firm about 33, plus hearing and aftercare). Walking takes the same real time as before, so in game time
+it's slow: crossing the house takes about 15 game minutes.
 
 **What this means for the queue:** with hearing and aftercare, the two-hour Reckoning holds about 3 Severe cases,
 or about 8 Moderate ones.

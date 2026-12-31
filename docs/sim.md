@@ -228,3 +228,39 @@ is still a peak, but no longer clearly the top one, because the stream mix now v
   about 2–3 a night unanswered in weeks 2–3.
 - **Pings are mostly late arrivals or short trips.** Only about 1 in 10 is still going on when the bot gets there.
   The rest come back in the morning through the bracelet's log.
+
+## Round 6: a faster clock and the new layout
+
+- **The clock:** one game minute every two real seconds (`CLOCK.rate` 30, was 10). The day is 30 real minutes, and
+  a fair Severe takes about 85 game minutes instead of 27.5. Bracelet timings are set in real seconds (18 s grace,
+  36 s at the start of a block), so they don't shrink with the clock.
+- **The layout:** the discipline corridor and the old suites are gone. Your study is at the back of the house,
+  opening off the stairwell, with two benches of two either side of its door. The library runs the full depth. The
+  stairs rise along the back wall to a landing upstairs, which now has your bedroom, the Night Steward's room, a
+  passage and two dorms. You sleep in your bedroom.
+
+56 days × 4 seeds, per day (rate 10 → 30):
+
+| | balanced | sender | dealer | lax |
+|---|---|---|---|---|
+| Breaches | 15.4 → 18.1 | 15.1 → 18.8 | 14.3 → 16.6 | 25.8 → 52.5 |
+| Deferred at 18:00 | 0.32 → 0.43 | 0.33 → 0.56 | 0 | 0 |
+| Reckoning: queue → seen | 0.4 → 0.6 | 1.1 → 1.5 | 0 | 8.0 → 9.9, of whom 4.5 seen |
+| Undisciplined | 0.18 → 0.29 | 0.13 → 0.38 | 0.15 → 0.17 | 0.78 → 5.4 |
+| Resentful on the bench | 0.22 → 1.1 | 0.21 → 1.2 | 0 | 0.25 → 0.08 |
+| Left the Hold (season) | 0 | 0 | 0 | 0.25 → 6 |
+| Pings | 4.8 → 0.5 | 4.7 → 0.6 | 4.5 → 0.5 | 9.3 → 2.4 |
+| Standing, last week | 76 → 76 | 75 → 73 | 81 → 80 | 69 → 56 |
+
+Balanced, week by week: 31.5, 33.8 and 34.9 breaches a day in weeks 1–3 (week 3 is the peak again), 16.4 in week 4
+and 4.8 in week 8. About 3 a day turn resentful on the bench in weeks 2–3.
+
+- **Time bites now.** Leaving everything for tonight fails outright: the Reckoning sees fewer than half its queue,
+  over 5 a night go to bed unanswered, and 6 guests left over the season. Balanced play still copes, but people now
+  turn resentful waiting.
+- **Pings fell away.** Breaches last a set number of game minutes (a kitchen raid 10, out of bounds 30), but walking
+  now takes three times the game time, so many breaches are over before anyone has stood still for the grace
+  period. If pings should stay common, breach lengths (or the grace) want setting in real seconds too.
+- **What still counts in game minutes:** breach lengths, lateness, report deadlines (plus walking time) and
+  patience. The patience scale *W* wasn't re-measured: balanced play's median wait is 71 minutes against the 86 that
+  *W* gives for 12 guests.

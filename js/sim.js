@@ -89,6 +89,8 @@ function moveAlong(e, speed, dt) {
   }
 }
 const arrived = e => !e.path.length;
+// Game seconds to walk to the bench from where they are.
+const walkSecs = g => House.dist(g, House.route(g, House.BENCH_SPOT)) / WALK;
 
 // ── Fear: how likely a guest thinks they are to be caught, here and now. ──
 function riskFor(S, g) {
@@ -236,7 +238,7 @@ function api(S) {
       const g = byId(S, id); if (!g || P.busy || P.asleep || !g.present) return false;
       const rr = r(); const c = caseOf(g); if (!c) return false;
       const witnessed = g.accord.witnessed;
-      if (!witnessed) { P.path = House.route(P, { x: 35, y: 5.5, room: 'wardenSuite' }); g.path = House.route(g, { x: 34, y: 5.5, room: 'wardenSuite' }); }
+      if (!witnessed) { P.path = House.route(P, House.SUITE); g.path = House.route(g, House.SUITE_GUEST); }
       begin(S, g, c, 'warden', { immediate: true, witnessed, live: o.live, walk: !witnessed }, rr);
       S.cur.here++; save(rr); return true;
     },
@@ -246,9 +248,9 @@ function api(S) {
       if (tod(S) >= 18 * H && tod(S) < 19 * H) return A.writeUp(id);
       const rr = r(), to = 'warden';
       const go = c01(0.55 + 0.4 * g.stats.trust - 0.45 * g.stats.defiance + 0.3 * g.certainty - 0.3 * g.stats.resentment);
-      g.report = { to, sentAt: S.t, deadline: S.t + 8 * M + House.dist(g, House.route(g, { x: 30, y: 1.5, room: 'corridor' })) / WALK, goes: rr.chance(Math.max(0.15, go)) };
+      g.report = { to, sentAt: S.t, deadline: S.t + 8 * M + walkSecs(g), goes: rr.chance(Math.max(0.15, go)) };
       g.state = 'reporting'; g.breach = null;
-      if (g.report.goes) walkTo(g, { x: 30, y: 1.5, room: 'corridor' }); else resume(S, g, rr);
+      if (g.report.goes) walkTo(g, House.BENCH_SPOT); else resume(S, g, rr);
       S.cur.sentWarden++;
       log(S, 'report', `${g.name} sent to report to you.`, { id });
       save(rr); return true;
@@ -272,7 +274,7 @@ function api(S) {
     // In your suite: see someone from your queue now. Not over dinner (18:00–20:00): you eat too, and the evening bench waits for the Reckoning.
     serve(id, o = {}) {
       if (tod(S) >= 18 * H && tod(S) < 20 * H) return false;
-      const g = byId(S, id); if (!g || P.busy || P.asleep || g.state !== 'waiting' || g.wait.queue !== 'warden' || P.room !== 'wardenSuite' && P.room !== 'corridor') return false;
+      const g = byId(S, id); if (!g || P.busy || P.asleep || g.state !== 'waiting' || g.wait.queue !== 'warden' || P.room !== 'study' && P.room !== 'stairs') return false;
       const c = caseOf(g); if (!c) { dropFromQueue(S, g); return false; }
       const rr = r(); begin(S, g, c, 'warden', { wait: waitBand(S, g), live: o.live, waited: S.t - g.wait.since, evening: tod(S) >= 20 * H }, rr); save(rr); return true;
     },
@@ -444,7 +446,7 @@ function toBench(S, g, to, r) {
 }
 function seat(S) {
   const waiting = S.guests.filter(g => g.state === 'waiting').sort((a, z) => a.wait.arrivedAt - z.wait.arrivedAt);
-  waiting.forEach((g, i) => { const p = i < House.BENCH.length ? Object.assign({ room: 'corridor' }, House.BENCH[i]) : House.WALL(i - House.BENCH.length); g.path = House.route(g, p); g.seat = i; });
+  waiting.forEach((g, i) => { const p = i < House.BENCH.length ? Object.assign({ room: 'stairs' }, House.BENCH[i]) : House.WALL(i - House.BENCH.length); g.path = House.route(g, p); g.seat = i; });
 }
 function waiting(S, g, r) {
   if (!g.wait) { g.state = 'routine'; return; }
@@ -509,7 +511,7 @@ function lunch(S, r, start) {
   for (const g of S.guests) {
     if (!g.present) continue;
     if (start && (g.state === 'waiting' || (g.state === 'reporting' && g.report.goes))) { g.state = 'eating'; g.held = g.wait ? g.wait.queue : g.report.to; walkTo(g, House.spot('refectory', r)); }
-    else if (!start && g.state === 'eating') { const q = g.held; g.state = 'reporting'; g.report = g.report || { to: q, sentAt: g.wait ? g.wait.order : S.t }; g.report.goes = true; g.report.deadline = S.t + 30 * M; g.wait = null; walkTo(g, { x: 30, y: 1.5, room: 'corridor' }); }
+    else if (!start && g.state === 'eating') { const q = g.held; g.state = 'reporting'; g.report = g.report || { to: q, sentAt: g.wait ? g.wait.order : S.t }; g.report.goes = true; g.report.deadline = S.t + 30 * M + walkSecs(g); g.wait = null; walkTo(g, House.BENCH_SPOT); }
   }
 }
 // 18:00: everyone waiting (or on their way) is deferred: an hour's dinner, then the bench again from 19:00, their wait started afresh.
@@ -522,7 +524,7 @@ function defer(S, r) {
   S.queues.warden = [];
   if (S.deferred.length) log(S, 'defer', `${S.deferred.length} deferred: dinner, then the bench from 19:00.`);
 }
-const callIn = (S, g, mins) => { g.state = 'reporting'; g.report = { to: 'warden', sentAt: S.t, deadline: S.t + mins * M, goes: true }; walkTo(g, { x: 30, y: 1.5, room: 'corridor' }); };
+const callIn = (S, g, mins) => { g.state = 'reporting'; g.report = { to: 'warden', sentAt: S.t, deadline: S.t + mins * M + walkSecs(g), goes: true }; walkTo(g, House.BENCH_SPOT); };
 // 19:00: those owed a correction get only an hour for dinner. The deferred and the wait-laters go to the bench, to wait until the Reckoning.
 function eveningBench(S, r) {
   const q = S.deferred.slice();
@@ -556,7 +558,7 @@ function lightsOut(S, r) {
   }
   S.queues.warden = []; S.ledger = []; S.deferred = [];
   // You go to bed; the Night Steward comes on.
-  P.busy = null; P.path = []; P.x = 33; P.y = 20; P.room = 'study'; P.asleep = true;
+  P.busy = null; P.path = []; Object.assign(P, House.BED); P.asleep = true;
   for (const g of S.guests) g.away = null;
 }
 // 07:00: last night found out, the day's figures kept, departures, and the morning muster.

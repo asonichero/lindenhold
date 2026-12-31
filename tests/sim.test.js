@@ -76,7 +76,7 @@ test('at 18:00 everyone waiting is deferred; after an hour of dinner they wait a
   const S = Sim.create({ seed: 4 });
   at(S, 10.5);                                    // 17:30
   const gs = S.guests.slice(0, 3);
-  for (const x of gs) { owe(x, 'skipping', 4); x.report = { to: 'warden', sentAt: S.t, deadline: S.t + 1e5, goes: true }; x.state = 'reporting'; x.path = []; x.x = 30; x.y = 1.5; x.room = 'corridor'; }
+  for (const x of gs) { owe(x, 'skipping', 4); x.report = { to: 'warden', sentAt: S.t, deadline: S.t + 1e5, goes: true }; x.state = 'reporting'; x.path = []; x.x = 22; x.y = 4; x.room = 'stairs'; }
   Sim.step(S, 10);
   at(S, 11.05);                                   // 18:03
   assert.strictEqual(S.queues.warden.length, 0, 'the bench is emptied at 18:00');
@@ -104,7 +104,7 @@ test('lunch empties the bench, and the wait starts again after it', () => {
   const S = Sim.create({ seed: 6 });
   at(S, 5.3);                                     // 12:18
   const g = S.guests[0]; owe(g, 'skipping', 4);
-  g.report = { to: 'warden', sentAt: S.t, deadline: S.t + 1e5, goes: true }; g.state = 'reporting'; g.path = []; g.x = 30; g.y = 1.5; g.room = 'corridor';
+  g.report = { to: 'warden', sentAt: S.t, deadline: S.t + 1e5, goes: true }; g.state = 'reporting'; g.path = []; g.x = 22; g.y = 4; g.room = 'stairs';
   Sim.step(S, 10);
   assert.strictEqual(g.state, 'waiting'); const first = g.wait.since;
   at(S, 5.6);                                     // 12:36
@@ -120,7 +120,7 @@ test('at 22:00 anyone not seen goes undisciplined, and it is not carried over', 
   for (const g of S.guests.slice(0, 3)) owe(g, 'skipping', 4);
   at(S, 15.05);
   assert.ok(S.cur.undisciplined >= 3 || S.days.length && S.days[S.days.length - 1].undisciplined >= 3);
-  assert.ok(S.guests.every(g => g.owed.length === 0));
+  assert.ok(S.guests.every(g => g.owed.every(o => o.how === 'night')), 'nothing from the day carries over (only what the Night Steward notes after)');
 });
 
 test('an unwarranted passing smack costs trust and adds resentment and defiance', () => {
@@ -166,8 +166,8 @@ test('a bracelet pings your phone when a guest is still somewhere the timetable 
   const g = S.guests.find(x => x.duty !== 'barn');
   g.breach = null; g.state = 'routine'; g.path = []; g.pending = null; g.goal = { x: 30, y: 30, room: 'barn' };
   Object.assign(g, House.spot('barn', Engine.Rng.create(1)));
-  for (let i = 0; i < 24; i++) { Object.assign(g, { path: [], pending: null }); Sim.step(S, 10); if (g.room !== 'barn') Object.assign(g, House.spot('barn', Engine.Rng.create(1))); }
-  assert.ok(S.phone.some(p => p.id === g.id && p.room === 'barn'), 'pinged within four minutes');
+  for (let i = 0; i < 72; i++) { Object.assign(g, { path: [], pending: null }); Sim.step(S, 10); if (g.room !== 'barn') Object.assign(g, House.spot('barn', Engine.Rng.create(1))); }
+  assert.ok(S.phone.some(p => p.id === g.id && p.room === 'barn'), 'pinged within twelve game minutes (the grace is 18 real seconds)');
   assert.strictEqual(S.phone.filter(p => p.id === g.id).length, 1, 'once, until they are back');
 });
 

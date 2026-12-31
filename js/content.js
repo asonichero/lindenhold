@@ -3,12 +3,11 @@
 (function (root) {
 'use strict';
 
-// ── Time. The sim counts game seconds from midnight. CLOCK.rate is game seconds per real second, set by tools/calibrate.js so that a fair
-// answer to the worst breach takes 27.5 game minutes on average (docs/design.md §4). ──
+// ── Time. The sim counts game seconds from midnight. CLOCK.rate is game seconds per real second: one game minute every two real seconds.
+// The day (07:00–22:00) is 30 real minutes. A fair Severe takes about 170 s of play (tools/calibrate.js, 600 guests), so about 85 game
+// minutes; at the first anchor (27.5 game minutes, docs/design.md §4) the rate was 10. ──
 const H = 3600, M = 60;
-// Measured (tools/calibrate.js, 600 guests): a fair Severe takes about 170 s of play, so 10 game seconds a real second; the day (07:00–
-// 22:00) is about 90 real minutes.
-const CLOCK = { rate: 10, dayStart: 7 * H, lightsOut: 22 * H };
+const CLOCK = { rate: 30, dayStart: 7 * H, lightsOut: 22 * H };
 
 // ── The day (docs/design.md §4). kind: where they're meant to be and what counts as a breach there. `work`: a duty block (their duty's
 // room); `meal`: the refectory; `free`: anywhere in bounds; `muster`: the hall; `quiet`: the common rooms or the dorms; `night`: in bed. ──
@@ -32,7 +31,8 @@ const NIGHT = { from: 22 * H, to: 7 * H, hears: { noise: 0.5 }, fear: 0.3 };
 // Location bracelets: a guest still for grace somewhere the timetable doesn't put them pings your phone (the Night Steward's at night),
 // once until they're back where they should be. None in the first settle of a block, while everyone's on the move. A ping isn't proof
 // of what they were doing, but the bracelet's log is: anything they got away with while pinged turns up by the morning.
-const BRACELET = { grace: 3 * M, settle: 6 * M, transit: ['hall', 'corridor', 'stairs', 'landing', 'yard'] };
+// (In real seconds, times the clock's rate: walking takes the same real time whatever the clock.)
+const BRACELET = { grace: 18 * CLOCK.rate, settle: 36 * CLOCK.rate, transit: ['hall', 'stairs', 'landing', 'passage', 'yard'] };
 const BENCH = { seats: 4 };
 
 // ── The house rules, each a habit every guest builds (0–1). ──

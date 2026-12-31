@@ -19,7 +19,7 @@ const POLICIES = ['balanced', 'sender', 'dealer', 'smacker', 'lax'];
 // Where to look, by the kind of block: the duty rooms and the hiding places by day, the kitchen and the edge of the woods in free time.
 const BEAT = {
   muster: ['hall'], meal: ['refectory', 'kitchen', 'hall'], work: ['garden', 'barn', 'kitchen', 'library', 'orchard', 'stairs', 'dormA', 'dormB', 'yard'],
-  free: ['hall', 'kitchen', 'orchard', 'yard', 'library', 'garden', 'dormA', 'dormB'], quiet: ['wardenSuite'], night: ['study'],
+  free: ['hall', 'kitchen', 'orchard', 'yard', 'library', 'garden', 'dormA', 'dormB'], quiet: ['study'], night: ['bedroom'],
 };
 const DWELL = 90;   // game seconds in a room before moving on
 
@@ -32,7 +32,7 @@ function make(policy = 'balanced', o = {}) {
     const reck = tod >= 20 * H && tod < 22 * H;
     // The Reckoning: in your suite, seeing the queue in your order.
     if (reck) {
-      if (P.room !== 'wardenSuite') { if (!P.path.length) A.goTo({ x: 35, y: 5.5, room: 'wardenSuite' }); return; }
+      if (P.room !== 'study') { if (!P.path.length) A.goTo(House.SUITE); return; }
       const q = S.queues.warden.map(id => Sim.byId(S, id)).filter(g => g && g.state === 'waiting' && !g.path.length);
       if (!q.length) return;
       const frac = g => (S.t - g.wait.since) / Sim.patience(g, S);
@@ -43,7 +43,7 @@ function make(policy = 'balanced', o = {}) {
       A.serve(pick.id);
       return;
     }
-    if (t.kind === 'night') { if (P.room !== 'study' && !P.path.length) A.goTo({ x: 33, y: 20, room: 'study' }); return; }
+    if (t.kind === 'night') return;
     const seen = S.guests.filter(g => g.present && House.sees(P, g) && g.state !== 'correcting' && g.state !== 'waiting');
     const close = g => Math.hypot(g.x - P.x, g.y - P.y) <= 2.5;
     // Respond to what's in front of you.
@@ -90,8 +90,8 @@ function make(policy = 'balanced', o = {}) {
       const q = S.queues.warden.map(id => Sim.byId(S, id)).filter(g => g && g.state === 'waiting' && !g.path.length);
       const ripe = q.find(g => (S.t - g.wait.since) / Sim.patience(g, S) >= 0.4);
       if (ripe) {
-        if (P.room === 'wardenSuite' || P.room === 'corridor') { A.serve(ripe.id); return; }
-        if (!P.path.length || P.path[P.path.length - 1].room !== 'wardenSuite') { A.goTo({ x: 35, y: 5.5, room: 'wardenSuite' }); return; }
+        if (P.room === 'study' || P.room === 'stairs') { A.serve(ripe.id); return; }
+        if (!P.path.length || P.path[P.path.length - 1].room !== 'study') { A.goTo(House.SUITE); return; }
       }
     }
     // The phone: go and see who's not where they should be (not the lax: they let the log speak for them in the morning).

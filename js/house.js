@@ -1,6 +1,6 @@
 // Linden Hold: the house and grounds as a plan, in metres. Rooms are rectangles joined by doors; a route is a list of points, from door to
-// door, found over the room graph. The upstairs (the two dorms and the landing) is drawn to the right of the ground floor and reached by
-// the stairs, which count as STAIRS metres of walking. Small on purpose (docs/design.md §3): you can cross it in under a minute of play.
+// door, found over the room graph. The upstairs (landing, passage, two dorms, your bedroom and the Night Steward's) is drawn to the right of
+// the ground floor and reached by the stairs, which count as STAIRS metres of walking. Small on purpose (docs/design.md §3): you can cross it in under a minute of play.
 //
 //   House.ROOMS · House.room(id) · House.at(x, y) → room id · House.route(from {x,y,room}, to {x,y,room}) → [{x,y,room}] · House.dist(route)
 //   · House.spot(room, rng?) → a point inside · House.sees(a, b) → whether someone at a can see someone at b · House.BENCH (seat points)
@@ -9,31 +9,38 @@
 // kind: 'in' indoors, 'out' in the grounds, 'oob' out of bounds; floor 0 ground, 1 upstairs. duty: a room a duty can be done in.
 const ROOMS = [
   { id: 'kitchen', label: 'Kitchen', x: 0, y: 0, w: 14, h: 8, kind: 'in', floor: 0, duty: true },
-  { id: 'stairs', label: 'Stairs', x: 14, y: 0, w: 6, h: 8, kind: 'in', floor: 0 },
-  { id: 'corridor', label: 'Discipline corridor', x: 20, y: 0, w: 20, h: 3, kind: 'in', floor: 0 },
-  { id: 'stewardSuite', label: 'Night Steward\'s room', x: 20, y: 3, w: 10, h: 5, kind: 'in', floor: 0 },
-  { id: 'wardenSuite', label: 'Warden\'s Suite', x: 30, y: 3, w: 10, h: 5, kind: 'in', floor: 0 },
+  // The stairwell: a wide first flight up from the hall door, turning along the back wall into a narrower second; the bench (two of two
+  // seats) against the far wall, either side of the study door.
+  { id: 'stairs', label: 'Stairs', x: 14, y: 0, w: 12, h: 8, kind: 'in', floor: 0 },
+  { id: 'study', label: 'Your study', x: 26, y: 0, w: 14, h: 8, kind: 'in', floor: 0, suite: true },
   { id: 'refectory', label: 'Refectory', x: 0, y: 8, w: 14, h: 16, kind: 'in', floor: 0 },
   { id: 'hall', label: 'Hall', x: 14, y: 8, w: 12, h: 16, kind: 'in', floor: 0 },
-  { id: 'library', label: 'Library', x: 26, y: 8, w: 14, h: 9, kind: 'in', floor: 0, duty: true },
-  { id: 'study', label: 'Your study', x: 26, y: 17, w: 14, h: 7, kind: 'in', floor: 0 },
+  { id: 'library', label: 'Library', x: 26, y: 8, w: 14, h: 16, kind: 'in', floor: 0, duty: true },
   { id: 'yard', label: 'Yard', x: 0, y: 24, w: 46, h: 3, kind: 'out', floor: 0 },
   { id: 'garden', label: 'Kitchen garden', x: 0, y: 27, w: 18, h: 11, kind: 'out', floor: 0, duty: true },
   { id: 'barn', label: 'Workshop barn', x: 18, y: 27, w: 12, h: 11, kind: 'out', floor: 0, duty: true },
   { id: 'orchard', label: 'Orchard edge', x: 30, y: 27, w: 16, h: 11, kind: 'out', floor: 0 },
   { id: 'woods', label: 'The woods (out of bounds)', x: 46, y: 24, w: 10, h: 14, kind: 'oob', floor: 0 },
-  { id: 'landing', label: 'Landing', x: 60, y: 9, w: 4, h: 6, kind: 'in', floor: 1 },
-  { id: 'dormA', label: 'East dorm', x: 60, y: 0, w: 12, h: 9, kind: 'in', floor: 1 },
-  { id: 'dormB', label: 'West dorm', x: 60, y: 15, w: 12, h: 9, kind: 'in', floor: 1 },
+  // Upstairs, drawn UP_X metres to the right, over the same footprint: the landing at the head of the stairs (over the stairwell), the
+  // Night Steward's room over the kitchen, your bedroom over the study, and a passage between the two dorms.
+  { id: 'stewardRoom', label: 'Night Steward\'s room', x: 50, y: 0, w: 14, h: 8, kind: 'in', floor: 1 },
+  { id: 'landing', label: 'Landing', x: 64, y: 0, w: 12, h: 8, kind: 'in', floor: 1 },
+  { id: 'bedroom', label: 'Your bedroom', x: 76, y: 0, w: 14, h: 8, kind: 'in', floor: 1 },
+  { id: 'dormB', label: 'West dorm', x: 50, y: 8, w: 18, h: 16, kind: 'in', floor: 1 },
+  { id: 'passage', label: 'Passage', x: 68, y: 8, w: 4, h: 16, kind: 'in', floor: 1 },
+  { id: 'dormA', label: 'East dorm', x: 72, y: 8, w: 18, h: 16, kind: 'in', floor: 1 },
 ];
+const UP_X = 50;
 // Doors: [a, b, x, y]. The stairs ↔ landing "door" is the staircase.
 const DOORS = [
-  ['kitchen', 'refectory', 7, 8], ['kitchen', 'stairs', 14, 4], ['stairs', 'hall', 17, 8], ['stairs', 'corridor', 20, 1.5],
-  ['corridor', 'stewardSuite', 25, 3], ['corridor', 'wardenSuite', 35, 3], ['corridor', 'hall', 23, 3],
-  ['refectory', 'hall', 14, 16], ['hall', 'library', 26, 12], ['hall', 'study', 26, 20], ['hall', 'yard', 20, 24],
+  ['kitchen', 'refectory', 7, 8], ['kitchen', 'stairs', 14, 7], ['stairs', 'hall', 17, 8], ['stairs', 'study', 26, 4],
+  ['refectory', 'hall', 14, 16], ['hall', 'library', 26, 12], ['hall', 'yard', 20, 24],
   ['refectory', 'yard', 7, 24], ['yard', 'garden', 9, 27], ['yard', 'barn', 24, 27], ['yard', 'orchard', 38, 27], ['orchard', 'woods', 46, 32],
-  ['yard', 'woods', 46, 25.5], ['stairs', 'landing', 0, 0], ['landing', 'dormA', 66, 9], ['landing', 'dormB', 66, 15],
+  ['yard', 'woods', 46, 25.5], ['stairs', 'landing', 0, 0],
+  ['landing', 'stewardRoom', 64, 6.5], ['landing', 'bedroom', 76, 6.5], ['landing', 'passage', 70, 8], ['passage', 'dormB', 68, 16], ['passage', 'dormA', 72, 16],
 ];
+// The staircase: its foot at the bottom of the first flight, its head at the top of the second (on the landing, over the stairwell).
+const STAIR_FOOT = { x: 16.3, y: 5.6 }, STAIR_HEAD = { x: 73, y: 1.4 };
 const STAIRS = 8;
 const byId = Object.fromEntries(ROOMS.map(r => [r.id, r]));
 const room = id => byId[id];
@@ -44,7 +51,7 @@ for (const [a, b, x, y] of DOORS) {
   adj[a].push({ to: b, x, y, stair }); adj[b].push({ to: a, x, y, stair });
 }
 // Door point as seen from a room (the staircase: its foot in the stairs, its head on the landing).
-const doorIn = (d, from) => d.stair ? (from === 'stairs' ? { x: 17, y: 2 } : { x: 62, y: 12 }) : { x: d.x, y: d.y };
+const doorIn = (d, from) => d.stair ? Object.assign({}, from === 'stairs' ? STAIR_FOOT : STAIR_HEAD) : { x: d.x, y: d.y };
 
 // Rooms in order, by breadth-first search (the house is small: fewest doors is near enough shortest).
 function rooms(a, b) {
@@ -81,13 +88,19 @@ function sees(a, b) {
   for (const d of adj[a.room]) if (d.to === b.room && !d.stair && Math.hypot(a.x - d.x, a.y - d.y) < 7 && Math.hypot(b.x - d.x, b.y - d.y) < 7) return true;
   return false;
 }
-// The bench outside the suites: four seats; past them, standing along the corridor wall.
-const BENCH = [{ x: 26.6, y: 1.6 }, { x: 28.4, y: 1.6 }, { x: 30.2, y: 1.6 }, { x: 32, y: 1.6 }];
-const WALL = i => ({ x: 33.8 + 1.5 * (i % 4), y: i < 4 ? 1.2 : 2.4, room: 'corridor' });
+// The bench outside your study: two benches of two, either side of its door; past them, standing facing the stairwell's front wall
+// (corner time). BENCH_SPOT: where those sent to wait make for.
+// (the door centred on the wall at y 4, a metre wide; each bench centred in the 3.5 m either side of it)
+const BENCH = [{ x: 25.1, y: 1.1 }, { x: 25.1, y: 2.4 }, { x: 25.1, y: 5.6 }, { x: 25.1, y: 6.9 }];
+const BENCHES = [{ x: 24.7, y: 0.45, w: 0.9, h: 2.6 }, { x: 24.7, y: 4.95, w: 0.9, h: 2.6 }];
+const WALL = i => ({ x: 19.6 + 1.25 * (i % 4), y: i < 4 ? 7.3 : 6.1, room: 'stairs' });
+const BENCH_SPOT = { x: 22, y: 4, room: 'stairs' };
+// Where you correct someone, and where you sleep.
+const SUITE = { x: 33, y: 4, room: 'study' }, SUITE_GUEST = { x: 31.5, y: 4, room: 'study' }, BED = { x: 83, y: 4, room: 'bedroom' };
 const DUTY_ROOMS = ROOMS.filter(r => r.duty).map(r => r.id);
-const HIDES = ['barn', 'orchard', 'landing', 'dormA', 'dormB', 'stairs'];
+const HIDES = ['barn', 'orchard', 'landing', 'passage', 'dormA', 'dormB'];
 
-const api = { ROOMS, DOORS, STAIRS, room, at, route, dist, spot, sees, BENCH, WALL, DUTY_ROOMS, HIDES, rooms };
+const api = { ROOMS, DOORS, STAIRS, STAIR_FOOT, STAIR_HEAD, UP_X, room, at, route, dist, spot, sees, BENCH, BENCHES, WALL, BENCH_SPOT, SUITE, SUITE_GUEST, BED, DUTY_ROOMS, HIDES, rooms };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.House = api;
 })(typeof window !== 'undefined' ? window : globalThis);
