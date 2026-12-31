@@ -21,10 +21,10 @@ const WEEKDAY = [
   { from: 7 * H + 30 * M, to: 8 * H, kind: 'meal', label: 'Breakfast' },
   { from: 8 * H, to: 10 * H + 30 * M, kind: 'work', label: 'Morning duties' },
   { from: 10 * H + 30 * M, to: 11 * H, kind: 'free', label: 'Break' },
-  { from: 11 * H, to: 12 * H + 30 * M, kind: 'work', label: 'Late-morning duties' },
+  { from: 11 * H, to: 12 * H + 30 * M, kind: 'free', label: 'Personal time' },
   { from: 12 * H + 30 * M, to: 13 * H + 30 * M, kind: 'meal', label: 'Lunch', lunch: true },
-  { from: 13 * H + 30 * M, to: 16 * H, kind: 'work', label: 'Afternoon duties' },
-  { from: 16 * H, to: 18 * H, kind: 'free', label: 'Free time' },
+  { from: 13 * H + 30 * M, to: 15 * H + 30 * M, kind: 'work', label: 'Afternoon duties' },
+  { from: 15 * H + 30 * M, to: 18 * H, kind: 'free', label: 'Free time' },
   { from: 18 * H, to: 20 * H, kind: 'meal', label: 'Dinner', dinner: true },
   { from: 20 * H, to: 22 * H, kind: 'quiet', label: 'The Reckoning (quiet hours)', reckoning: true },
   { from: 22 * H, to: 24 * H + 6 * H + 30 * M, kind: 'night', label: 'Lights out' },
@@ -102,9 +102,38 @@ const SANCTIONS = {
   word: { label: 'A firm word', covers: [0], mins: [1], when: 'now', blurb: 'There and then: a minute of your time.' },
   corner: { label: 'Corner time', covers: [0, 1], mins: [10, 20], when: 'now', room: 'hall', use: 'corner', blurb: 'Now, in a corner of the hall.' },
   lines: { label: 'Lines', covers: [0, 1], mins: [30, 60], when: 'free', room: 'library', use: 'desk', blurb: '100 or 200, at a reading table, in their free time.' },
-  chore: { label: 'Extra chores', covers: [1, 2], mins: [30, 60], when: 'free', rooms: ['kitchen', 'yard', 'hall'], use: 'chore', blurb: 'Scrubbing, sweeping or polishing, in their free time.' },
+  chore: { label: 'Extra chores', covers: [1, 2], mins: [30, 60], when: 'free', use: 'chore', blurb: 'One of the house\'s extra chores (CHORES), in their free time.' },
   early: { label: 'Early to bed', covers: [1], mins: [90], when: 'evening', blurb: 'In bed at 20:30.' },
 };
+// The extra chores, by how unpleasant: light ones for a Light, hard ones for a Moderate. seen: whether you'd see it being done from the
+// house's busier rooms (a chore out of sight is easier to dodge or skimp).
+const CHORES = [
+  { key: 'washup', label: 'Washing up after supper', room: 'kitchen', hard: false, seen: true },
+  { key: 'kitchenFloor', label: 'Scrubbing the kitchen floor', room: 'kitchen', hard: true, seen: true },
+  { key: 'bathroom', label: 'Scrubbing a bathroom', room: 'bath', hard: true, seen: false },
+  { key: 'boots', label: 'Polishing everyone\'s boots', room: 'bootroom', hard: false, seen: true },
+  { key: 'hallFloor', label: 'Polishing the hall floor', room: 'hall', hard: true, seen: true },
+  { key: 'windows', label: 'Cleaning the windows', room: 'yard', hard: false, seen: true },
+  { key: 'rugs', label: 'Beating the rugs', room: 'yard', hard: true, seen: true },
+  { key: 'sweepYard', label: 'Sweeping the yard', room: 'yard', hard: false, seen: true },
+  { key: 'weeding', label: 'Weeding the paths', room: 'garden', hard: false, seen: true },
+  { key: 'logs', label: 'Chopping and stacking logs', room: 'barn', hard: true, seen: false },
+  { key: 'raking', label: 'Raking the orchard', room: 'orchard', hard: false, seen: true },
+  { key: 'linen', label: 'Sorting the linen press', room: 'landing', hard: false, seen: false },
+];
+// The week's duty rota, posted on the hall board on Sunday evening: everyone moves on a team each Monday, so all try everything and a
+// sloucher can't settle somewhere easy. Teams fill in this order (two to most teams, at twelve guests); a team with several rooms works
+// them in turn. On a Sunday's light duty, the kitchen team clears brunch and everyone else sees to their own dorm.
+const TEAMS = {
+  kitchen: { label: 'Kitchen', rooms: ['kitchen'], blurb: 'Preparation with the cook; washing up after each meal.' },
+  refectory: { label: 'Refectory', rooms: ['refectory'], blurb: 'Laying and clearing; sweeping after meals.' },
+  ground: { label: 'Housework, ground floor', rooms: ['hall', 'library', 'bootroom', 'stairs'], blurb: 'The hall, stairs, library and boot room.' },
+  upstairs: { label: 'Housework, upstairs', rooms: ['bathB', 'bathA', 'passage', 'dormB', 'dormA', 'landing'], blurb: 'Both dorm bathrooms, the passage and the landing; restocking from the linen press.' },
+  laundry: { label: 'Laundry', rooms: ['scullery', 'sideyard'], blurb: 'Bedding, towels, folding; the washing line.' },
+  garden: { label: 'Garden', rooms: ['garden'], blurb: 'The vegetable beds and the glasshouse.' },
+  grounds: { label: 'Grounds and workshop', rooms: ['orchard', 'barn', 'yard'], blurb: 'The orchard, sweeping the yard, firewood and repairs.' },
+};
+const TEAM_ORDER = ['kitchen', 'refectory', 'ground', 'upstairs', 'laundry', 'garden', 'grounds', 'kitchen', 'ground', 'upstairs', 'garden', 'grounds'];
 // After a spanking (docs/design.md §7): any of these. Words and holding take your time; corner time doesn't (they stand in the study's
 // corner, or the nearest corner of the room it happened in, while you get on). Held after: only if their Accord allows it.
 const AFTER = {
@@ -193,7 +222,7 @@ const TUNING = {
   answer: { immediate: 1.6, day: 1.0, evening: 0.65, sanction: 0.8 },
 };
 
-const api = { WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
+const api = { CHORES, TEAMS, TEAM_ORDER, WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Content = api;
 })(typeof window !== 'undefined' ? window : globalThis);

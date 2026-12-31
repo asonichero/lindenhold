@@ -168,7 +168,7 @@ test('a bracelet pings your phone when a guest is indoors somewhere the timetabl
   const S = Sim.create({ seed: 11 });
   at(S, 2);                                       // 09:00: duties since 08:00, the late window long past
   offstage(S);
-  const g = S.guests[0]; g.duty = 'garden'; place(g, 'library'); const t0 = S.t;
+  const g = S.guests[0]; g.team = g.duty = 'garden'; place(g, 'library'); const t0 = S.t;
   for (let i = 0; i < 12; i++) { Sim.step(S, 10); g.path = []; g.pending = null; }
   const mine = S.phone.filter(p => p.id === g.id && p.t >= t0);
   assert.ok(mine.some(p => p.where === 'Library'));
@@ -178,7 +178,7 @@ test('a bracelet pings your phone when a guest is indoors somewhere the timetabl
 test('outdoors is not tracked: straying from the garden to the orchard or the woods pings nobody (the barn has a door, and does)', () => {
   const S = Sim.create({ seed: 11 });
   at(S, 2); offstage(S);
-  const [a, b, c] = S.guests; for (const g of [a, b, c]) g.duty = 'garden';
+  const [a, b, c] = S.guests; for (const g of [a, b, c]) g.team = g.duty = 'garden';
   place(a, 'orchard'); place(b, 'woods'); place(c, 'barn'); const t0 = S.t;
   for (let i = 0; i < 12; i++) { Sim.step(S, 10); for (const g of [a, b, c]) { g.path = []; g.pending = null; } }
   const after = S.phone.filter(p => p.t >= t0);
@@ -188,7 +188,7 @@ test('outdoors is not tracked: straying from the garden to the orchard or the wo
 
 test('guests set off in time to arrive on time; one who means to be 20 minutes late is late, in the bracelet log, owed once checked', () => {
   const S = Sim.create({ seed: 9 });
-  for (const x of S.guests) x.duty = 'kitchen';   // (an indoor duty: outdoors isn't tracked)
+  for (const x of S.guests) x.team = x.duty = 'kitchen';   // (an indoor duty: outdoors isn't tracked)
   at(S, 0.6);                                     // 07:36, breakfast: duties at 08:00 are planned
   offstage(S);
   const gs = S.guests.filter(x => x.next && !x.next.absent && x.state === 'routine' && !x.breach);
@@ -348,4 +348,27 @@ test('roaming on a day off: you deal with things yourself, the Deputy holds the 
   assert.strictEqual(Sim.api(S).serve('x'), false);
   at(S, 24 * 5 + 14.9, ctl);
   assert.ok(S.days.some(d => d.deputy > 0), 'the Deputy saw someone');
+});
+
+test('the duty rota: a team each for the week, posted on the hall board, moving on each Monday; duties are four and a half hours', () => {
+  const S = Sim.create({ seed: 2 }), ctl = Bot.make('balanced');
+  const teams = S.guests.map(g => g.team);
+  assert.ok(teams.every(Boolean) && new Set(teams).size >= 5, 'six guests on different teams');
+  assert.ok(S.log.some(l => l.kind === 'rota'));
+  const work = C.WEEKDAY.filter(b => b.kind === 'work').reduce((a, b) => a + b.to - b.from, 0);
+  assert.strictEqual(work, 4.5 * H);
+  at(S, 24 * 7 + 1, ctl);                                   // the next Monday
+  const g = S.guests.find(x => teams[S.guests.indexOf(x)]);
+  assert.ok(S.guests.some((x, i) => teams[i] && x.team !== teams[i]), 'moved on a team');
+  assert.ok(S.log.filter(l => l.kind === 'rota').length >= 2);
+});
+
+test('extra chores: a hard one for a Moderate, a light one for a Light, done where the chore is', () => {
+  const S = Sim.create({ seed: 4 }), A = Sim.api(S);
+  at(S, 3.2);
+  const g = S.guests.find(x => x.state === 'routine' && !x.breach);
+  g.owed.push({ key: 'idling', band: 2, how: 'act', t: S.t });
+  assert.ok(A.sanction(g.id, 'chore'));
+  const ch = C.CHORES.find(x => x.key === g.sanction.chore);
+  assert.ok(ch && ch.hard, 'a hard chore');
 });

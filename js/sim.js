@@ -18,7 +18,7 @@ const House = req('House', './house.js');
 const Guests = req('Guests', './guests.js');
 const Engine = req('Engine', './engine.js');
 const Play = req('Play', './play.js');
-const { WEEK, dayPlan, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
+const { CHORES, TEAMS, TEAM_ORDER, WEEK, dayPlan, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1);
 // Habit gains all go through here, at the balance's rate.
 const HB = x => x * TUNING.habit;
@@ -51,6 +51,7 @@ function create(o = {}) {
   for (const g of Guests.house(r, o.guests || INTAKE.start, INTAKE.minEach, INTAKE.referred)) S.guests.push(wrap(S, g, r));
   S.rng = r.state;
   S.cur = newDay(S);
+  postRota(S);
   return S;
 }
 const rngOf = S => { const r = Engine.Rng.create(1); r.state = S.rng; return r; };
@@ -62,7 +63,7 @@ function bedFor(S, r) {
 }
 function wrap(S, g, r) {
   const bed = bedFor(S, r), home = bed.room;
-  return Object.assign(g, { home, bed: bed.id, use: bed.id, sanction: null, duty: r.pick(House.DUTY_ROOMS), x: 0, y: 0, room: null, path: [], state: 'routine', goal: null,
+  return Object.assign(g, { home, bed: bed.id, use: bed.id, sanction: null, team: null, duty: 'kitchen', x: 0, y: 0, room: null, path: [], state: 'routine', goal: null,
     breach: null, owed: [], report: null, wait: null, risk: 0.5, certainty: 0.5, sawYouAt: -1e9, sawYou: null, defiantUntil: -1, defiantFade: -1,
     smacked: {}, today: {}, present: true, arrived: S.day, unseen: [], away: null, due: null, track: null, log: [] }, { x: bed.x, y: bed.y, room: home });
 }
@@ -92,15 +93,16 @@ const clock = S => `${WEEK[calDow(S)]} (day ${S.day}), ${hhmm(S.t)}`;
 
 // ── Where a guest should be, and what they're using there (a seat at the long table, their bed, a place at the workbench) ──
 const takenBy = (o, id) => o.use === id || (o.next && o.next.pt && o.next.pt.id === id) || (o.pending && o.pending.id === id) || (o.goal && o.goal.id === id);
-function useFor(S, g, room, kind, r) {
-  const us = House.usesIn(room, kind).filter(u => !S.guests.some(o => o !== g && o.present && takenBy(o, u.id)));
+function useFor(S, g, room, kind, r, chore) {
+  let us = House.usesIn(room, kind).filter(u => !S.guests.some(o => o !== g && o.present && takenBy(o, u.id)));
+  if (chore) { const mine = us.filter(u => u.chore === chore); us = mine.length ? mine : us.filter(u => !u.chore); }
   return us.length ? Object.assign({}, r.pick(us)) : House.spot(room, r);
 }
 const bedOf = g => Object.assign({}, House.useById[g.bed]);
 function placeFor(S, g, b, r) {
   if (b.kind === 'muster') { const i = S.guests.filter(x => x.present).indexOf(g); const h = House.room('hall'); return { x: h.x + 1.5 + (i % 6) * 1.8, y: h.y + 4 + Math.floor(i / 6) * 2.5, room: 'hall' }; }
   if (b.kind === 'meal') return useFor(S, g, 'refectory', 'meal', r);
-  if (b.kind === 'work') return useFor(S, g, g.duty, 'work', r);
+  if (b.kind === 'work') { g.duty = dutyRoom(S, g, b); return useFor(S, g, g.duty, 'work', r); }
   if (b.kind === 'wake') return g.rotaToday ? useFor(S, g, 'kitchen', 'work', r) : r.chance(0.5) ? House.spot(House.BATH_OF[g.home], r) : bedOf(g);
   if (b.kind === 'free') {
     const k = r.pick(['library', 'yard', 'garden', 'orchard', 'hall', 'bed', 'bed']);
@@ -108,6 +110,27 @@ function placeFor(S, g, b, r) {
   }
   if (b.kind === 'quiet') return r.chance(0.4) ? useFor(S, g, 'library', r.pick(['rest', 'desk']), r) : bedOf(g);
   return bedOf(g);
+}
+// The week's duty rota: each Monday everyone moves on a team (TEAM_ORDER, shifted by the week); a newcomer takes the first team short.
+function postRota(S) {
+  const gs = S.guests.filter(g => g.present).sort((a, z) => a.id < z.id ? -1 : 1), n = gs.length, wk = Math.floor((S.day - 1) / 7);
+  const slots = TEAM_ORDER.slice(0, Math.max(n, 1));
+  gs.forEach((g, i) => { g.team = slots[(i + wk) % slots.length]; });
+  log(S, 'rota', `The duty rota for the week, on the hall board: ${Object.keys(TEAMS).map(k => `${TEAMS[k].label}: ${gs.filter(g => g.team === k).map(g => g.name).join(', ') || '—'}`).join('; ')}.`);
+}
+function joinRota(S, g) {
+  const count = k => S.guests.filter(o => o.present && o !== g && o.team === k).length;
+  const want = TEAM_ORDER.map((k, i) => [k, TEAM_ORDER.slice(0, i + 1).filter(x => x === k).length]).find(([k, need]) => count(k) < need);
+  g.team = want ? want[0] : 'grounds';
+}
+// Where their team works this block: its rooms in turn, by the block and who they are on it. Sunday's light duty: the kitchen team clears
+// brunch, everyone else sees to their own dorm.
+function dutyRoom(S, g, b) {
+  if (!g.team) joinRota(S, g);
+  if (dowOf(S) === 6) return g.team === 'kitchen' ? 'kitchen' : g.home;
+  const T = TEAMS[g.team], mates = S.guests.filter(o => o.present && o.team === g.team).sort((a, z) => a.id < z.id ? -1 : 1);
+  const k = planOf(S).filter(x => x.kind === 'work').indexOf(b) + 2 * S.day + Math.max(0, mates.indexOf(g));
+  return T.rooms[((k % T.rooms.length) + T.rooms.length) % T.rooms.length];
 }
 function walkTo(g, pt) { g.path = House.route(g, pt); g.goal = pt; g.use = pt.id || null; }
 function playerPose(S) {
@@ -343,12 +366,13 @@ function api(S) {
       if (Sx.when === 'now' && (P.busy || Math.hypot(g.x - P.x, g.y - P.y) > 6)) return false;
       if (kind === 'early' && tod(S) >= 20 * H + 30 * M) return false;
       const rr = r(), c = caseOf(g), i = clamp(c.band - Sx.covers[0], 0, Sx.covers.length - 1);
-      const room = Sx.room || (Sx.rooms ? rr.pick(Sx.rooms) : g.home);
+      const chore = kind === 'chore' ? rr.pick(CHORES.filter(x => x.hard === (c.band >= 2))) : null;
+      const room = chore ? (chore.room === 'bath' ? House.BATH_OF[g.home] : chore.room) : Sx.room || g.home;
       const at = Sx.when === 'now' ? S.t : Sx.when === 'evening' ? S.t - tod(S) + 20 * H + 30 * M : nextFree(S);
-      g.sanction = { kind, need: c.band, key: c.key, all: c.all, reached: Sx.covers[i], mins: Sx.mins[i], at, room, state: 'set', began: null };
+      g.sanction = { kind, need: c.band, key: c.key, all: c.all, reached: Sx.covers[i], mins: Sx.mins[i], at, room, state: 'set', began: null, chore: chore ? chore.key : null };
       g.owed = []; S.appts = S.appts.filter(a => a.id !== id); S.ledger = S.ledger.filter(x => x !== id); g.breach = null;
       S.cur.sanctions++;
-      log(S, 'sanction', `${g.name}: ${Sx.label.toLowerCase()}${kind === 'lines' ? ` (${i ? 200 : 100})` : ''}${Sx.when === 'free' ? `, at ${hhmm(at)}` : ''}.`, { id });
+      log(S, 'sanction', `${g.name}: ${chore ? chore.label.toLowerCase() : Sx.label.toLowerCase()}${kind === 'lines' ? ` (${i ? 200 : 100})` : ''}${Sx.when === 'free' ? `, at ${hhmm(at)}` : ''}.`, { id });
       if (kind === 'word') { P.busy = { id, kind: 'word', start: S.t, until: S.t + 90 }; g.state = 'correcting'; }
       save(rr); return true;
     },
@@ -468,7 +492,7 @@ function sanctionStep(S, g, b, r) {
     const go = c01(0.6 + 0.35 * g.stats.trust - 0.4 * g.stats.defiance + 0.3 * g.certainty - 0.25 * g.stats.resentment + (sc.kind === 'corner' ? 0.25 : 0));
     if (r.chance(Math.max(0.3, go))) {
       sc.state = 'on'; g.state = 'sanction'; g.next = null; g.pending = null;
-      walkTo(g, sc.kind === 'corner' ? cornerFor(S, g, 'solo', r) : sc.kind === 'early' ? bedOf(g) : useFor(S, g, sc.room, SANCTIONS[sc.kind].use, r));
+      walkTo(g, sc.kind === 'corner' ? cornerFor(S, g, 'solo', r) : sc.kind === 'early' ? bedOf(g) : useFor(S, g, sc.room, SANCTIONS[sc.kind].use, r, sc.chore));
       return true;
     }
     sc.state = 'dodging'; sc.until = S.t + sc.mins * M + BRACELET.late; g.due = { at: S.t, counts: false, arrived: null }; g.away = null;
@@ -730,7 +754,7 @@ function allowed(S, g, b) {
   if (b.kind === 'wake') return g.rotaToday ? ['kitchen'] : [g.home, House.BATH_OF[g.home]];
   if (b.kind === 'muster') return ['hall'];
   if (b.kind === 'meal') return ['refectory'];
-  if (b.kind === 'work') return [g.duty];
+  if (b.kind === 'work') return [g.duty = dutyRoom(S, g, b)];
   if (b.kind === 'quiet') return ['library', g.home, House.BATH_OF[g.home]];
   if (b.kind === 'night') return [g.home, House.BATH_OF[g.home]];
   return null;
@@ -1083,6 +1107,7 @@ function morning(S, r) {
   }
   endDay(S, r);
   S.day++; S.cur = newDay(S);
+  if (dowOf(S) === 0) postRota(S);
   for (const g of S.guests) { g.today = {}; g.smacked = {}; g.log = g.log.filter(br => !br.seen && S.t - br.t < 24 * H); }
 }
 function standingToday(S) {
@@ -1149,13 +1174,13 @@ function view(S) {
     weekday: WEEK[calDow(S)], slots: slotsFor(S).map(hhmm),
     track: S.guests.filter(g => g.present && g.track).map(g => ({ id: g.id, name: g.name, where: ZONE_LABEL(g.track.zone), ok: !(g.away && g.away.pinged), log: g.log.filter(x => !x.seen).length })),
     phone: S.phone.slice(-8).reverse().map(p => Object.assign({}, p, { mins: (S.t - p.t) / M, still: !!(byId(S, p.id) && byId(S, p.id).away && byId(S, p.id).away.pinged) })),
-    guests: S.guests.filter(g => g.present).map(g => ({ id: g.id, name: g.name, x: g.x, y: g.y, room: g.room, state: g.state, markers: markers(S, g), pose: poseOf(g),
+    guests: S.guests.filter(g => g.present).map(g => ({ team: g.team ? TEAMS[g.team].label : null, duty: g.duty, id: g.id, name: g.name, x: g.x, y: g.y, room: g.room, state: g.state, markers: markers(S, g), pose: poseOf(g),
       wait: g.wait && g.state === 'waiting' ? { queue: g.wait.queue, mins: (S.t - g.wait.since) / M, of: patience(g, S) / M, band: waitBand(S, g) } : null,
       report: g.report && g.state === 'reporting' ? { to: g.report.to, left: (g.report.deadline - S.t) / M } : null,
       owed: g.owed.map(o => ({ key: o.key, band: o.band })), breach: g.breach && !g.breach.hidden ? g.breach.key : null })),
     queues: { warden: S.queues.warden.slice() }, ledger: S.ledger.slice(), today: S.cur,
     appts: S.appts.map(a => ({ id: a.id, name: (byId(S, a.id) || {}).name, at: hhmm(a.at) })).sort((a, z) => a.at < z.at ? -1 : 1),
-    sanctions: S.guests.filter(g => g.present && g.sanction && !g.sanction.post).map(g => ({ id: g.id, name: g.name, kind: g.sanction.kind, label: SANCTIONS[g.sanction.kind].label, at: hhmm(g.sanction.at), state: g.sanction.state })),
+    sanctions: S.guests.filter(g => g.present && g.sanction && !g.sanction.post).map(g => ({ id: g.id, name: g.name, kind: g.sanction.kind, label: g.sanction.chore ? CHORES.find(x => x.key === g.sanction.chore).label : SANCTIONS[g.sanction.kind].label, at: hhmm(g.sanction.at), state: g.sanction.state })),
     rota: S.rota.map(id => (byId(S, id) || {}).name), bench: benchCount(S), tonight: tonight(S), book: S.book.length, reported: S.reported,
     after: S.player.busy && S.player.busy.kind === 'after' && !S.player.busy.chosen ? S.player.busy.id : null,
   };

@@ -222,6 +222,7 @@ function panel() {
     $('selh').textContent = `${g.name} ${g.surname}, ${g.age}`;
     $('sel').innerHTML = `<table>
       <tr><td>Stream · trait</td><td>${C.STREAMS[g.stream].label} · ${C.TRAITS[g.trait].label}</td></tr>
+      <tr><td>Duty team</td><td>${esc(gv.team || '—')}${gv.duty ? ` (${esc(House.room(gv.duty) ? House.room(gv.duty).label : gv.duty)})` : ''}</td></tr>
       <tr><td>Doing</td><td>${esc(g.state)}${gv.breach ? ': ' + C.BREACHES[gv.breach].label : ''} (${esc(House.room(g.room) ? House.room(g.room).label : g.room)})</td></tr>
       <tr><td>Markers</td><td>${gv.markers.join(', ')}</td></tr>
       <tr><td>Owes</td><td>${g.owed.map(o => `${C.BREACHES[o.key].label} (${Engine.BANDS[o.band].label}, ${o.how})`).join('; ') || '—'}</td></tr>

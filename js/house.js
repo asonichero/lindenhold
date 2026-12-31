@@ -350,10 +350,32 @@ const CORNERS = [{ x: 14.55, y: 8.5, room: 'hall' }, { x: 25.45, y: 8.5, room: '
 CORNERS.forEach(c => USES.push({ id: 'hall:corner:' + USES.length, room: 'hall', use: 'corner', x: c.x, y: c.y, pose: 'stand', facing: 'back', arms: 'head' }));
 // (straight after a spanking: facing the stairwell's walls, outside the study, so the next can come in at once)
 WALL.forEach(w => USES.push({ id: 'stairs:after:' + USES.length, room: 'stairs', use: 'after', x: w.x, y: w.y, pose: 'stand', facing: 'back', arms: 'head' }));
-// Chores: scrubbing the kitchen floor, sweeping the yard, polishing the hall.
+// The duty teams' places (TEAMS): laying and clearing the refectory, the ground-floor housework, upstairs, the laundry.
+for (const x of [3, 7, 11]) use('refectory', 'work', x, 13.8, 'stand', 'back');
+use('refectory', 'work', 6, 19.9, 'stand', 'back');
+for (const [x, y] of [[16, 10], [23, 10], [16, 21], [23, 21]]) use('hall', 'work', x, y, 'floor', 'back');
+for (const x of [29, 31]) use('bootroom', 'work', x, 21.7, 'stand', 'back');
+use('bootroom', 'work', 36.8, 22.4, 'stand', 'back');
+for (const x of [15.5, 20]) use('stairs', 'work', x, 7.2, 'stand', 'front');
+use('scullery', 'work', 1.1, 2.3, 'stand', 'back', { at: 'copper' }); for (const x of [3, 4.5]) use('scullery', 'work', x, 1.6, 'stand', 'back', { at: 'sinks' });
+use('scullery', 'work', 5.1, 4.7, 'stand', 'back', { at: 'mangle' }); use('scullery', 'work', 3.4, 7.1, 'stand', 'back', { at: 'ironing' });
+for (const y of [14, 17, 20]) use('sideyard', 'work', 2.2, y, 'stand', 'back', { at: 'line' });
+for (const x of [5, 12, 18, 33, 40]) use('yard', 'work', x, 25.5, 'stand', 'front');
+for (const x of [55, 70, 85]) use('passage', 'work', x, 9.5, 'stand', 'front');
+use('landing', 'work', 74.6, 7.2, 'stand', 'back', { at: 'press' });
+for (const [room, x] of [['bathB', 64], ['bathA', 70]]) { use(room, 'work', x + 1.3, 16.4, 'stand', 'back'); use(room, 'work', x + 3.6, 21, 'floor', 'back'); use(room, 'work', x + 3.6, 12.2, 'stand', 'back'); }
+for (const [room, x] of [['dormB', 55.5], ['dormA', 81.5]]) { use(room, 'work', x + 1.5, 15.8, 'stand', 'front'); use(room, 'work', x + 1.5, 18.4, 'stand', 'back'); use(room, 'work', x - 1.5, 22.4, 'stand', 'back'); }
+// Chores (CHORES): where each is done.
 for (const x of [3, 6, 9, 12]) use('kitchen', 'chore', x, 6.8, 'floor', 'back');
 for (const x of [5, 12, 18, 33, 40]) use('yard', 'chore', x, 25.5, 'stand', 'front');
 for (const [x, y] of [[16, 10], [23, 10], [16, 21], [23, 21]]) use('hall', 'chore', x, y, 'floor', 'back');
+for (const x of [4.6, 5.6]) use('kitchen', 'chore', x, 1.55, 'stand', 'back', { chore: 'washup' });
+for (const [room, x] of [['bathB', 64], ['bathA', 70]]) { use(room, 'chore', x + 3.6, 21, 'floor', 'back'); use(room, 'chore', x + 1.3, 12.2, 'floor', 'back'); }
+for (const x of [28, 30]) use('bootroom', 'chore', x, 20.65, 'sit', 'front', { chore: 'boots' });
+for (const [x, y] of [[2.5, 30.15], [5, 32.45], [7.5, 34.75]]) use('garden', 'chore', x, y, 'floor', 'back', { chore: 'weeding' });
+for (const x of [21, 23]) use('barn', 'chore', x, 30.5, 'stand', 'back', { chore: 'logs' });
+for (const [x, y] of [[35, 32], [40, 32.5], [44, 32]]) use('orchard', 'chore', x, y, 'stand', 'front', { chore: 'raking' });
+use('landing', 'chore', 74.6, 7.2, 'stand', 'back', { chore: 'linen' });
 // ── Where a spanking happens, room by room (Subbi's two positions): across your knee (otk: you sit, they go over your lap) and bent over
 // something (over: the scene's 'arm'), with its words for the scene. w: where you are; g: where they are. A room with neither (the passage,
 // the bathrooms, the bedrooms, the woods): the next room that has one. ──
