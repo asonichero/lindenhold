@@ -312,3 +312,35 @@ the bracelet doesn't count them out of place for the block that's ending.
 
 56 days × 4 seeds, per day: balanced 12.3 breaches (2.7 found from bracelet logs, 3.4 pings), 0.05 undisciplined,
 Standing 75.5 in the last week; leaving everything for tonight: 23.9 breaches, 1.0 undisciplined, 63.9.
+
+## Round 9: planning the day, lighter punishments, aftercare, a bench of six, solid furniture
+
+- **06:00:** you rise for the Night Steward's report in the study; the book is owed from then. The balanced bot is
+  there for it every morning (reported: 1.0) and plans from it: **lines** for the smallest things, an
+  **appointment** at the next slot with room (10:30, or 16:00–17:20, two to a slot), **extra chores** for a
+  Moderate if the slots are full, tonight for the rest. In the moment it gives a **firm word** for a Minimal and
+  **corner time** in the hall for a Light, and keeps the bench for Moderates.
+- **The bench seats six** (two benches of three), by day and at the Reckoning; nobody queues standing.
+- **Aftercare** follows every spanking. The bot gives corner time (outside the study) and a kind word, a firm one
+  for the defiant, and holds them after a Moderate or more if their Accord allows it.
+- **Furniture is solid** (a 0.5 m walking grid, A* pulled tight, about 0.6 ms a route) and used (seats, beds,
+  workbenches, the garden's beds). Corrections happen at the room's place for one (`House.STATIONS`).
+
+56 days × 4 seeds, per day (round 8 → now):
+
+| | balanced | sender | dealer | lax |
+|---|---|---|---|---|
+| Breaches | 12.3 → 14.5 | 14.6 → 14.4 | 12.9 → 13.7 | 23.9 → 22.5 |
+| Sent to wait | 7.7 → 2.6 | 11.9 → 9.8 | 0 | 0 |
+| Punishments set (balanced) | – → 4.4 (0.01 dodged) | | | |
+| Appointments (balanced) | – → 1.5 | | | |
+| Deferred at 18:00 | 0.36 → 0.38 | 0.39 → 0.38 | 0 | 0 → 0.07 |
+| Reckoning: queue / seen | 0.46 → 0.42 / 0.39 | 0.86 → 0.96 / 0.96 | 0 | 8.4 → 5.9 / 5.7 |
+| Undisciplined | 0.05 → 0.06 | 0.04 → 0.08 | 0.04 → 0.08 | 1.0 → 2.6 |
+| Standing, last week | 75.5 → 72.6 | 71.7 → 69.6 | 79 → 76.5 | 63.9 → 61.3 |
+
+- **The bench is no longer the default.** The balanced bot sends a third as many to wait, answering most small things
+  with lines, a word or corner time, and spreading the rest across the day's slots. Nothing piles up at the muster.
+- **A little less habit** (standing 72.6, from 75.5): punishments build 0.8 of a spanking's habit, and slower walks
+  round the furniture leave the grounds watched a little less. Worth watching as a lever (`TUNING.answer.sanction`).
+- **Six at the Reckoning bites the lax:** with at most six seen, more go to bed unanswered (2.6 a night).
