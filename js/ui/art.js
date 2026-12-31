@@ -6,7 +6,10 @@
 // Outdoors is one picture: the grounds, the walls and fences standing up, the trees, and the house, the scullery and the barn, each
 // its roof and its south face.
 //
-//   Art.room(id) → { bg, props: [{ c, x, y, at }], w, h, toPx(x, y) → [px, py], toM(px, py) → [x, y] }   (cached; at: the front edge, for depth)
+// The stairs are one flight, rising north: in the stairwell, treads and risers climbing up the picture and out of it at the top; on the
+// landing, the same flight dropping into the well. What hangs on a back wall (the timetable, the coat hooks) is painted on it.
+//
+//   Art.room(id) → { bg, props: [{ c, x, y, at }], w, h, toPx(x, y) → [px, py], toM(px, py) → [x, y], well? }   (cached; at: the front edge, for depth)
 //   Art.grounds() → the same, for the outdoors · Art.PXM, Art.DEP, Art.WALL
 (function (root) {
 'use strict';
@@ -62,7 +65,9 @@ def('tileR', '#9a6a52', { z: 3, outline: false, shade: 0 }); def('tileRLine', '#
 def('facade', '#d8c8a8', { z: 2, outline: false, shade: 0 }); def('facadeLine', '#bca88a', { flat: true }); def('stoneF', '#a8a090', { z: 2, outline: false, shade: 0 });
 def('chimney', '#a8604a', { z: 4 }); def('chimneyTop', '#a8604a', { z: 5, tone: 'l' });
 def('wallS', '#a8a090', { z: 4 }); def('wallSTop', '#bcb4a4', { z: 5, tone: 'l' }); def('fence', '#7a5634', { z: 4 }); def('fenceTop', '#8a6440', { z: 5, tone: 'l' }); def('picket', '#efe8dc', { z: 4 });
-def('gate', '#2e2e34', { z: 5 });
+def('gate', '#2e2e34', { z: 5 }); def('runner', '#8e4e62', { z: 6, shade: 0 }); def('riser', '#7a5236', { z: 5, outline: false, shade: 0 }); def('tread', '#b08458', { z: 5, outline: false, shade: 0 });
+def('pit', '#1e1614', { z: 1, outline: false, shade: 0 }); def('pitWall', '#4a3a30', { z: 1.1, outline: false, shade: 0 }); def('treadD', '#6a4a32', { z: 1.2, outline: false, shade: 0 }); def('riserD', '#4a3424', { z: 1.2, outline: false, shade: 0 });
+def('partition', '#c8b49a', { z: 6 }); def('partitionTop', '#dccab0', { z: 7, tone: 'l' }); def('stallFloor', '#d8d2c6', { z: 5, outline: false, shade: 0 });
 
 // ── Drawing into a piece's own buffer, in the room picture's pixels ──
 function piece(x0, y0, w, h, at, draw) {
@@ -88,14 +93,20 @@ function box(o, L, R, b, f, hp, top, front, shade = true) {
 // g: { L, R, b, f } its footprint in pixels; w, d: its size in metres; f: the item (from House.FURNITURE); rid: the room.
 const H = { bed: 0.5, table: 0.75, desk: 0.76, chair: 0.45, armchair: 0.45, bench: 0.45, shelves: 2.0, larder: 2.0, press: 1.9, wardrobe: 1.95, dresser: 1.9,
   cabinet: 1.0, cupboard: 2.0, range: 0.9, sink: 0.9, worktop: 0.9, serving: 0.9, fire: 1.1, clock: 2.0, board: 1.7, hooks: 1.7, basin: 0.85, wc: 0.42,
-  shower: 2.0, bath: 0.55, rail: 1.0, locker: 0.9, stool: 0.6, workbench: 0.9, rack: 1.8, horse: 0.7, stack: 0.6, copper: 0.9, mangle: 1.3, trough: 0.6,
+  shower: 2.0, bath: 0.55, rail: 1.0, stall: 1.9, locker: 0.9, stool: 0.6, workbench: 0.9, rack: 1.8, horse: 0.7, stack: 0.6, copper: 0.9, mangle: 1.3, trough: 0.6,
   compost: 0.9, glass: 2.3, post: 1.9, line: 1.7, tree: 0 };
 const BLANK = { white: 1 };
 function build(f, rid, toPx) {
   const k = f.kind;
-  if (k === 'rug' || k === 'flight' || k === 'well') return null;
+  if (k === 'rug' || k === 'flight' || k === 'well' || k === 'board' || k === 'hooks') return null;
   const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h), hp = U(H[k] == null ? 0.8 : H[k]), w = R - L;
-  const pad = 4, top = b - hp - (k === 'tree' ? U(4.2) : k === 'chair' || k === 'armchair' ? U(0.5) : k === 'bed' ? U(0.5) : 8);
+  const pad = 4, top = b - hp - (k === 'tree' ? U(4.2) : k === 'chair' || k === 'armchair' ? U(0.55) : k === 'bed' ? U(0.5) : 8);
+  // (a chair facing north: its back, on the near side, is in front of whoever sits in it, so it's a piece of its own)
+  if (k === 'chair' && f.face === 'back') {
+    const s = U(0.45), bk = U(0.45);
+    return [piece(L - pad, top, w + 2 * pad, fr - top + 4, fr, o => BUILD.chair(o, { L, R, b, f: fr, hp }, f, rid, 'seat')),
+      piece(L - 1, fr - s - bk - 1, w + 2, s + bk + 3, fr + 9, o => { o.rect(L, fr - s - bk, R - L, bk, M.wood); o.rect(L + 3, fr - s - bk + 3, R - L - 6, bk - 7, M.woodD); })];
+  }
   return piece(L - pad - (k === 'tree' ? U(f.w) : 0), top, w + 2 * pad + (k === 'tree' ? U(f.w) * 2 : 0), fr - top + 4, fr, o => {
     const g = { L, R, b, f: fr, hp };
     (BUILD[k] || BUILD.other)(o, g, f, rid);
@@ -105,7 +116,7 @@ const BUILD = {
   other: (o, g) => box(o, g.L, g.R, g.b, g.f, g.hp, M.woodTop, M.wood),
   bed(o, g, f, rid) {
     if (rid === 'garden') { box(o, g.L, g.R, g.b, g.f, U(0.25), M.woodDTop, M.woodD); o.rect(g.L + 2, g.b - U(0.25) + 1, g.R - g.L - 4, g.f - g.b - 2, M.soil); for (let x = g.L + 4; x < g.R - 4; x += 7) { o.ellipse(x + 2, g.b - U(0.25) + (g.f - g.b) / 2, 3, 2.5, M.leaf); o.px(x + 1, g.b - U(0.25) + (g.f - g.b) / 2 - 1, M.leaf2); } return; }
-    const hp = U(0.5), across = (g.R - g.L) > (g.f - g.b) * 1.2;   // (along the wall, or out from it)
+    const hp = U(0.5), across = f.w > f.h;   // (its head against a side wall, or against the back wall)
     const bl = [M.blanket, M.blanketR, M.blanketG][Math.floor(f.x * 7 + f.y * 3) % 3];
     box(o, g.L, g.R, g.b, g.f, hp, M.sheet, M.bedFrame);
     if (across) {
@@ -133,21 +144,37 @@ const BUILD = {
     box(o, g.L, g.R, g.b, g.f, g.hp, M.woodDTop, M.woodD);
     const dw = Math.min(18, (g.R - g.L) / 3);
     for (const x of [g.L + 3, g.R - 3 - dw]) { o.rect(x, g.f - g.hp + 4, dw, 7, M.wood); o.rect(x, g.f - g.hp + 13, dw, 7, M.wood); o.px(x + dw / 2, g.f - g.hp + 7, M.metal); o.px(x + dw / 2, g.f - g.hp + 16, M.metal); }
-    o.rect(g.L + (g.R - g.L) * 0.3, g.b - g.hp + 3, 10, 7, M.paper); o.rect(g.L + (g.R - g.L) * 0.3 + 12, g.b - g.hp + 4, 9, 6, M.paper);
-    if (f.label === 'desk') { o.rect(g.L + (g.R - g.L) * 0.62, g.b - g.hp + 2, 6, 8, M.book1); o.px(g.L + (g.R - g.L) * 0.5, g.b - g.hp + 6, M.ink); }
+    // (on top: papers, and on your desk a book and the inkwell; turned side on, laid along it)
+    const tw = g.R - g.L, td = g.f - g.b, T = g.b - g.hp;
+    if (tw >= td) { o.rect(g.L + tw * 0.25, T + 3, 10, 7, M.paper); o.rect(g.L + tw * 0.25 + 12, T + 4, 9, 6, M.paper); if (f.label === 'desk') { o.rect(g.L + tw * 0.65, T + 2, 6, 8, M.book1); o.px(g.L + tw * 0.15, T + 5, M.ink); } }
+    else { o.rect(g.L + 3, T + 4, tw - 8, 9, M.paper); o.rect(g.L + 5, T + 15, tw - 8, 8, M.paper); if (f.label === 'desk') { o.rect(g.L + 4, T + td - 12, tw - 10, 6, M.book1); o.px(g.R - 5, T + 3, M.ink); } }
   },
-  chair(o, g) {
-    const s = U(0.45), back = U(0.5);
+  // (a chair at its real size: a seat 45 cm up, a back 45 cm above it; side on, its back is the far edge, a plank seen end on)
+  chair(o, g, f, rid, only) {
+    const s = U(0.45), back = U(0.45), face = f.face || 'front', t = rid === 'refectory' || rid === 'kitchen' ? [M.oakTop, M.oak] : [M.woodTop, M.wood];
     o.rect(g.L, g.f, g.R - g.L, 2, M.floorShade);
-    o.rect(g.L + 1, g.f - s, 2, s, M.wood); o.rect(g.R - 3, g.f - s, 2, s, M.wood);
-    box(o, g.L, g.R, g.b, g.f, s, M.woodTop, null, false); o.rect(g.L, g.f - s, g.R - g.L, 3, M.wood);
-    o.rect(g.L, g.b - s - back, g.R - g.L, back, M.wood); o.rect(g.L + 3, g.b - s - back + 3, g.R - g.L - 6, back - 6, M.woodD);
+    o.rect(g.L + 1, g.f - s, 2, s, t[1]); o.rect(g.R - 3, g.f - s, 2, s, t[1]); o.rect(g.L + 2, g.b - s + 2, 2, s - 4, M.woodD); o.rect(g.R - 4, g.b - s + 2, 2, s - 4, M.woodD);
+    box(o, g.L, g.R, g.b, g.f, s, t[0], null, false); o.rect(g.L, g.f - s, g.R - g.L, 3, t[1]);
+    if (face === 'left') { o.rect(g.R - 3, g.b - s - back, 3, back + (g.f - g.b), t[1]); o.rect(g.R - 3, g.b - s - back + 4, 3, 2, M.woodD); }
+    else if (face === 'right') { o.rect(g.L, g.b - s - back, 3, back + (g.f - g.b), t[1]); o.rect(g.L, g.b - s - back + 4, 3, 2, M.woodD); }
+    else if (face === 'front') { o.rect(g.L, g.b - s - back, g.R - g.L, back, t[1]); o.rect(g.L + 3, g.b - s - back + 3, g.R - g.L - 6, back - 7, M.woodD); }
   },
-  armchair(o, g) {
-    const s = U(0.42), back = U(0.5), arm = U(0.2);
-    o.rect(g.L - 1, g.b - s - back, g.R - g.L + 2, back + 4, M.uph);
-    box(o, g.L, g.R, g.b, g.f, s, M.uphTop, M.uph); o.rect(g.L + 6, g.b - s + 2, g.R - g.L - 12, g.f - g.b - 3, M.uphC);
-    for (const x of [g.L, g.R - 6]) box(o, x, x + 6, g.b, g.f, s + arm, M.uphTop, M.uph, false);
+  // (an armchair: deep, its arms along it, its back the far edge when it's side on)
+  armchair(o, g, f) {
+    const s = U(0.42), back = U(0.5), arm = U(0.22), face = f.face || 'front';
+    o.rect(g.L, g.f, g.R - g.L, 2, M.floorShade);
+    if (face === 'front') {
+      o.rect(g.L - 1, g.b - s - back, g.R - g.L + 2, back + 4, M.uph);
+      box(o, g.L, g.R, g.b, g.f, s, M.uphTop, M.uph); o.rect(g.L + 6, g.b - s + 2, g.R - g.L - 12, g.f - g.b - 3, M.uphC);
+      for (const x of [g.L, g.R - 6]) box(o, x, x + 6, g.b, g.f, s + arm, M.uphTop, M.uph, false);
+      return;
+    }
+    const bx = face === 'left' ? g.R - 8 : g.L;
+    box(o, g.L, g.R, g.b, g.f, s, M.uphTop, M.uph);
+    box(o, g.L, g.R, g.b, g.b + 4, s + arm, M.uphTop, M.uph, false);
+    o.rect(face === 'left' ? g.L + 2 : g.L + 9, g.b - s + 2, g.R - g.L - 11, g.f - g.b - 4, M.uphC);
+    o.rect(bx, g.b - s - back, 8, back + (g.f - g.b) + 2, M.uph); o.rect(bx + 2, g.b - s - back + 3, 4, back + (g.f - g.b) - 6, M.uphC);
+    box(o, g.L, g.R, g.f - 4, g.f, s + arm, M.uphTop, M.uph, false);
   },
   bench(o, g, f, rid) {
     const s = U(0.45), t = rid === 'stairs' || rid === 'bootroom' ? [M.woodDTop, M.woodD] : [M.oakTop, M.oak];
@@ -211,11 +238,11 @@ const BUILD = {
     const fr = g.f - g.hp, cx = (g.L + g.R) / 2; o.ellipse(cx, fr + 10, 7, 7, M.face); o.line(cx, fr + 10, cx, fr + 5, M.ink); o.line(cx, fr + 10, cx + 3, fr + 11, M.ink);
     o.rect(cx - 3, fr + 24, 6, 20, M.shelfBack); o.ellipse(cx, fr + 40, 3, 3, M.metal);
   },
-  board(o, g) {
+  boardOld(o, g) {
     o.rect(g.L, g.b - g.hp, g.R - g.L, U(1.0), M.cork);
     for (let x = g.L + 4; x < g.R - 10; x += 12) for (let y = g.b - g.hp + 4; y < g.b - g.hp + U(1.0) - 10; y += 10) o.rect(x, y, 9, 8, M.paper);
   },
-  hooks(o, g) {
+  hooksOld(o, g) {
     o.rect(g.L, g.b - g.hp, g.R - g.L, 3, M.woodD);
     for (let x = g.L + 3, i = 0; x < g.R - 8; x += 11, i++) o.rect(x, g.b - g.hp + 2, 9, U(0.9), [M.coat1, M.coat2, M.coat3][i % 3]);
   },
@@ -225,10 +252,23 @@ const BUILD = {
     box(o, g.L + 1, g.R - 1, g.b, g.f, g.hp, M.porcelainTop, null, false); o.rect(g.L + 1, g.f - g.hp, g.R - g.L - 2, 5, M.porcelain);
     o.ellipse(cx, g.b - g.hp + (g.f - g.b) / 2, (g.R - g.L) / 2 - 4, 2, M.water); o.rect(cx - 1, g.b - g.hp - 4, 2, 4, M.chrome);
   },
+  // (a WC at its real size: the bowl 42 cm up, its cistern against the wall behind)
   wc(o, g) {
-    const cx = (g.L + g.R) / 2;
-    o.rect(g.L + 2, g.b - U(0.8), g.R - g.L - 4, U(0.8) - U(0.42) + 4, M.porcelain);
-    box(o, g.L + 3, g.R - 3, g.b + 4, g.f, U(0.42), M.porcelainTop, M.porcelain); o.ellipse(cx, g.b + 4 - U(0.42) + (g.f - g.b - 4) / 2, (g.R - g.L) / 2 - 6, 2, M.water);
+    const cx = (g.L + g.R) / 2, cis = U(0.8);
+    o.rect(g.L, g.f, g.R - g.L, 2, M.floorShade);
+    box(o, g.L - 1, g.R + 1, g.b, g.b + 5, cis, M.porcelainTop, M.porcelain, false); o.rect(cx - 1, g.b - cis + 1, 3, 1, M.chrome);
+    o.rect(cx - 3, g.f - U(0.42) + 3, 6, U(0.42) - 3, M.porcelain);
+    o.ellipse(cx, g.b + 5 - U(0.42) + (g.f - g.b - 5) / 2, (g.R - g.L) / 2, (g.f - g.b - 5) / 2 + 1, M.porcelainTop); o.ellipse(cx, g.b + 5 - U(0.42) + (g.f - g.b - 5) / 2, (g.R - g.L) / 2 - 2, (g.f - g.b - 5) / 2 - 1, M.water);
+  },
+  // (a WC stall: partitions 1.9 m high, a door in its front; from above, the WC in it)
+  stall(o, g) {
+    const hp = g.hp, cx = (g.L + g.R) / 2, top = g.b - hp;
+    o.rect(g.L, g.f, g.R - g.L, 2, M.floorShade);
+    o.rect(g.L + 2, top + 2, g.R - g.L - 4, g.f - g.b - 2, M.stallFloor);
+    o.rect(cx - 4, top + 2, 8, 4, M.porcelain); o.ellipse(cx, top + 9, 4, 3, M.porcelainTop); o.ellipse(cx, top + 9, 2, 1.5, M.water);
+    o.rect(g.L, top, 3, g.f - g.b, M.partitionTop); o.rect(g.R - 3, top, 3, g.f - g.b, M.partitionTop);
+    o.rect(g.L, g.f - hp, g.R - g.L, hp, M.partition); o.rect(g.L, g.f - hp, g.R - g.L, 2, M.partitionTop);
+    o.rect(g.L + 3, g.f - hp + 5, g.R - g.L - 6, hp - 11, M.oak); o.rect(g.R - 8, g.f - hp / 2, 2, 3, M.chrome); o.rect(g.R - 9, g.f - hp + 9, 4, 2, M.ring);
   },
   shower(o, g) {
     box(o, g.L, g.R, g.b, g.f, U(0.08), M.porcelainTop, M.porcelain);
@@ -277,6 +317,21 @@ const BUILD = {
     for (let x = g.L; x <= g.R; x += 12) o.rect(x, g.b - hp - ridge, 1, g.f - g.b + ridge + hp, M.white);
     o.rect(g.L, g.f - hp, g.R - g.L, 1, M.white); o.rect(g.L, g.b - hp - ridge + (g.f - g.b + ridge) / 2, g.R - g.L, 1, M.white);
     for (let x = g.L + 4; x < g.R - 4; x += 9) o.ellipse(x, g.f - 6, 3, 4, M.leaf);
+  },
+  // (the flight, rising north up the picture: a riser, then a tread, sixteen times, a runner up the middle; a stringer each side; on the
+  // open side, the handrail on its balusters)
+  flight(o, g, f) {
+    const n = 16, rp = (g.hp / n), dp = (g.f - g.b) / n;
+    let y = g.f;
+    for (let k = 0; k < n; k++) {
+      o.rect(g.L, y - rp, g.R - g.L, rp + 1, M.riser); y -= rp;
+      o.rect(g.L, y - dp, g.R - g.L, dp, M.tread); o.rect(g.L, y - 1, g.R - g.L, 1, M.oakTop); y -= dp;
+    }
+    const m = Math.round((g.R - g.L) * 0.22); o.rect(g.L + m, y, g.R - g.L - 2 * m, g.f - y, M.runner);
+    for (let k = 0, yy = g.f; k < n; k++) { yy -= rp; o.rect(g.L + m, yy, g.R - g.L - 2 * m, 1, M.rugBorder); yy -= dp; }
+    o.rect(g.L - 2, y, 3, g.f - y, M.woodD); o.rect(g.R - 1, y, 3, g.f - y, M.woodD);
+    for (let k = 0, yy = g.f; k <= n; k += 2) { o.rect(g.R + 1, yy - U(0.9), 2, U(0.9), M.oak); yy -= 2 * (rp + dp); }
+    o.rect(g.R, y - U(0.9), 4, g.f - y, M.woodD); o.rect(g.R, g.f - U(1.0), 5, U(1.0), M.woodD); o.rect(g.R - 1, g.f - U(1.0) - 3, 7, 4, M.oakTop);
   },
   post(o, g) { o.rect(g.L, g.f - g.hp, Math.max(3, g.R - g.L), g.hp, M.wood); },
   line(o, g) {
@@ -346,14 +401,21 @@ function room(id) {
     P.rect(L, b, R - L, fr - b, c); P.rect(L + 3, b + 2, R - L - 6, 2, M.rugBorder); P.rect(L + 3, fr - 4, R - L - 6, 2, M.rugBorder); P.rect(L + 3, b + 2, 2, fr - b - 4, M.rugBorder); P.rect(R - 5, b + 2, 2, fr - b - 4, M.rugBorder);
     for (let x = L + 10; x < R - 8; x += 8) for (let y = b + 8; y < fr - 6; y += 6) P.px(x + ((y / 6) % 2) * 4, y, M.rugDot);
   }
-  // (the stairs: the flights, tread by tread, and the well's balustrade on the landing)
-  for (const f of House.FURNITURE[id] || []) if (f.kind === 'flight' || f.kind === 'well') {
-    const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h);
-    if (f.kind === 'well') { P.rect(L, b, R - L, fr - b, M.dark); continue; }
-    const along = (R - L) > (fr - b) * 1.6;
-    P.rect(L, b, R - L, fr - b, M.oak);
-    if (along) for (let x = L; x < R; x += 7) { P.rect(x, b, 1, fr - b, M.woodD); P.rect(x + 1, b, 2, fr - b, M.oakTop); }
-    else for (let y = b; y < fr; y += 4) { P.rect(L, y, R - L, 1, M.woodD); P.rect(L, y + 1, R - L, 1, M.oakTop); }
+  // (the well on the landing: the flight dropping away into it, tread by tread, until the floor in front hides it)
+  let well = null;
+  for (const f of House.FURNITURE[id] || []) if (f.kind === 'well') {
+    const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h), Fl = House.FLIGHT, [fL] = toPx(Fl.x + House.UP_X, 0), [fR] = toPx(Fl.x + House.UP_X + Fl.w, 0);
+    well = { L, R, b, f: fr };
+    P.rect(L, b, R - L, fr - b, M.pit); P.rect(L, b, R - L, U(1.2), M.pitWall);
+    const n = Fl.treads, rp = U(Fl.rise) / n, dp = (toPx(0, Fl.bottom)[1] - toPx(0, Fl.top)[1]) / n, clip = [0, 0, w, fr];
+    for (let k = 0, y = toPx(0, Fl.top)[1]; k < n && y < fr; k++) { P.rect(fL, y, fR - fL, dp, M.treadD, { clip }); y += dp; P.rect(fL, y, fR - fL, rp, M.riserD, { clip }); y += rp; }
+    P.rect(L, b, 2, fr - b, M.pitWall); P.rect(R - 2, b, 2, fr - b, M.pitWall);
+  }
+  // (what hangs on the back wall: the timetable, the coat hooks)
+  for (const f of House.FURNITURE[id] || []) if ((f.kind === 'board' || f.kind === 'hooks') && Math.abs(f.y - r.y) < 0.2) {
+    const [L] = toPx(f.x, 0), [R] = toPx(f.x + f.w, 0);
+    if (f.kind === 'board') { P.rect(L, WALL - U(1.75), R - L, U(1.0), M.cork); for (let x = L + 3; x < R - 7; x += 10) for (let y = WALL - U(1.75) + 3; y < WALL - U(0.75) - 8; y += 9) P.rect(x, y, 8, 7, M.paper); P.rect(L + 4, WALL - U(1.75) + 3, 8, 3, M.book1); }
+    else { P.rect(L, WALL - U(1.7), R - L, 3, M.woodD); for (let x = L + 3, i = 0; x < R - 8; x += 11, i++) P.rect(x, WALL - U(1.7) + 2, 9, U(0.95), [M.coat1, M.coat2, M.coat3][i % 3]); }
   }
   // the side and front walls: a trim, as Subbi's
   P.rect(0, 0, PAD, h, M.trim); P.rect(w - PAD, 0, PAD, h, M.trim); P.rect(0, h - PAD, w, PAD, M.trim);
@@ -378,8 +440,14 @@ function room(id) {
   const props = [];
   for (const f of House.FURNITURE[id] || []) { const p = build(f, id, toPx); if (p) props.push(p); }
   if (id === 'stairs') for (const bch of House.BENCHES) props.push(build({ kind: 'bench', x: bch.x, y: bch.y, w: bch.w, h: bch.h }, 'stairs', toPx));
-  if (id === 'landing') for (const f of House.FURNITURE.landing.filter(f => f.kind === 'well')) { const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h); props.push(piece(L - 2, fr - U(0.95) - 4, R - L + 4, U(0.95) + 8, fr, o => { o.rect(L, fr - U(0.95), R - L, 3, M.woodD); for (let x = L + 2; x < R - 2; x += 5) o.rect(x, fr - U(0.95) + 3, 2, U(0.95) - 3, M.oak); })); }
-  const out = { bg: Pix.toCanvas(Pix.render(P, mats), w, h), props, w, h, toPx, toM };
+  // (the flight, in the stairwell; on the landing, the balustrade round the well, open at the head of the stairs)
+  if (id === 'stairs') { const Fl = House.FLIGHT, [L, b] = toPx(Fl.x, Fl.top), [R, fr] = toPx(Fl.x + Fl.w, Fl.bottom), hp = U(Fl.rise); props.push(piece(L - 3, b - hp - U(1.0) - 2, R - L + 10, fr - b + hp + U(1.0) + 6, fr, o => BUILD.flight(o, { L, R, b, f: fr, hp }))); }
+  if (well) { const { L, R, b, f: fr } = well, hh = U(0.95); props.push(piece(L - 3, b - hh - 3, R - L + 6, fr - b + hh + 6, fr + 1, o => {
+    for (const x of [L - 1, R - 2]) { o.rect(x, b - hh, 3, fr - b, M.woodD); o.rect(x, fr - hh, 3, hh, M.woodD); }
+    o.rect(L - 1, fr - hh, R - L + 2, 3, M.woodD); for (let x = L + 3; x < R - 3; x += 5) o.rect(x, fr - hh + 3, 2, hh - 3, M.oak);
+    for (let y = b + 6; y < fr - 2; y += 8) { o.rect(L - 1, y - hh, 3, hh, M.oak); o.rect(R - 2, y - hh, 3, hh, M.oak); }
+  })); }
+  const out = { bg: Pix.toCanvas(Pix.render(P, mats), w, h), props: props.flat(), w, h, toPx, toM, well };
   roomCache.set(id, out); return out;
 }
 
@@ -396,9 +464,27 @@ function grounds() {
   const outdoor = fl.filter(r => r.kind !== 'in' && r.id !== 'barn');
   for (const r of outdoor) { const [L, b] = toPx(r.x, r.y), [R, f] = toPx(r.x + r.w, r.y + r.h); paintFloor(P, floorOf(r.id), Math.round(L), Math.round(b), Math.round(R - L), Math.round(f - b), r.id.length * 13); }
   const props = [];
-  for (const r of outdoor) for (const f of House.FURNITURE[r.id] || []) { const p = build(f, r.id, toPx); if (p) props.push(p); }
+  for (const r of outdoor) for (const f of House.FURNITURE[r.id] || []) { const p = build(f, r.id, toPx); if (p) props.push(...[p].flat()); }
   // the walls and fences, standing up
+  const bn0 = House.room('barn'), onBarn = (x, y) => (x === bn0.x || x === bn0.x + bn0.w) && y >= bn0.y && y <= bn0.y + bn0.h || (y === bn0.y || y === bn0.y + bn0.h) && x >= bn0.x && x <= bn0.x + bn0.w;
+  const gates = House.DOORS.filter(d => d[0] === 'yard' && d[1] === 'garden');
+  const runs = [];
   for (const bd of House.BOUNDS) {
+    if (bd.kind === 'stone' && onBarn(bd.x1, bd.y1) && onBarn(bd.x2, bd.y2)) continue;     // (the barn's own walls: the building)
+    // (the picket fence, in two runs either side of its gate)
+    if (bd.kind === 'picket') { let x0 = Math.min(bd.x1, bd.x2); for (const g of gates.filter(g => Math.abs(g[3] - bd.y1) < 0.1).sort((a, b) => a[2] - b[2])) { runs.push(Object.assign({}, bd, { x1: x0, x2: g[2] - 0.5 })); x0 = g[2] + 0.5; } runs.push(Object.assign({}, bd, { x1: x0, x2: Math.max(bd.x1, bd.x2) })); continue; }
+    runs.push(bd);
+  }
+  // (the garden gate: its two posts, capped, and the gate stood half open into the garden, its pickets apart)
+  for (const g of gates) {
+    const [hx, hy] = toPx(g[2] - 0.5, g[3]), [ex, ey] = toPx(g[2] + 0.02, g[3] + 0.5), [px2] = toPx(g[2] + 0.5, g[3]), hp = U(0.95);
+    props.push(piece(hx - 4, hy - hp - 8, px2 - hx + 10, ey - hy + hp + 12, ey + 1, o => {
+      for (const x of [hx - 2, px2 - 1]) { o.rect(x, hy - hp - 4, 4, hp + 4, M.picket); o.rect(x - 1, hy - hp - 6, 6, 3, M.picket); }
+      for (let i = 0; i < 5; i++) { const t = (i + 0.7) / 5.4, x = hx + 1 + (ex - hx) * t, y = hy + (ey - hy) * t; o.rect(x, y - hp + 6, 2, hp - 6, M.picket); }
+      for (const dy of [hp - 9, 10]) o.line(hx + 1, hy - dy, ex, ey - dy, M.rope);
+    }));
+  }
+  for (const bd of runs) {
     const hm = bd.kind === 'stone' ? 2.0 : bd.kind === 'fence' ? 1.8 : 0.9, hp = U(hm);
     const [x1, y1] = toPx(Math.min(bd.x1, bd.x2), Math.min(bd.y1, bd.y2)), [x2, y2] = toPx(Math.max(bd.x1, bd.x2), Math.max(bd.y1, bd.y2));
     const along = Math.abs(x2 - x1) > Math.abs(y2 - y1), t = bd.kind === 'picket' ? 3 : 8;
@@ -427,7 +513,7 @@ function grounds() {
       o.rect(L, f - 4, R - L, 4, M.trim);
       // windows, upstairs and down, clear of the doors
       if (kind === 'house') for (let x = L + 30; x < R - 40; x += 70) {
-        for (const wy of [f - hp + 18, f - 64]) if (wy === f - hp + 18 || !doorsAt.some(dx => Math.abs(dx - x - 14) < 40)) { o.rect(x, wy, 28, 34, M.frame); o.rect(x + 3, wy + 3, 22, 28, M.glass); o.rect(x + 13, wy + 3, 2, 28, M.frame); o.rect(x + 3, wy + 16, 22, 2, M.frame); }
+        for (const wy of [f - 58]) if (!doorsAt.some(dx => Math.abs(dx - x - 14) < 40)) { o.rect(x, wy, 28, 34, M.frame); o.rect(x + 3, wy + 3, 22, 28, M.glass); o.rect(x + 13, wy + 3, 2, 28, M.frame); o.rect(x + 3, wy + 16, 22, 2, M.frame); }
       }
       if (kind === 'barn') for (const x of [L + 40, R - 70]) { o.rect(x, f - 70, 26, 22, M.woodD); o.rect(x + 3, f - 67, 20, 16, M.dark); }
       for (const dx of doorsAt) { o.rect(dx - X(0.7) - 3, f - 66, X(1.4) + 6, 66, M.doorFrame); o.rect(dx - X(0.7), f - 63, X(1.4), 63, M.wood); o.rect(dx - X(0.7) + 4, f - 58, X(1.4) - 8, 22, M.woodD); o.px(dx + X(0.5), f - 32, M.metal); }
@@ -436,10 +522,10 @@ function grounds() {
   const house = fl.filter(r => r.kind === 'in' && r.id !== 'scullery');
   const hx0 = Math.min(...house.map(r => r.x)), hx1 = Math.max(...house.map(r => r.x + r.w)), hy1 = Math.max(...house.map(r => r.y + r.h));
   const houseDoors = House.DOORS.filter(d => (House.room(d[0]).kind === 'in') !== (House.room(d[1]).kind === 'in') && Math.abs(d[3] - hy1) < 0.4).map(d => toPx(d[2], 0)[0]);
-  props.push(building(hx0, 0, hx1, hy1, 5.0, M.slate, M.slateLine, M.facade, houseDoors, 'house'));
-  const sc = House.room('scullery'); props.push(building(sc.x, sc.y, sc.x + sc.w, sc.y + sc.h, 2.7, M.slate, M.slateLine, M.facade, [toPx(3, 0)[0]], 'scullery'));
-  const bn = House.room('barn'); props.push(building(bn.x, bn.y, bn.x + bn.w, bn.y + bn.h, 2.4, M.tileR, M.tileRLine, M.stoneF, [], 'barn'));
-  props.forEach(p => { p.building = p.h > 200; });
+  props.push(building(hx0, 0, hx1, hy1, 2.1, M.slate, M.slateLine, M.facade, houseDoors, 'house'));
+  const sc = House.room('scullery'); props.push(building(sc.x, sc.y, sc.x + sc.w, sc.y + sc.h, 2.1, M.slate, M.slateLine, M.facade, [toPx(3, 0)[0]], 'scullery'));
+  const bn = House.room('barn'); props.push(building(bn.x, bn.y, bn.x + bn.w, bn.y + bn.h, 2.1, M.tileR, M.tileRLine, M.stoneF, [], 'barn'));
+  props.forEach(p => { p.building = p.h > 110; });   // (the buildings and the glasshouse: seen through when you're behind them)
   groundsCache = { bg: Pix.toCanvas(Pix.render(P, mats), w, h), props, w, h, toPx, toM };
   return groundsCache;
 }

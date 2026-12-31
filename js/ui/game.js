@@ -10,9 +10,9 @@ const $ = id => document.getElementById(id);
 // (map.html: the house and grounds to walk round, and nobody in them: no sim, no clock, no tablet)
 const WALK = document.body.classList.contains('walk');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-// ── The view: Subbi's 3/4 view (js/ui/art.js), 3 cm a pixel across and upright, 5 cm into the room: as wide as 16 m, as tall as your
-// study, drawn at 1:1 and scaled up whole ──
-const ART = window.Art, CW = 544, CH = ART.room('study').h;
+// ── The view: Subbi's 3/4 view (js/ui/art.js), 3 cm a pixel across and upright, 5 cm into the room: your study, whole, drawn at 1:1 and
+// scaled up whole (a bigger room scrolls as you cross it, a smaller one sits in the dark) ──
+const ART = window.Art, CW = ART.room('study').w, CH = ART.room('study').h;
 const cv = $('view'), ctx = cv.getContext('2d');
 cv.width = CW; cv.height = CH; ctx.imageSmoothingEnabled = false;
 let S, A, speed = 1, held = false, keys = {}, live = null, last = performance.now(), frame = 0, zoom = 2;
@@ -35,24 +35,55 @@ const sees = (P, e) => e && e.room && (indoor(P.room) ? e.room === P.room : !ind
 const floorOf = id => ART.floorOf(id);
 const INK = '#2a1a1e';
 
-// ── Figures: Subbi's room sprites, at 1:1 ──
+// ── Figures: Subbi's room sprites, at 1:1, walking as Subbi's do: a step every 14 cm of floor, facing the way they're mostly going (away
+// up the picture, else towards you), mirrored when they're going left; sat side on in profile. On the stairs, lifted as high as they've
+// climbed (or, on the landing, sunk into the well, and hidden by the floor in front of it). ──
 const sprites = new Map();
-function sprite(look, body, pose, facing, f, arms) {
-  const k = JSON.stringify([look, body, pose, facing, f, arms]);
-  if (!sprites.has(k)) { const s = Avatar.draw(look, { body, pose, facing, frame: f, arms }); sprites.set(k, { c: Pix.toCanvas(s.data, s.w, s.h), ax: s.ax, ay: s.ay }); if (sprites.size > 600) sprites.delete(sprites.keys().next().value); }
+function sprite(look, body, pose, facing, f, arms, flip) {
+  const k = JSON.stringify([look, body, pose, facing, f, arms, flip ? 1 : 0]);
+  if (!sprites.has(k)) { const s = Avatar.draw(look, { body, pose, facing, frame: f, arms, flip: !!flip }); sprites.set(k, { c: Pix.toCanvas(s.data, s.w, s.h), ax: s.ax, ay: s.ay }); if (sprites.size > 800) sprites.delete(sprites.keys().next().value); }
   return sprites.get(k);
 }
+const gaits = new Map();
+function gait(key, e) {
+  let G = gaits.get(key);
+  if (!G) { G = { x: e.x, y: e.y, d: 0, hx: 1, dir: 'down' }; gaits.set(key, G); }
+  const dx = e.x - G.x, dy = e.y - G.y, d = Math.hypot(dx, dy); G.x = e.x; G.y = e.y;
+  if (d > 0.0005 && d < 2.5) {
+    G.d += d; const sx = dx * ART.PXM, sy = dy * ART.DEP;
+    G.dir = Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? 'right' : 'left') : sy > 0 ? 'down' : 'up';
+    if (Math.abs(sx) > 0.05) G.hx = sx > 0 ? 1 : -1;
+  }
+  return G;
+}
+// (how they're drawn: walking, or as they are, which way they face)
+function stance(key, e, moving, pose, facing, arms) {
+  const G = gait(key, e);
+  if (moving) return { pose: 'walk', facing: G.dir === 'up' ? 'back' : 'front', flip: G.hx < 0, frame: Math.floor(G.d / 0.14) % 4 };
+  if (facing === 'left' || facing === 'right') return { pose, facing: pose === 'sit' ? 'side' : 'front', flip: facing === 'left', frame: 0, arms };
+  return { pose, facing: facing || 'front', flip: G.hx < 0, frame: 0, arms };
+}
+// (where they come in the drawing order: by where they stand; sat or lying, after what they're on; climbing, after the flight)
+function atOf(e, pose) {
+  let at = pic.toPx(e.x, e.y)[1] + 0.5;
+  if (pose === 'sit' || pose === 'lie') {   // (on something: drawn after it, whatever stands in front of them)
+    const on = (House.FURNITURE[e.room] || []).concat(e.room === 'stairs' ? House.BENCHES : []).find(f => f.kind !== 'rug' && e.x > f.x - 0.1 && e.x < f.x + f.w + 0.1 && e.y > f.y - 0.1 && e.y < f.y + f.h + 0.1);
+    at = Math.max(at + 6, on ? pic.toPx(e.x, on.y + on.h)[1] + 1 + (e.y - on.y) * 0.01 : 0);
+  }
+  return at + (House.stairLift(e.x, e.y, e.room) > 0 ? 1e4 : 0);
+}
 const SX = 1;      // (Subbi's room sprites at their own size, pixel for pixel, in a room drawn at Subbi's scale)
-function figure(look, body, x, y, o = {}) {
-  const [qx, qy] = pic.toPx(x, y), px = Math.round(qx - cam.x), py = Math.round(qy - cam.y);
+function figure(look, body, e, o = {}) {
+  const [qx, qy] = pic.toPx(e.x, e.y), lift = Math.round(House.stairLift(e.x, e.y, e.room) * ART.PXM), px = Math.round(qx - cam.x), py = Math.round(qy - cam.y) - lift;
+  ctx.save();
+  if (lift < 0 && pic.well) { const W = pic.well; ctx.beginPath(); ctx.rect(W.L - cam.x, -1e3, W.R - W.L, W.f - cam.y + 1e3); ctx.clip(); }
   if (o.pose === 'lie' || o.pose === 'over') {
     const sp = sprite(look, body, 'stand', 'front', 0), w = sp.c.width * SX, h = sp.c.height * SX;
-    ctx.save(); ctx.translate(px, py); ctx.rotate(o.pose === 'lie' ? -Math.PI / 2 : Math.PI / 2.4); ctx.drawImage(sp.c, -w / 2, -h / 2, w, h); ctx.restore();
+    ctx.translate(px, py - 6); ctx.rotate(o.pose === 'lie' ? -Math.PI / 2 : Math.PI / 2.4); ctx.drawImage(sp.c, -w / 2, -h / 2, w, h); ctx.restore();
     return { px, py, top: py - w / 2 };
   }
-  const sp = sprite(look, body, o.pose || 'stand', o.facing || 'front', o.frame || 0, o.arms), w = sp.c.width * SX, h = sp.c.height * SX;
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(px, py, 12, 4, 0, 0, 7); ctx.fill();
-  ctx.save(); if (o.flip) { ctx.translate(px, 0); ctx.scale(-1, 1); ctx.translate(-px, 0); }
+  const sp = sprite(look, body, o.pose || 'stand', o.facing || 'front', o.frame || 0, o.arms, o.flip), w = sp.c.width * SX, h = sp.c.height * SX;
+  if (!lift) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(px, py, 9, 3, 0, 0, 7); ctx.fill(); }
   ctx.drawImage(sp.c, Math.round(px - sp.ax * SX), Math.round(py - sp.ay * SX), Math.round(w), Math.round(h)); ctx.restore();
   return { px, py, top: py - sp.ay * SX };
 }
@@ -63,10 +94,10 @@ function label(text, x, y, col = '#fbf3e4', bg = 'rgba(36,24,32,0.7)') {
 const MOOD = { calm: '#8ab8d8', restless: '#d8c87a', mischievous: '#e8963a', defiant: '#e0505a', contrite: '#b89ae0' };
 const WAITC = { green: '#6aa05a', amber: '#e8b84a', red: '#c8443a' };
 function drawGuest(v, g) {
-  const moving = g.path.length > 0, f = moving ? Math.floor(frame / 8) % 4 : 0, dx = moving ? g.path[0].x - g.x : 0, B = S.player.busy;
+  const moving = g.path.length > 0, B = S.player.busy;
   // (in the conversation, and while you decide, they stand at your desk: across it comes later)
   const pz = B && B.id === g.id && B.kind && !moving ? { pose: 'stand', facing: 'back' } : v.pose || { pose: 'stand' };
-  const { px, py, top } = figure(g.look, g.body, g.x, g.y, { pose: pz.pose, frame: f, arms: pz.arms, facing: moving ? (g.path[0].y < g.y ? 'back' : 'front') : pz.facing || 'front', flip: dx < -0.01 });
+  const { px, py, top } = figure(g.look, g.body, g, stance(g.id, g, moving, pz.pose === 'walk' ? 'stand' : pz.pose, pz.facing, pz.arms));
   if (v.wait) {
     const fr = Math.min(1, v.wait.mins / v.wait.of), y = top - 7;
     ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(px, y, 5, 0, 7); ctx.stroke();
@@ -82,9 +113,9 @@ function drawGuest(v, g) {
   }
   label(g.name, px, py + 10, '#fbf3e4', 'rgba(36,24,32,0.55)');
 }
-function drawStaff(look, body, e, name, col, pose) {
+function drawStaff(look, body, e, name, col, pose, facing) {
   const mv = e.path && e.path.length > 0;
-  const { px, py } = figure(look, body, e.x, e.y, { pose: mv ? 'walk' : pose || 'stand', frame: mv ? Math.floor(frame / 6) % 4 : 0, facing: mv && e.path[0].y < e.y ? 'back' : 'front', flip: mv && e.path[0].x < e.x });
+  const { px, py } = figure(look, body, e, stance(name, e, mv, pose || 'stand', facing));
   label(name, px, py + 10, col, 'rgba(36,24,32,0.7)');
 }
 
@@ -95,23 +126,24 @@ function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, CH);
   const inside = indoor(P.room);
   ctx.drawImage(pic.bg, -cam.x, -cam.y);
+  ctx.save(); ctx.beginPath(); ctx.rect(-cam.x, -cam.y, pic.w, pic.h); ctx.clip();
   // The furniture and whoever's here, back to front (by where each stands on the floor); a building you're behind, seen through.
   const people = [], [ppx, ppy] = pic.toPx(P.x, P.y);
   for (const p of pic.props) people.push({ at: p.at, f: () => {
     const behind = !inside && p.building && ppy < p.at && ppy > p.y && ppx > p.x && ppx < p.x + p.w;
     if (behind) ctx.globalAlpha = 0.4; ctx.drawImage(p.c, p.x - cam.x, p.y - cam.y); ctx.globalAlpha = 1;
   } });
-  const atOf = e => pic.toPx(e.x, e.y)[1];
-  for (const g of S.guests) if (g.present && vs[g.id] && sees(P, g)) people.push({ at: atOf(g), f: () => drawGuest(vs[g.id], g) });
+
+  for (const g of S.guests) if (g.present && vs[g.id] && sees(P, g)) people.push({ at: atOf(g, vs[g.id].pose && vs[g.id].pose.pose), f: () => drawGuest(vs[g.id], g) });
   const K = S.cook; if (!K.away && sees(P, K)) people.push({ at: atOf(K), f: () => drawStaff(COOK_LOOK, 'f', K, K.who === 'relief' ? 'Relief cook' : 'Cook', '#e8d8a0') });
-  const St = S.steward; if (sees(P, St)) people.push({ at: atOf(St), f: () => drawStaff(NIGHT_STEWARD_LOOK, 'f', St, St.on ? 'Night Steward' + (St.asleep ? ' (asleep)' : '') : 'Night Steward (off)', '#9ab0e8', St.asleep ? 'lie' : null) });
-  if (S.deputy.on && sees(P, S.deputy)) people.push({ at: atOf(S.deputy), f: () => drawStaff(DEPUTY_LOOK, 'm', S.deputy, 'Deputy', '#d8a0c0', S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null) });
-  if (P.who === 'warden') people.push({ at: ppy + 0.5, f: () => {
-    const mv = P.path.length > 0, pp = v.player.pose;
-    const { px, py } = figure(WARDEN_LOOK, 'm', P.x, P.y, { pose: mv ? 'walk' : pp.pose === 'lie' || pp.pose === 'sit' ? pp.pose : 'stand', frame: mv ? Math.floor(frame / 6) % 4 : 0, facing: mv && P.path[0].y < P.y ? 'back' : 'front', flip: mv && P.path[0].x < P.x });
-    ctx.strokeStyle = '#e8b84a'; ctx.beginPath(); ctx.ellipse(px, py, 14, 5, 0, 0, 7); ctx.stroke();
-  } });
+  const St = S.steward; if (sees(P, St)) people.push({ at: atOf(St, St.asleep ? 'lie' : null), f: () => drawStaff(NIGHT_STEWARD_LOOK, 'f', St, St.on ? 'Night Steward' + (St.asleep ? ' (asleep)' : '') : 'Night Steward (off)', '#9ab0e8', St.asleep ? 'lie' : null) });
+  if (S.deputy.on && sees(P, S.deputy)) people.push({ at: atOf(S.deputy, S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null), f: () => drawStaff(DEPUTY_LOOK, 'm', S.deputy, 'Deputy', '#d8a0c0', S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null, 'left') });
+  if (P.who === 'warden') { const pp = v.player.pose, pose = pp.pose === 'lie' || pp.pose === 'sit' ? pp.pose : 'stand'; people.push({ at: atOf(P, P.path.length ? null : pose), f: () => {
+    const { px, py } = figure(WARDEN_LOOK, 'm', P, stance('warden', P, P.path.length > 0, pose, pp.facing));
+    ctx.strokeStyle = '#e8b84a'; ctx.beginPath(); ctx.ellipse(px, py, 11, 4, 0, 0, 7); ctx.stroke();
+  } }); }
   people.sort((a, b) => a.at - b.at).forEach(p => p.f());
+  ctx.restore();
   // (the doorways' signs: where each goes)
   for (const d of doorsOf(P.room)) { const [qx, qy] = signAt(d), x = qx - cam.x, y = qy - cam.y; if (x > -20 && x < CW + 20 && y > -10 && y < CH + 10) label('› ' + d.label, Math.max(30, Math.min(CW - 30, x)), Math.max(10, Math.min(CH - 4, y + 3)), '#3a2228', '#f2e2c4'); }
   // Night: lamplight indoors, dark outdoors.

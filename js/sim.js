@@ -100,7 +100,7 @@ function useFor(S, g, room, kind, r, chore) {
 }
 const bedOf = g => Object.assign({}, House.useById[g.bed]);
 function placeFor(S, g, b, r) {
-  if (b.kind === 'muster') { const i = S.guests.filter(x => x.present).indexOf(g); const h = House.room('hall'); return { x: h.x + 1.5 + (i % 6) * 1.8, y: h.y + 4 + Math.floor(i / 6) * 2.5, room: 'hall' }; }
+  if (b.kind === 'muster') { const i = S.guests.filter(x => x.present).indexOf(g); const h = House.room('hall'); return { x: h.x + 1.5 + (i % 6) * 1.0, y: h.y + 4 + Math.floor(i / 6) * 2.0, room: 'hall' }; }
   if (b.kind === 'meal') return useFor(S, g, 'refectory', 'meal', r);
   if (b.kind === 'work') { g.duty = dutyRoom(S, g, b); return useFor(S, g, g.duty, 'work', r); }
   if (b.kind === 'wake') return g.rotaToday ? useFor(S, g, 'kitchen', 'work', r) : r.chance(0.5) ? House.spot(House.BATH_OF[g.home], r) : bedOf(g);
@@ -137,13 +137,14 @@ function playerPose(S) {
   const P = S.player; if (P.path.length) return { pose: 'walk' };
   if (P.asleep) return { pose: 'lie' };
   if (P.goal && P.goal.pose && Math.hypot(P.x - P.goal.x, P.y - P.goal.y) < 0.1) return { pose: P.goal.pose, facing: P.goal.facing };
+  if (!P.path.length && P.room === 'study' && Math.hypot(P.x - House.SUITE.x, P.y - House.SUITE.y) < 0.1) return { pose: 'sit', facing: House.SUITE.facing };   // (at your desk)
   return { pose: 'stand' };
 }
 // How they're standing (or sitting, lying, kneeling): what they're using, once they're there.
 function poseOf(g) {
   if (g.path.length) return { pose: 'walk' };
   if (g.state === 'correcting' && g.goal && g.goal.room) return { pose: 'over', facing: 'front' };
-  if (g.state === 'waiting' && g.seat < House.BENCH.length) return { pose: 'sit', facing: 'front' };
+  if (g.state === 'waiting' && g.seat < House.BENCH.length) return { pose: 'sit', facing: 'left' };
   if (g.goal && g.goal.pose && Math.hypot(g.x - g.goal.x, g.y - g.goal.y) < 0.1) return { pose: g.goal.pose, facing: g.goal.facing, arms: g.goal.arms };
   return { pose: 'stand' };
 }

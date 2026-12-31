@@ -57,18 +57,15 @@ function drawPlan() {
   }
   ctx.fillStyle = '#c8b8a0'; ctx.font = 'bold 11px system-ui'; ctx.fillText('GROUND FLOOR', 0, -0.9 * PX); ctx.fillText('UPSTAIRS', (House.UP_X + House.HX) * PX, -0.9 * PX);
   for (const [a, b, x, y, wide] of House.DOORS) { if ((a === 'stairs' && b === 'landing') || wide > 2) continue; ctx.fillStyle = '#e8b84a'; ctx.fillRect(x * PX - 4, y * PX - 4, 8, 8); }
-  // The stairs: a wide first flight rising to the back wall, then a narrower second along it; upstairs, the well they rise through.
+  // The stairs: one flight rising north in the stairwell; upstairs, the well it rises through.
   const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1 * PX, y1 * PX); ctx.lineTo(x2 * PX, y2 * PX); ctx.stroke(); };
-  for (const ox of [House.HX, House.UP_X + House.HX]) {
-    ctx.strokeStyle = ox > House.HX ? 'rgba(200,184,160,0.45)' : '#c8b8a0'; ctx.lineWidth = 1;
-    for (let k = 0; k <= 4; k++) line(ox + 14.1, 2.5 + k * 0.85, ox + 18.7, 2.5 + k * 0.85);   // first flight (treads across it)
-    line(ox + 18.7, 2.5, ox + 18.7, 5.9);
-    for (let k = 0; k <= 4; k++) line(ox + 18.7 + k * 0.82, 0.1, ox + 18.7 + k * 0.82, 2.5); // second flight
-    line(ox + 14.1, 2.5, ox + 22, 2.5);
+  const Fl = House.FLIGHT;
+  for (const ox of [0, House.UP_X]) {
+    ctx.strokeStyle = ox ? 'rgba(200,184,160,0.45)' : '#c8b8a0'; ctx.lineWidth = 1;
+    for (let k = 0; k <= Fl.treads; k++) { const y = Fl.top + (Fl.bottom - Fl.top) * k / Fl.treads; line(ox + Fl.x, y, ox + Fl.x + Fl.w, y); }
+    line(ox + Fl.x, Fl.top, ox + Fl.x, Fl.bottom); line(ox + Fl.x + Fl.w, Fl.top, ox + Fl.x + Fl.w, Fl.bottom);
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect((House.UP_X + House.HX + 14) * PX + 2, 2, 8 * PX, 6 * PX);
-  ctx.fillStyle = 'rgba(242,226,196,0.55)'; ctx.font = '10px system-ui'; ctx.fillText('(stairwell)', (House.UP_X + House.HX + 15) * PX, 5 * PX);
-  ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; line(House.STAIR_FOOT.x, House.STAIR_FOOT.y, 22 + House.HX, 1.3); line(22 + House.HX, 1.3, House.STAIR_HEAD.x, House.STAIR_HEAD.y); ctx.setLineDash([]);
+  ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; line(House.STAIR_FOOT.x, House.STAIR_FOOT.y, House.STAIR_FOOT.x, Fl.top); ctx.setLineDash([]);
   // The grounds' walls and fences: stone (the garden's west and south, the barn), the garden's picket fence, the high wooden fence.
   for (const b of House.BOUNDS) {
     ctx.save(); ctx.strokeStyle = b.kind === 'stone' ? '#9a9a92' : b.kind === 'picket' ? '#e8e0d0' : '#7a5a34'; ctx.lineWidth = b.kind === 'stone' ? 5 : b.kind === 'fence' ? 4 : 2;

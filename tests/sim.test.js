@@ -224,7 +224,7 @@ test('everyone walks round the furniture and through doors only: no route crosse
     const a = House.spot(r.pick(rooms), r), b = k % 3 ? House.spot(r.pick(rooms), r) : r.pick(House.USES);
     let p = a; const rt = House.route(a, b);
     for (const [j, q] of rt.entries()) {
-      if (!q.stair && !(b.id && j === rt.length - 1)) {   // (but the last step onto a seat or a bed)
+      if (!q.stair && !q.flight && !p.flight && !(b.id && j === rt.length - 1)) {   // (but the last step onto a seat or a bed, and the flight itself)
         const n = Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 0.2);
         for (let i = 1; i < n; i++) { const x = p.x + (q.x - p.x) * i / n, y = p.y + (q.y - p.y) * i / n; assert.ok(House.isOpen(x, y), `${a.room}→${b.room} through (${x.toFixed(1)}, ${y.toFixed(1)})`); }
       }
@@ -254,7 +254,7 @@ test('lines: what they owe goes to them, served at a reading table in their next
   assert.ok(A.sanction(g.id, 'lines'));
   assert.strictEqual(g.owed.length, 0);
   assert.strictEqual(Sim.hhmm(g.sanction.at), '10:30');
-  at(S, 3.95);                                    // 10:57 (a walk from their duty)
+  at(S, 4.1);                                     // 11:06 (a walk from their duty)
   assert.strictEqual(g.state, 'sanction'); assert.strictEqual(g.room, 'library');
   assert.strictEqual(Sim.poseOf(g).pose, 'sit');
   at(S, 4.5);
@@ -377,6 +377,7 @@ test('an appointment begins with a conversation at your desk, then your decision
   const S = Sim.create({ seed: 6 }), A = Sim.api(S);
   at(S, 2);                                                 // 09:00
   const [g, h] = S.guests.filter(x => x.state === 'routine' && !x.breach);
+  S.appts = [];                                             // (the 10:30 slot to themselves)
   for (const x of [g, h]) { x.owed.push({ key: 'idling', band: 2, how: 'act', t: S.t }); assert.ok(A.appoint(x.id, 10.5 * H)); }
   at(S, 3.85);                                              // 10:51: both on the bench
   const P = S.player; Object.assign(P, House.SUITE, { path: [] });
