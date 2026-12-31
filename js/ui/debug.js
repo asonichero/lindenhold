@@ -207,6 +207,23 @@ function panel() {
       $('afterGo').onclick = () => { A.after(g.id, [...AF.querySelectorAll('input:checked')].map(i => i.value)); AF.hidden = true; AF.dataset.id = ''; };
     }
   } else if (!v.after) { AF.hidden = true; AF.dataset.id = ''; }
+  // After an appointment's conversation: your decision.
+  const DC = $('decide');
+  if (v.decide && !$('auto').checked) {
+    const d = v.decide;
+    if (DC.dataset.id !== d.id) {
+      DC.dataset.id = d.id; DC.hidden = false;
+      const opts = [['spank', 'A spanking']].concat(['word', 'corner', 'lines', 'chore', 'early'].map(k => [k, C.SANCTIONS[k].label]));
+      DC.innerHTML = `<b>${esc(d.name)}, at your desk</b><div class="dim">${d.owed.map(o => `${esc(o.label)} (${Engine.BANDS[o.band].label}, ${esc(o.how)})`).join('; ')}. Needs ${Engine.BANDS[d.band].label}; the house's usual: ${d.usual === 'spank' ? 'a spanking' : esc(C.SANCTIONS[d.usual].label.toLowerCase())}.</div>`
+        + opts.map(([k, l]) => `<button type="button" data-k="${k}" title="${k === 'spank' ? '' : esc(C.SANCTIONS[k].blurb)}">${esc(l)}</button>`).join(' ');
+      for (const b of DC.querySelectorAll('button')) b.onclick = () => {
+        const g = S.guests.find(x => x.id === d.id); DC.hidden = true; DC.dataset.id = '';
+        if (b.dataset.k === 'spank') S.player.busy.live = $('live').checked && !!Spank;
+        A.decide(d.id, b.dataset.k);
+        if (S.player.busy && !S.player.busy.kind && S.player.busy.until == null && g) scene(g);
+      };
+    }
+  } else if (!v.decide) { DC.hidden = true; DC.dataset.id = ''; }
   const pings = v.phone.length ? v.phone.map(p => `<div class="${p.still ? 'still' : 'gone'}">${Sim.hhmm(p.t)} ${esc(p.name)}: ${esc(p.where)}${p.still ? '' : ' (back now)'}</div>`).join('') : '<i>No pings.</i>';
   const live = v.track.map(t => `<span class="trk${t.ok ? '' : ' off'}" title="${t.log ? t.log + ' in the log' : ''}">${esc(t.name)}: ${esc(t.where)}${t.log ? ' •' + t.log : ''}</span>`).join(' ');
   $('phone').innerHTML = (S.player.asleep ? `<i>Asleep. The Night Steward has the app: ${esc(v.steward.doing)}.</i>` : pings) + `<div class="live">${live}</div>`;
@@ -276,7 +293,11 @@ function correct(id, how) {
   const g = S.guests.find(x => x.id === id); if (!g) return;
   const isLive = $('live').checked && !$('auto').checked && Spank;
   const ok = how === 'here' ? A.here(id, { live: isLive }) : A.serve(id, { live: isLive });
-  if (!ok || !isLive) return;
+  if (!ok || !isLive || !S.player.busy || S.player.busy.kind) return;   // (an appointment starts with a conversation: the scene comes after)
+  scene(g);
+}
+function scene(g) {
+  const id = g.id;
   live = id;
   const c = S.player.busy.c, st = Sim.view(S).player.station;
   Spank.open({ look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, profile: g.profile, rel: Guests.rel(g), marks: {},

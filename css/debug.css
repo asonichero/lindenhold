@@ -52,5 +52,8 @@ body.debug { overflow: auto; color: #f2e2c4; font-family: ui-sans-serif, system-
 #log div.check { color: #f0c46a; }
 #after { background: #fbf3e4; color: #3a2228; border-radius: 6px; padding: 6px 8px; margin: 6px 0; font-size: 12px; }
 #after label { margin-right: 6px; white-space: nowrap; }
+#decide { background: #fbf3e4; color: #3a2228; border-radius: 6px; padding: 6px 8px; margin: 6px 0; font-size: 12px; }
+#decide .dim { color: #6a5258; margin: 3px 0 5px; }
+#decide button { margin: 2px 2px 0 0; }
 #dayplan { font-size: 12px; }
 .dim { opacity: 0.6; }

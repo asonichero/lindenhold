@@ -35,6 +35,11 @@ function make(policy = 'balanced', o = {}) {
       const k = policy === 'balanced' ? ['corner', 'kind'].concat(g.stats.defiance > 0.5 ? ['firm'] : [], band >= 2 && g.accord.held ? ['held'] : []) : ['kind'];
       A.after(g.id, k); return;
     }
+    // After an appointment's conversation: the balanced way (the house's usual); the others always spank, but for the lax, who sets lines.
+    if (P.busy && P.busy.kind === 'decide') {
+      const g = Sim.byId(S, P.busy.id); st.lastBand = (Sim.caseOf(g) || {}).band || 0;
+      A.decide(g.id, policy === 'balanced' ? Sim.decideFor(S, g) : policy === 'lax' ? 'lines' : 'spank'); return;
+    }
     if (P.busy || P.asleep || P.who === 'away' || P.lunch) return;
     const T = Sim.turnsOf(S);
     // 06:00: the Night Steward's report in your study, then the day planned from the book; at the muster by 07:00.

@@ -48,23 +48,39 @@ measure.
   2.5×, cooling over about a fortnight. So week 3, not week 1, is the busiest. The median wait *W* (§8) grows with
   the house, by 5 minutes a guest past 8, so patience grows with it. When one moves on or leaves, a new arrival takes the
   bed, so the cast never grows.
-- **No one corrects but you.** By day every correction is yours, so the game is about your time: what you answer
-  on the spot, who you send to wait, and who you tell to see you tonight.
-- **The Night Steward.** On duty from lights out to the morning muster, so you sleep through the night (exceptions
-  may come later, where they fit the world). They never correct. Their night:
-  - **22:05, locking up** the ground floor, the boot room's outer door included;
-  - **22:30, a look in** on anyone corrected at the Reckoning: a word, a glass of water, the last of the aftercare;
-  - **rounds** of the passage and both dorms at 23:30, 01:30, 03:30 and 05:00;
-  - between times, **in their room with the bracelet app**, going wherever a ping points, following the bracelet as
-    it moves;
-  - **06:00, the report** in your study: **the book**, what they heard or found, for you to answer. You rise at
-    06:00 for it (in bed at 22:00, you can afford to), which leaves you **an hour to plan the day's discipline**
-    before the muster. If you're not in the study by 06:20 they leave the book on your desk; it's owed either way,
-    but only from when it's handed over;
-  - **06:20, the breakfast rota** (two guests, in turn) woken, and in the kitchen from 06:30: a timed duty, so the
-    bracelet counts them late like any other;
-  - **06:30, waking the house** (washing and dressing until the 07:00 muster), then **cooking breakfast** with the
-    rota until 07:30, when they go off duty.
+- **Staff, and your week.** Running a house like this alone, every waking hour for eight weeks, isn't believable, so the
+  house keeps a small staff (six, two of them living in besides you), bound by confidentiality, and you have a weekend.
+  Only you and the Deputy ever correct anyone; the rest see, and send.
+
+  | | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+  |---|---|---|---|---|---|---|---|
+  | **You** (live in) | 06:00–22:00 | 06:00–22:00 | 06:00–22:00 | 06:00–22:00 | off | off | 16:00–22:00 |
+  | **Deputy Warden** (lives out) | | | | | 08:00–22:00 | 08:00–22:00 | 08:00–16:00 |
+  | **Cook-housekeeper** (lives in) | 06:00–20:00 | 06:00–20:00 | 06:00–20:00 | 06:00–20:00 | | | |
+  | **Relief cook** (lives out) | | | | | 06:00–20:00 | 06:00–20:00 | 06:00–20:00 |
+  | **Night Steward A** (sleep-in) | night | night | night | | | | night |
+  | **Night Steward B** (sleep-in) | | | | night | night | night | |
+
+  - **The Deputy Warden** comes and goes by the iron gate in the west wall, lunches 12:30–13:30 at the top table, and
+    hands over to you at 16:00 on Sunday: who's been answered, who's still owed, what's appointed. They're a little
+    less exact than you (a band out now and then). **Your days off** can be **skipped** (the Deputy walks the house
+    and the clock runs on to Sunday afternoon) or **roamed**: you walk the house and deal with things where they are,
+    and the Deputy holds your study, so the bench, appointments and the Reckoning are theirs.
+  - **The cook** (the relief cook Friday to Sunday) works 06:00–20:00 with a break 14:00–16:00. They wake the
+    breakfast rota at 06:20 and the house at 06:30 (an hour later on Sunday), cook breakfast with the rota, keep the
+    refectory at meals and the kitchen and scullery through the duties. Anyone they catch, they **send to see you**
+    at the next slot, or tonight. Their break leaves the kitchen unwatched on weekday afternoons.
+  - **The Night Steward** is a sleep-in, on from 19:00 (by the bench while you finish dinner and see the evening
+    through) until the morning. They never correct. Their night:
+    - **22:05, locking up** the ground floor, the scullery and the boot room's outer door included;
+    - **22:30, a look in** on anyone corrected that evening: a word, a glass of water, the last of the aftercare;
+    - **23:30, a round** of the passage and both dorms; then **asleep on call** in their room until **05:30**: the
+      bracelet app wakes them, a few minutes slow, and they hear much less;
+    - **05:30, a last round**; **06:00, the report** in your study on your working mornings (**the book**, what they
+      heard or found, for you to answer; left on your desk at 06:20 if you're not there). That leaves you **an hour
+      to plan the day's discipline** before the muster. On your days off they take the muster and give the book to
+      the Deputy at 08:00.
+    - A goes off at 07:00; B, whose nights run into your days off, at 08:00.
 
   They hear someone up after lights out well from the same room or next door (80%), less from the same floor (35%),
   hardly from downstairs (8%). Guests feel safer with them downstairs or in their room, and less safe with them on
@@ -104,10 +120,17 @@ Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable 
   standing. The places facing the stairwell's walls are for **corner time straight after a spanking**, outside the
   study, so the next can come in at once. Below: the refectory, the hall and a long library. No door from the
   refectory to the yard: the way out is through the hall, or the boot room.
+- **The scullery and laundry:** single-storey, off the kitchen's west end, with a door out to the **side yard**: the
+  copper and sinks, the mangle, the drying rack, the ironing table and the linen shelves. The house stands 6 m in from
+  the west wall, so the side yard runs down its west side to the yard, with the washing line. In the west wall, by the
+  scullery, an **iron gate**: the day staff's way in and out (the Deputy, the relief cook), locked, so for guests it's
+  just wall. The woods come up beside the library and boot room, as far as anyone strays (in the 3D view they go on,
+  as scenery).
 - **The boot room** at the back of the library, in from the yard: boot bench, coat hooks and the downstairs WCs
   (two, with basins), for the day and the outdoor duties.
 - **Upstairs:** the landing at the head of the stairs, over the stairwell; **your bedroom** with its en-suite over
-  the study; the **Night Steward's room** with its en-suite over the kitchen. A passage runs across the house, and
+  the study; over the kitchen, the **Night Steward's room** (the two of them, on alternate nights) and the **cook's
+  room**, with an en-suite each between them. A passage runs across the house, and
   off it are the **West and East dorms** (six beds each) with **a bathroom for each dorm** between them (two
   showers, two WCs, three basins and a bath, for six). Guests may use their own dorm's bathroom in quiet hours and
   at night without the bracelet pinging.
@@ -150,15 +173,30 @@ Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable 
 
 | Time | Block | Notes |
 |---|---|---|
-| 07:00 | Muster | You wake; the Night Steward's book and overnight evidence; you post the day's focus rule |
-| 08:00–12:30 | Morning blocks and free periods | Your bench takes those told to go and wait |
+| 06:00–07:00 | You rise | The Night Steward's report in your study; planning the day (your working days) |
+| 07:00 | Muster | Beds inspected; the book if you haven't had it |
+| 08:00–10:30 | Morning duties | The week's teams (below). Your bench takes those told to go and wait |
+| 10:30–12:30 | The break, then personal time | Lines and chores are served here; the 10:30 slot |
 | 12:30–13:30 | **Lunch** | **The bench empties and everyone waiting eats too**. Waits reset after lunch; arrival order is kept |
-| 13:30–18:00 | Afternoon blocks and free periods | |
+| 13:30–15:30 | Afternoon duties | Four and a half hours of duty a day in all |
+| 15:30–18:00 | Free time | Slots at 16:00–17:20 |
 | 18:00–19:00 | **Dinner** | **Everyone still waiting is deferred.** Anyone owed a correction gets only this hour for dinner |
 | 19:00–20:00 | Dinner ends for the rest | **The deferred and everyone told "see me tonight" go to the bench at 19:00** and wait. Nobody is seen yet |
 | 20:00–22:00 | **The Reckoning** | Your suite, your order, full hearings and aftercare |
 | 22:00 | Lights out | Anyone not yet seen goes **undisciplined** (§8) |
 | 22:00–07:00 | Night | You sleep. The Night Steward hears noise and answers bracelet pings, and notes it for the morning |
+
+**Sunday** is quieter: a lie-in (rising 07:30), the muster at 08:00 and brunch until 09:30, one light duty until 11:00
+(the kitchen team clears brunch, everyone else sees to their own dorm), free time to 17:00, cold supper 17:00–18:30
+(anyone owed has the first hour, then the bench from 18:00), and an early Reckoning from 18:30. Your slots are
+16:00, 16:20 and 16:40, after the handover. Saturday's night runs on into Sunday's lie-in.
+
+**The duty rota** is posted on the hall board on Sunday evening and moves everyone on a team each Monday, so all try
+everything and a sloucher can't settle somewhere easy. Seven teams, filled in this order at twelve guests: kitchen (2,
+with the cook), refectory (1, laying, clearing, sweeping), housework downstairs (2: hall, stairs, library, boot room),
+housework upstairs (2: both bathrooms, the passage, the dorms, the landing and linen press), laundry (1: the scullery
+and the washing line), garden (2) and grounds and workshop (2: orchard, yard, barn). A team with several rooms works
+them in turn. Upstairs and the grounds are unwatched, so they're the places to check on.
 
 ### How long things take
 
@@ -267,8 +305,11 @@ or worse wants the bench), and build a little less habit than a spanking (0.8 of
 - **Corner time:** now, **in a corner of the hall**, 10 minutes for a Minimal, 20 for a Light.
 - **Lines:** 100 or 200 at a reading table in the library, in **their next free time** (the break at 10:30, or
   free time at 16:00), 30 or 60 minutes. Fair for a Minimal or a Light.
-- **Extra chores:** scrubbing the kitchen floor, sweeping the yard or polishing the hall, in their free time, 30 or
-  60 minutes. Fair for a Light or a Moderate.
+- **Extra chores** (`CHORES`), in their free time, 30 or 60 minutes. Fair for a Light or a Moderate: a light one for a
+  Light (washing up after supper, polishing everyone's boots, cleaning the windows, sweeping the yard, weeding the
+  paths, raking the orchard, sorting the linen press), a hard one for a Moderate (scrubbing the kitchen floor or a
+  bathroom, polishing the hall floor, beating the rugs, chopping and stacking logs). Those out of sight (a bathroom,
+  the barn, the linen press) are easier to dodge.
 - **Early to bed:** in bed at 20:30. Fair for a Light.
 
 What they owe goes to it, and it's judged when it's done. They may not go: the bracelet expects them there, pings
@@ -279,8 +320,14 @@ early-morning duty, gated (confined to the house), a report to their sponsor.
 ### See me at…
 
 An appointment: to the bench at a time today, two to a slot (**10:30, the break; 16:00, 16:20, 16:40, 17:00,
-17:20**, free time), or tonight. With the 06:00 report this is how a day is planned, rather than everyone sent to
-the bench at the muster.
+17:20**, free time; on Sunday 16:00–16:40), or tonight. With the 06:00 report this is how a day is planned, rather
+than everyone sent to the bench at the muster. The cook makes appointments too, for anyone they catch.
+
+**An appointment begins with a conversation.** They stand at your desk; you go over what they did and hear them out
+(a few minutes, longer for something bigger), and someone carrying something you didn't see may own up to it. Then
+you **decide**: a spanking, or a firm word, corner time, lines, extra chores or early to bed. Left three minutes
+without a decision, the house's usual: a firm word for a Minimal, corner time or lines for a Light, extra chores for
+a Moderate from someone taking it to heart (else a spanking), and a spanking for anything Firm or worse.
 
 ### Go and wait
 

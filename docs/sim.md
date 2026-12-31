@@ -344,3 +344,30 @@ Standing 75.5 in the last week; leaving everything for tonight: 23.9 breaches, 1
 - **A little less habit** (standing 72.6, from 75.5): punishments build 0.8 of a spanking's habit, and slower walks
   round the furniture leave the grounds watched a little less. Worth watching as a lever (`TUNING.answer.sanction`).
 - **Six at the Reckoning bites the lax:** with at most six seen, more go to bed unanswered (2.6 a night).
+
+## Round 10: staff, the week, duty teams and appointment conversations
+
+What changed: the house moved for the scullery and side yard; you work Monday to Thursday and Sunday from 16:00, with
+the Deputy Warden (a band out 30% of the time) on Friday, Saturday and Sunday daytime; a cook and relief cook who send
+anyone they catch to the next slot; sleep-in Night Stewards; a quieter Sunday; weekly duty teams at 4½ hours a day;
+twelve extra chores; and appointments that open with a conversation and a decision.
+
+56 days × 4 seeds, balanced, per day (round 9 → now):
+
+| | balanced |
+|---|---|
+| Breaches | 14.5 → 14.4 |
+| Sent by the cook | – → 2.4 |
+| Seen by the Deputy | – → 0.95 |
+| Appointments / conversations | 1.5 → 2.6 / 2.1 |
+| Punishments set | 4.4 → 5.1 |
+| Undisciplined | 0.06 → 0.08 |
+| Fair / under / over | 8.1 / 0.17 / 0.14 |
+| Standing, last week | 72.6 → 69.4 |
+| Trust at the end | 0.97 |
+
+- **Two days off cost about three points of standing.** The Deputy is less exact and the house is thinner on watch
+  at the weekend; trust holds. A lever if it bites: `STAFF.deputySlip`.
+- **The cook is a second pair of eyes** in the kitchen, scullery and refectory, and fills the afternoon slots.
+- **Appointments mostly end in something other than a spanking** for a Light, and in a spanking for a Moderate from
+  anyone defiant, which is the usual the bot plays.

@@ -372,3 +372,25 @@ test('extra chores: a hard one for a Moderate, a light one for a Light, done whe
   const ch = C.CHORES.find(x => x.key === g.sanction.chore);
   assert.ok(ch && ch.hard, 'a hard chore');
 });
+
+test('an appointment begins with a conversation at your desk, then your decision: a spanking, or another consequence', () => {
+  const S = Sim.create({ seed: 6 }), A = Sim.api(S);
+  at(S, 2);                                                 // 09:00
+  const [g, h] = S.guests.filter(x => x.state === 'routine' && !x.breach);
+  for (const x of [g, h]) { x.owed.push({ key: 'idling', band: 2, how: 'act', t: S.t }); assert.ok(A.appoint(x.id, 10.5 * H)); }
+  at(S, 3.85);                                              // 10:51: both on the bench
+  const P = S.player; Object.assign(P, House.SUITE, { path: [] });
+  const on = S.queues.warden.slice();
+  assert.ok(on.includes(g.id) && on.includes(h.id), 'both at the bench for 10:30');
+  assert.ok(A.serve(g.id));
+  assert.strictEqual(P.busy.kind, 'hearing');
+  while (P.busy && P.busy.kind === 'hearing') Sim.step(S, 10);
+  assert.strictEqual(P.busy.kind, 'decide');
+  assert.ok(A.decide(g.id, 'chore'));
+  assert.ok(g.sanction && g.sanction.kind === 'chore', 'extra chores set');
+  assert.ok(A.serve(h.id));
+  while (P.busy && P.busy.kind === 'hearing') Sim.step(S, 10);
+  assert.ok(A.decide(h.id, 'spank'));
+  assert.strictEqual(h.state, 'correcting');
+  assert.ok(S.log.some(l => l.kind === 'hearing'));
+});
