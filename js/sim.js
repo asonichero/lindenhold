@@ -41,9 +41,9 @@ const EVIDENCE = { kitchen: 0.5, bounds: 0.35, skipping: 0.6, noise: 0.5, idling
 function create(o = {}) {
   const seed = o.seed == null ? 1 : o.seed, rng = Engine.Rng.create(seed);
   const S = { seed, grow: o.grow !== false, rng: rng.state, t: CLOCK.dayStart, day: 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [],
-    guests: [], player: { x: 20, y: 20, room: 'hall', path: [], busy: null, sightAt: 0, asleep: false },
+    guests: [], player: { x: 26, y: 20, room: 'hall', path: [], busy: null, sightAt: 0, asleep: false },
     queues: { warden: [] }, ledger: [], deferred: [], phone: [], phase: null, intake: 0, book: [], appts: [], rota: [], rotaNext: 0, reported: true,
-    steward: { on: false, x: 55, y: 4, room: 'stewardRoom', path: [], plan: [], task: null, answer: null, doing: 'asleep (off duty by day)' } };
+    steward: { on: false, x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom', path: [], plan: [], task: null, answer: null, doing: 'asleep (off duty by day)' } };
   const r = rngOf(S);
   for (const g of Guests.house(r, o.guests || INTAKE.start, INTAKE.minEach, INTAKE.referred)) S.guests.push(wrap(S, g, r));
   S.rng = r.state;
@@ -795,8 +795,8 @@ function stewardStep(S, dt, r) {
     if (St.task && St.task.stay && St.stop >= 0 && !St.path.length) return;   // (at the range until 07:30)
     if (!St.task || St.path.length || S.t < St.dwellUntil) return;
     St.stop++;
-    if (St.stop >= St.task.stops.length) { St.task = null; St.doing = 'in their room, with the app'; St.goal = { x: 55, y: 4, room: 'stewardRoom' }; St.path = House.route(St, St.goal); return; }
-    const room = St.task.stops[St.stop].room, p = room === 'study' ? Object.assign({}, House.SUITE_GUEST) : room === 'kitchen' && St.task.stay ? { x: 1.9, y: 1.75, room } : House.spot(room, r); St.goal = p; St.path = House.route(St, p); St.dwellUntil = S.t + House.dist(St, St.path) / ST_WALK() + NIGHT.dwell;
+    if (St.stop >= St.task.stops.length) { St.task = null; St.doing = 'in their room, with the app'; St.goal = { x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom' }; St.path = House.route(St, St.goal); return; }
+    const room = St.task.stops[St.stop].room, p = room === 'study' ? Object.assign({}, House.SUITE_GUEST) : room === 'kitchen' && St.task.stay ? { x: 1.9 + House.HX, y: 1.75, room } : House.spot(room, r); St.goal = p; St.path = House.route(St, p); St.dwellUntil = S.t + House.dist(St, St.path) / ST_WALK() + NIGHT.dwell;
   }
   // Anyone they see in the act.
   for (const g of S.guests) if (g.present && g.breach && !g.breach.hidden && !g.breach.seen && House.sees(St, g)) nightFinds(S, g, g.breach, 'found');
@@ -892,7 +892,7 @@ function rise(S, r) {
 }
 // 07:30: breakfast on, the Night Steward goes off duty.
 function offDuty(S, r) {
-  Object.assign(S.steward, { on: false, task: null, answer: null, path: [], x: 55, y: 4, room: 'stewardRoom', doing: 'asleep (off duty by day)' });
+  Object.assign(S.steward, { on: false, task: null, answer: null, path: [], x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom', doing: 'asleep (off duty by day)' });
 }
 // 07:00: last night found out, the day's figures kept, departures, and the morning muster.
 function morning(S, r) {

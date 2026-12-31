@@ -6,7 +6,7 @@
 (function () {
 'use strict';
 const { Sim, Bot, House, Content: C, Engine, Avatar, Pix, Spank, Guests } = window;
-const PX = 12, OY = 2.5, W = 91 * PX, H = (40 + OY) * PX;   // OY: room above the plan for the figures along its top edge
+const PX = 12, OY = 2.5, W = 106 * PX, H = (40 + OY) * PX;   // OY: room above the plan for the figures along its top edge
 const $ = id => document.getElementById(id);
 const cv = $('plan'), ctx = cv.getContext('2d');
 cv.width = W; cv.height = H;
@@ -53,20 +53,20 @@ function drawPlan() {
     ctx.strokeRect(r.x * PX + 1, r.y * PX + 1, r.w * PX - 2, r.h * PX - 2);
     ctx.fillStyle = 'rgba(242,226,196,0.55)'; ctx.font = '11px system-ui'; ctx.fillText(r.label, r.x * PX + 5, r.y * PX + 13);
   }
-  ctx.fillStyle = '#c8b8a0'; ctx.font = 'bold 11px system-ui'; ctx.fillText('GROUND FLOOR', 0, -0.9 * PX); ctx.fillText('UPSTAIRS', House.UP_X * PX, -0.9 * PX);
+  ctx.fillStyle = '#c8b8a0'; ctx.font = 'bold 11px system-ui'; ctx.fillText('GROUND FLOOR', 0, -0.9 * PX); ctx.fillText('UPSTAIRS', (House.UP_X + House.HX) * PX, -0.9 * PX);
   for (const [a, b, x, y, wide] of House.DOORS) { if ((a === 'stairs' && b === 'landing') || wide > 2) continue; ctx.fillStyle = '#e8b84a'; ctx.fillRect(x * PX - 4, y * PX - 4, 8, 8); }
   // The stairs: a wide first flight rising to the back wall, then a narrower second along it; upstairs, the well they rise through.
   const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1 * PX, y1 * PX); ctx.lineTo(x2 * PX, y2 * PX); ctx.stroke(); };
-  for (const ox of [0, House.UP_X]) {
-    ctx.strokeStyle = ox ? 'rgba(200,184,160,0.45)' : '#c8b8a0'; ctx.lineWidth = 1;
+  for (const ox of [House.HX, House.UP_X + House.HX]) {
+    ctx.strokeStyle = ox > House.HX ? 'rgba(200,184,160,0.45)' : '#c8b8a0'; ctx.lineWidth = 1;
     for (let k = 0; k <= 4; k++) line(ox + 14.1, 2.5 + k * 0.85, ox + 18.7, 2.5 + k * 0.85);   // first flight (treads across it)
     line(ox + 18.7, 2.5, ox + 18.7, 5.9);
     for (let k = 0; k <= 4; k++) line(ox + 18.7 + k * 0.82, 0.1, ox + 18.7 + k * 0.82, 2.5); // second flight
     line(ox + 14.1, 2.5, ox + 22, 2.5);
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect((House.UP_X + 14) * PX + 2, 2, 8 * PX, 6 * PX);
-  ctx.fillStyle = 'rgba(242,226,196,0.55)'; ctx.font = '10px system-ui'; ctx.fillText('(stairwell)', (House.UP_X + 15) * PX, 5 * PX);
-  ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; line(House.STAIR_FOOT.x, House.STAIR_FOOT.y, 22, 1.3); line(22, 1.3, House.STAIR_HEAD.x, House.STAIR_HEAD.y); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect((House.UP_X + House.HX + 14) * PX + 2, 2, 8 * PX, 6 * PX);
+  ctx.fillStyle = 'rgba(242,226,196,0.55)'; ctx.font = '10px system-ui'; ctx.fillText('(stairwell)', (House.UP_X + House.HX + 15) * PX, 5 * PX);
+  ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; line(House.STAIR_FOOT.x, House.STAIR_FOOT.y, 22 + House.HX, 1.3); line(22 + House.HX, 1.3, House.STAIR_HEAD.x, House.STAIR_HEAD.y); ctx.setLineDash([]);
   // The grounds' walls and fences: stone (the garden's west and south, the barn), the garden's picket fence, the high wooden fence.
   for (const b of House.BOUNDS) {
     ctx.save(); ctx.strokeStyle = b.kind === 'stone' ? '#9a9a92' : b.kind === 'picket' ? '#e8e0d0' : '#7a5a34'; ctx.lineWidth = b.kind === 'stone' ? 5 : b.kind === 'fence' ? 4 : 2;
@@ -74,6 +74,7 @@ function drawPlan() {
     line(b.x1, b.y1, b.x2, b.y2); ctx.restore();
   }
   for (const d of House.DOORS) if (d[5] && d[5].gate) { ctx.fillStyle = '#c8443a'; ctx.fillRect(d[2] * PX - 3, d[3] * PX - 6, 6, 12); ctx.fillStyle = 'rgba(242,226,196,0.75)'; ctx.font = '8px system-ui'; ctx.fillText('gate, bolted inside', d[2] * PX + 5, d[3] * PX + 12); }
+  { const g = House.IRON_GATE; ctx.fillStyle = '#3a3a44'; ctx.fillRect(g.x * PX - 9, g.y * PX - 7, 6, 14); ctx.fillStyle = 'rgba(242,226,196,0.75)'; ctx.font = '8px system-ui'; ctx.fillText('iron gate (staff)', g.x * PX + 2, g.y * PX + 16); }
   // The furniture.
   drawFurniture();
   // The benches, either side of the study door.

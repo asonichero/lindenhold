@@ -40,7 +40,7 @@ function make(policy = 'balanced', o = {}) {
     if (tod >= MORNING.rise && tod < 7 * H) {
       if (!S.reported && tod < MORNING.rota) { if (P.room !== 'study' && !P.path.length) A.goTo(House.SUITE); return; }
       for (const g of S.guests) if (g.present && g.owed.length && g.state === 'routine' && !g.sanction && !S.ledger.includes(g.id) && !S.appts.some(a => a.id === g.id)) plan(S, A, g, false);
-      if (tod > 6 * H + 45 * M && P.room !== 'hall' && !P.path.length) A.goTo({ x: 20, y: 13, room: 'hall' });
+      if (tod > 6 * H + 45 * M && P.room !== 'hall' && !P.path.length) A.goTo({ x: 26, y: 13, room: 'hall' });
       return;
     }
     const reck = tod >= 20 * H && tod < 22 * H;
