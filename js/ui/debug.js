@@ -226,7 +226,7 @@ function panel() {
   } else if (!v.decide) { DC.hidden = true; DC.dataset.id = ''; }
   const pings = v.phone.length ? v.phone.map(p => `<div class="${p.still ? 'still' : 'gone'}">${Sim.hhmm(p.t)} ${esc(p.name)}: ${esc(p.where)}${p.still ? '' : ' (back now)'}</div>`).join('') : '<i>No pings.</i>';
   const live = v.track.map(t => `<span class="trk${t.ok ? '' : ' off'}" title="${t.log ? t.log + ' in the log' : ''}">${esc(t.name)}: ${esc(t.where)}${t.log ? ' •' + t.log : ''}</span>`).join(' ');
-  $('phone').innerHTML = (S.player.asleep ? `<i>Asleep. The Night Steward has the app: ${esc(v.steward.doing)}.</i>` : pings) + `<div class="live">${live}</div>`;
+  $('phone').innerHTML = (S.player.asleep ? `<i>Asleep. The Night Steward has the bracelets: ${esc(v.steward.doing)}.</i>` : pings) + `<div class="live">${live}</div>`;
   const d = v.today;
   $('today').innerHTML = [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Found by evidence', d.evidence], ['Owned up', d.confessions],
     ['Passing smacks', d.smacks], ['…unwarranted', d.unwarranted], ['Dealt with there', d.here], ['Go and wait', d.sentWarden], ['See me at…', d.appointments], ['See me tonight', d.writeUps], ['Punishments set / done / dodged', `${d.sanctions} / ${d.sanctionsDone} / ${d.dodged}`], ['Aftercare given', d.aftercare],

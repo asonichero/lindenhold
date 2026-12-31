@@ -164,7 +164,7 @@ test('the starting six always have at least two of each stream, and the mix vari
 const place = (g, room) => { const p = House.spot(room, Engine.Rng.create(1)); Object.assign(g, p, { path: [], pending: null, goal: p, breach: null, state: 'routine', away: null }); };
 const offstage = S => Object.assign(S.player, House.BED, { path: [] });
 
-test('a bracelet pings your phone when a guest is indoors somewhere the timetable does not put them, after the late window', () => {
+test('a bracelet pings your tablet when a guest is indoors somewhere the timetable does not put them, after the late window', () => {
   const S = Sim.create({ seed: 11 });
   at(S, 2);                                       // 09:00: duties since 08:00, the late window long past
   offstage(S);

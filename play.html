@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linden Hold</title>
+<link rel="stylesheet" href="vendor/subbi/css/app.css">
+<link rel="stylesheet" href="css/play.css">
+</head>
+<body class="play">
+<div id="gate" class="gate">
+  <div class="panel card">
+    <h1>Linden Hold</h1>
+    <p>A game about consensual discipline between adults, in a country house where every guest has signed an Accord and has a word, Red, that stops anything at once. <b>For adults only (18+).</b></p>
+    <p><label>Your days off (Friday, Saturday, Sunday until 16:00): <select id="offSel"><option value="skip">skip them: the Deputy runs the house</option><option value="roam">roam the house: the Deputy still runs it</option></select></label></p>
+    <button id="enter" class="btn go big" type="button">I'm 18 or over: begin</button>
+  </div>
+</div>
+<main id="game" hidden>
+  <div id="hud">
+    <div id="clock" class="panel"><b id="when"></b> <span id="block"></span></div>
+    <div id="speeds"></div>
+    <button id="pager" class="btn" type="button" title="Pages (P)"><img alt=""><span id="unread"></span></button>
+    <button id="tabBtn" class="btn" type="button" title="Your tablet (T)">Tablet</button>
+  </div>
+  <div id="stage">
+    <canvas id="view"></canvas>
+    <div id="where"></div>
+    <div id="radial" hidden></div>
+  </div>
+  <div id="convo" class="panel" hidden></div>
+</main>
+<div id="tablet" hidden>
+  <div class="device">
+    <div class="bezel">
+      <div class="tabs" id="tabs"></div>
+      <div class="screen" id="screen"></div>
+      <div class="foot"><span id="tclock"></span> <span class="dim">· the clock is paused while it's open</span> <button id="tabClose" class="btn" type="button">Close (T)</button></div>
+    </div>
+  </div>
+</div>
+<div id="jump" hidden><div class="panel"><b>Time passes…</b><div id="jumpClock"></div></div></div>
+<script src="vendor/subbi/rng.js"></script>
+<script src="vendor/subbi/pain.js"></script>
+<script src="vendor/subbi/sub.js"></script>
+<script src="vendor/subbi/correction.js"></script>
+<script src="vendor/subbi/ui/pix.js"></script>
+<script src="vendor/subbi/ui/avatar.js"></script>
+<script src="vendor/subbi/ui/figure.js"></script>
+<script src="vendor/subbi/ui/scene.js"></script>
+<script src="vendor/subbi/ui/icons.js"></script>
+<script src="vendor/subbi/ui/dialogue.js"></script>
+<script src="vendor/subbi/ui/sound.js"></script>
+<script src="vendor/subbi/ui/spank.js"></script>
+<script src="js/content.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/guests.js"></script>
+<script src="js/play.js"></script>
+<script src="js/house.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/ui/game.js"></script>
+</body>
+</html>

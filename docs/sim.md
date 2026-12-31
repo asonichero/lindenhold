@@ -40,6 +40,7 @@ there first), and `?adult` (skips the 18+ notice). `node tools/shot.js "<page>" 
 | `js/house.js` | The plan: rooms, doors, routes, who can see whom, the bench |
 | `js/sim.js` | The simulation: temptation, breaches, catching, markers, your commands, the bracelets, the Night Steward, the bench, lunch, 18:00, 19:00, the Reckoning, lights out, evidence and confession by morning, leaving and moving on |
 | `js/bot.js` | A Warden played by a bot: balanced, sender, dealer, smacker, lax |
+| `play.html`, `js/ui/game.js`, `css/play.css` | The game: the room you're in at Subbi's scale (40 px a metre, the view 16 × 10 m, a bigger room scrolling, a smaller one in black; outdoors one view, the house and barn under their roofs); your tablet (pages, bracelets, the bench, today, the rota, guests' files, standing), which pauses the clock; conversations at the correction speed; Subbi's scene in the room's setting; asleep or away, the clock jumps and the tablet has the summary. `?seed=`, `?off=skip\|roam`, `?adult` |
 | `debug.html`, `js/ui/debug.js` | The top-down view, with Subbi's room sprites and, for your own corrections, Subbi's correction scene |
 
 `vendor/subbi/` is copied unchanged from [subbi](https://github.com/asonichero/subbi) at `9e6cba8` (its engine,
@@ -200,7 +201,7 @@ Standing):
 - **The Night Steward** (22:00–07:00): you sleep. They hear half of those up after lights out, answer every bracelet
   ping, and note what they find for the morning. Guests' fear of being caught at night never drops below 30%.
 - **Location bracelets.** Still for 3 minutes somewhere the timetable doesn't put them (after the first 6 minutes
-  of a block) pings your phone, once until they're back. Whatever they get away with while pinged turns up the next
+  of a block) pings your tablet, once until they're back. Whatever they get away with while pinged turns up the next
   morning. The pings include late arrivals: anyone still elsewhere about 9 minutes into a block.
 
 56 days × 4 seeds, per day:

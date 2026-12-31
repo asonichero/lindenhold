@@ -96,7 +96,7 @@ measure.
   - **Past 25 minutes they're absent:** at a duty, they don't come at all, and stay away for the rest of the block.
     A guest who walks off a duty does the same.
   - **Pings:** after the 15-minute window, a guest indoors (or in the barn) somewhere the timetable doesn't put them
-    pings your phone, the Night Steward's at night, once until they're back.
+    pings your tablet, the Night Steward's at night, once until they're back.
   - **The log is proof.** Called up on something you only saw, a guest may lie or minimise (how late, how long
     gone), and may get away with it. Anything you answer from the bracelet log, or the Night Steward's book, they're
     less likely to lie about, and the lie never works.

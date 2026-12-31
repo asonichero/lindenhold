@@ -2,14 +2,14 @@
 // the same in Node (tools/simulate.js, the tests) and the browser (debug.html). docs/design.md is the reasoning; js/content.js the numbers.
 //
 // What it runs: eight guests on the timetable, tempted where you aren't; you (the Warden), moved by a controller (a bot, or the debug view's
-// input); the bench outside your suite; location bracelets that ping your phone; the Night Steward, on duty while you sleep; and the
+// input); the bench outside your suite; location bracelets that ping your tablet (nobody on the estate has a phone); the Night Steward, on duty while you sleep; and the
 // day's turning points (lunch, 18:00, the Reckoning, lights out, the night). Your corrections take as long as the engine says a fair one does (js/play.js), unless the controller plays them live and
 // calls finish() itself.
 //
 //   const S = Sim.create({ seed, guests? (n, default 6), grow? (default true) })
 //   Sim.step(S, dt, ctl?) (ctl(S, api) is asked what you do, every step) · Sim.api(S) → the commands: goTo(pt) · smack(id) · here(id, {live})
 //   · report(id) (go and wait: the bench now) · writeUp(id) (see me tonight: the bench at 19:00, after an hour's dinner) · praise(id) · serve(id, {live}) · finish(id, result) · word(id)
-//   Sim.view(S) → what's on screen: guests with markers, the queue, the phone, the clock · Sim.clock(S) → 'Day 1, 09:30' · S.log · S.days (daily metrics)
+//   Sim.view(S) → what's on screen: guests with markers, the queue, the tablet's pings (S.phone), the clock · Sim.clock(S) → 'Day 1, 09:30' · S.log · S.days (daily metrics)
 (function (root) {
 'use strict';
 const req = (name, file) => root[name] || require(file);
@@ -846,10 +846,10 @@ function bracelet(S, g, b, r) {
   // The bracelet's log: whatever they're up to while away is on record.
   if (g.breach && !g.log.includes(g.breach)) { g.breach.pinged = true; g.log.push(g.breach); }
   for (const br of g.unseen) if (br.t >= S.t - 30 * M && !g.log.includes(br)) { br.pinged = true; g.log.push(br); }
-  if (P_asleep(S)) { log(S, 'ping', `Night Steward's app: ${g.name} in ${ZONE_LABEL(z)}.`, { id: g.id }); S.steward.answer = g.id; return; }
+  if (P_asleep(S)) { log(S, 'ping', `Night Steward's tablet: ${g.name} in ${ZONE_LABEL(z)}.`, { id: g.id }); S.steward.answer = g.id; return; }
   S.phone.push({ t: S.t, id: g.id, name: g.name, room: g.room, where: ZONE_LABEL(z) });
   if (S.phone.length > 50) S.phone.splice(0, 10);
-  log(S, 'ping', `Your phone: ${g.name} is in ${ZONE_LABEL(z)}.`, { id: g.id });
+  log(S, 'ping', `Your tablet: ${g.name} is in ${ZONE_LABEL(z)}.`, { id: g.id });
 }
 
 // ── The Night Steward ──

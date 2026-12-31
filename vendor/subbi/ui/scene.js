@@ -35,8 +35,14 @@ const ID = { shadeLine: 42, floor: 1, plank: 2, sofa: 3, seam: 4, sofaFront: 5, 
   sheet: 54, crease: 55, pillow: 56, headboard: 57, duvet: 58, duvetHi: 59, duvetFold: 60, bedSide: 61 };
 const mcache = new Map();
 let yourSkin = '#d9a982';
+// (Linden Hold: where it's happening, set by o.setting: floor 'boards' | 'flags' | 'grass' | 'earth'; seat (across your knee) 'sofa' | 'chair' |
+// 'bench' | 'bed'; over (bent over) 'arm' | 'table' | 'desk'. Unset: Subbi's own sofa on boards.)
+let SETTING = null;
+const FLOORS = { boards: ['#b07a50', '#8a5a3a'], flags: ['#9a948a', '#6e6a62'], grass: ['#5e8a46', '#4a7238'], earth: ['#8a6a48', '#6e5236'] };
+const WOOD = { chair: ['#7a4e2e', '#5a3820', '#6a4428'], bench: ['#8a6038', '#6a4626', '#7a5430'], bed: ['#efe8de', '#d6ccbe', '#e2d8ca'],
+  table: ['#7a5232', '#5a3a22', '#6a462a'], desk: ['#5e3a24', '#46281a', '#523220'] };
 function mats(L) {
-  const key = [L.skin, L.hair, L.top, L.bottoms, L.under, L.eyes, yourSkin].join();
+  const ST = SETTING || {}, key = [L.skin, L.hair, L.top, L.bottoms, L.under, L.eyes, yourSkin, ST.floor, ST.seat, ST.over].join();
   if (mcache.has(key)) return mcache.get(key);
   const M = [], sk = Pix.mulRamp(L.skin, { o: [0.46, 0.33, 0.37] }), skD = Pix.mulRamp(Pix.hex(sk.d)), mark = '#e0485a';
   const hr = Pix.ramp(L.hair, { light: 0.3 }), top = Pix.ramp(L.top), bot = Pix.ramp(L.bottoms), und = Pix.ramp(L.under || '#ece6ee', { light: 0.5 });
@@ -48,6 +54,13 @@ function mats(L) {
   M[ID.sofaBack] = Pix.mat('#58764e', { z: 0.5, shade: 1 }); M[ID.sofaArm] = Pix.mat('#6e8e62', { z: 0.7, shade: 1 });
   M[ID.armHi] = Pix.mat({ o: Pix.rgb('#4e6a46'), d: Pix.rgb('#86a678'), b: Pix.rgb('#86a678'), l: Pix.rgb('#86a678') }, { z: 0.72, outline: false, shade: 0 });
   M[ID.armShade] = Pix.mat({ o: Pix.rgb('#3e5638'), d: Pix.rgb('#526e4a'), b: Pix.rgb('#526e4a'), l: Pix.rgb('#526e4a') }, { z: 0.72, outline: false, shade: 0 });
+  // (Linden Hold: the room's floor, and the chair, bench, bed's edge, table or desk in the sofa's place)
+  const FL = FLOORS[ST.floor]; if (FL) { M[ID.floor] = Pix.mat(FL[0], { z: 0.1, outline: false, shade: 0 }); M[ID.plank] = Pix.mat(FL[1], { flat: true }); }
+  const wd = WOOD[ST.seat]; if (wd) { M[ID.sofa] = Pix.mat(wd[0], { z: 0.4, outline: false, shade: 0 }); M[ID.seam] = Pix.mat(wd[1], { flat: true }); M[ID.sofaFront] = Pix.mat(wd[2], { z: 0.45 }); }
+  const wo = WOOD[ST.over];
+  if (wo) { M[ID.sofaArm] = Pix.mat(wo[0], { z: 0.7, shade: 1 });
+    M[ID.armHi] = Pix.mat({ o: Pix.rgb(wo[1]), d: Pix.rgb(wo[2]), b: Pix.rgb(wo[2]), l: Pix.rgb(wo[2]) }, { z: 0.72, outline: false, shade: 0 });
+    M[ID.armShade] = Pix.mat({ o: Pix.rgb(wo[1]), d: Pix.rgb(wo[1]), b: Pix.rgb(wo[1]), l: Pix.rgb(wo[1]) }, { z: 0.72, outline: false, shade: 0 }); }
   // (the bed: the sheet, its creases, the pillow, the headboard; the duvet turned back over their legs, the fold of it lighter)
   M[ID.sheet] = Pix.mat('#efe8de', { z: 0.4, outline: false, shade: 0 }); M[ID.crease] = Pix.mat('#d6ccbe', { flat: true }); M[ID.bedSide] = Pix.mat('#d6ccbe', { z: 0.38, outline: false, shade: 0 });
   M[ID.pillow] = Pix.mat('#fbf8f2', { z: 0.8, shade: 1 }); M[ID.headboard] = Pix.mat('#8a5a3a', { z: 0.5, shade: 1 });
@@ -240,14 +253,35 @@ function frame(look, body, s) {
   return { w: W, h: H, data: img, contact: hand.contact ? hand.target : null };
 }
 function room(P) {
-  P.rect(0, 0, W, 48, ID.floor); for (const y of [9, 19, 29, 39]) P.rect(0, y, W, 1, ID.plank);
-  for (const [x, y] of [[30, 0], [92, 0], [150, 0], [60, 10], [124, 10], [12, 20], [84, 20], [170, 20], [44, 30], [110, 30], [160, 30], [20, 40], [98, 40]]) P.rect(x, y, 1, 9, ID.plank);
-  P.rect(0, 44, W, 6, ID.sofaFront); P.rect(0, 48, W, 72, ID.sofa); for (const x of [64, 128]) P.rect(x, 50, 1, 70, ID.seam);
+  const seat = SETTING && SETTING.seat;
+  if (!SETTING) {
+    P.rect(0, 0, W, 48, ID.floor); for (const y of [9, 19, 29, 39]) P.rect(0, y, W, 1, ID.plank);
+    for (const [x, y] of [[30, 0], [92, 0], [150, 0], [60, 10], [124, 10], [12, 20], [84, 20], [170, 20], [44, 30], [110, 30], [160, 30], [20, 40], [98, 40]]) P.rect(x, y, 1, 9, ID.plank);
+  } else floorAt(P, 0, 0, W, H);
+  if (seat === 'chair') { P.rect(X0 - 34, 44, 68, 6, ID.sofaFront); P.rect(X0 - 34, 48, 68, 72, ID.sofa); for (const x of [X0 - 12, X0 + 12]) P.rect(x, 50, 1, 70, ID.seam); return; }
+  if (seat === 'bench') { P.rect(0, 44, W, 5, ID.sofaFront); P.rect(0, 48, W, 34, ID.sofa); for (const y of [59, 70]) P.rect(0, y, W, 1, ID.seam); return; }
+  P.rect(0, 44, W, 6, ID.sofaFront); P.rect(0, 48, W, 72, ID.sofa); if (seat !== 'bed') for (const x of [64, 128]) P.rect(x, 50, 1, 70, ID.seam);
+}
+// (Linden Hold: the floor, by the room: boards, flagstones, grass or packed earth)
+function floorAt(P, x0, y0, w, h) {
+  P.rect(x0, y0, w, h, ID.floor);
+  const f = (SETTING && SETTING.floor) || 'boards';
+  if (f === 'boards') { for (let y = 9; y < h; y += 10) P.rect(x0, y, w, 1, ID.plank); for (let r = 0; r * 10 < h; r++) for (const x of [30, 92, 150]) P.rect((x + r * 37) % W, r * 10, 1, 9, ID.plank); }
+  else if (f === 'flags') { for (let y = 15; y < h; y += 16) P.rect(x0, y, w, 1, ID.plank); for (let r = 0; r * 16 < h; r++) for (let x = (r % 2) * 12; x < w; x += 24) P.rect(x, r * 16, 1, 15, ID.plank); }
+  else for (let i = 0; i < w * h / 40; i++) { const x = Math.floor(hash(i, 1) * w), y = Math.floor(hash(i, 2) * h); P.rect(x, y, 1, f === 'grass' ? 2 : 1, ID.plank); }
 }
 // Over the arm: the boards all round; the sofa across the picture, its back along the top, the seat cushions, their front edge; and the
 // rolled arm, front to back under their seat, higher than the cushions, with the boards beyond it where their legs go down.
 const ARM_W = 13;
 function sofaArm(P) {
+  const ov = SETTING && SETTING.over;
+  if (ov && ov !== 'arm') {
+    // (Linden Hold: a table or your desk: its top under them, its edge where they bend, the floor beyond for their legs)
+    floorAt(P, 0, 0, W, H);
+    P.rect(0, 2, SX + 4, 106, ID.sofa); for (const y of [30, 58, 86]) P.rect(0, y, SX + 2, 1, ID.seam);
+    P.rect(SX - 2, 2, 7, 106, ID.sofaArm); P.rect(SX - 2, 2, 2, 106, ID.armHi, { over: [ID.sofaArm] }); P.rect(SX + 3, 2, 2, 106, ID.armShade, { over: [ID.sofaArm] });
+    return;
+  }
   P.rect(0, 0, W, H, ID.floor); for (let y = 7; y < H; y += 10) P.rect(0, y, W, 1, ID.plank);
   for (let r = 0; r * 10 < H; r++) for (const x of [24, 88, 152]) P.rect((x + r * 37) % W, r * 10 - 2, 1, 9, ID.plank);
   const x1 = SX + ARM_W;
@@ -492,6 +526,7 @@ function create(cv, o) {
   let flash = 0, lastHits = 0;
   // (o.hideMarks: the skin as it is, without them; o.still: no wriggle or jolt, and no burst where a smack lands)
   function draw(s) {
+    SETTING = opts.setting || null;
     const F = frame(opts.look, opts.body, opts.hideMarks || opts.still ? Object.assign({}, s, opts.hideMarks ? { marks: {} } : null, opts.still ? { squirm: 0, swing: s.swing && Object.assign({}, s.swing, { still: true }) } : null) : s);
     Pix.toCanvas(F.data, F.w, F.h, off); g.clearRect(0, 0, W, H); g.drawImage(off, 0, 0);
     if (s.hits !== lastHits) { flash = 0.1; lastHits = s.hits; }

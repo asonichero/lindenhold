@@ -125,7 +125,7 @@ const BENCH_SPOT = { x: 22 + HX, y: 5, room: 'stairs' };
 // Where you correct someone, and where you sleep.
 const SUITE = { x: 34.2 + HX, y: 1.65, room: 'study', pose: 'sit', facing: 'front' }, SUITE_GUEST = { x: 36.6 + HX, y: 5, room: 'study', facing: 'back' };
 const BED = { x: 102.4, y: 2, room: 'bedroom', pose: 'lie' };
-// The staff's own places: the Night Steward's desk (the app) and the cook's room.
+// The staff's own places: the Night Steward's desk (their tablet) and the cook's room.
 const STEWARD_SPOT = { x: 66.5, y: 5.5, room: 'stewardRoom' }, COOK_SPOT = { x: 76.5, y: 5.5, room: 'cookRoom' };
 // Each dorm's bathroom.
 const BATH_OF = { dormA: 'bathA', dormB: 'bathB' };

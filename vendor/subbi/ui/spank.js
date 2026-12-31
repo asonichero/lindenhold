@@ -74,7 +74,7 @@ function open(o) {
     sndIcon(); corner.append(phase, snd);
     view.append(cv, face, corner, said);
     // (as wide as the controls under it: css/app.css)
-    const V = SceneView.create(cv, { look: o.look, body: o.body, hideMarks: !!o.hideMarks, still: !!o.still });
+    const V = SceneView.create(cv, { look: o.look, body: o.body, hideMarks: !!o.hideMarks, still: !!o.still, setting: o.setting || null });   // (Linden Hold: o.setting, the room)
     // ── The controls ──
     const ctl = el('div', 'ctl');
     // (what's owed, kept in sight all through; or, their attitude called, what it is now)

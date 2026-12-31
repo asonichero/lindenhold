@@ -7,3 +7,5 @@ Changed here (Linden Hold): `ui/spank.js` takes `aim: { lo, hi, label }` and sha
 distress bar, naming it under the bar ("Fair: Firm"); `css/app.css` styles it (`.bar u.aim`, `.aimlab`).
 
 - `ui/spank.js`: `overLabel` (the position button names what's in the room to bend them over) and `otkOnly` (no bent-over position: the garden's and orchard's benches, and the like).
+
+- `ui/scene.js`, `ui/spank.js`: `setting: { floor: 'boards' | 'flags' | 'grass' | 'earth', seat: 'chair' | 'bench' | 'bed', over: 'table' | 'desk' }`, the room it happens in: the floor, what you sit on, and the table or desk in the sofa's place. Unset: Subbi's own sofa on boards.
