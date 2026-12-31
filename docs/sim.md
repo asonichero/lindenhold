@@ -302,3 +302,13 @@ and 4.8 in week 8. About 3 a day turn resentful on the bench in weeks 2–3.
   the late window, mostly kitchen raids and wandering off a duty.
 - **Fewer breaches.** The Night Steward's rounds deter, and absence now lasts the whole block, so a guest who's
   absent doesn't commit three breaches in it.
+
+## Round 8: setting off in time
+
+Guests plan the walk to each timed block (muster, meals, duties) about 45 minutes ahead and set off to arrive one to
+three minutes early, or later by however late they mean to be. Lateness is now counted from the block's start. Past
+the absent mark at a duty, they don't set off at all. While on their way to the next block, and once there early,
+the bracelet doesn't count them out of place for the block that's ending.
+
+56 days × 4 seeds, per day: balanced 12.3 breaches (2.7 found from bracelet logs, 3.4 pings), 0.05 undisciplined,
+Standing 75.5 in the last week; leaving everything for tonight: 23.9 breaches, 1.0 undisciplined, 63.9.

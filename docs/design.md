@@ -66,7 +66,9 @@ measure.
 - **Location bracelets.** Every guest wears one, under their Accord. It registers them passing through a door, so
   the app shows which room they're in, live, or just "outside": the grounds aren't tracked, except the barn, which
   has a door. Straying from the kitchen garden to the orchard, or out of bounds into the woods, pings nobody.
-  - **Due:** the block's start plus their walk there. Up to 15 minutes past that is allowed; **15–25 minutes is
+  - **Due:** the block's start. Muster, meals and duties are timed: each guest plans the walk and sets off to
+    arrive a minute or three early, or as late as they mean to be. (Free time, quiet hours and bedtime aren't timed:
+    they go when the block starts, and the walk is allowed for.) Up to 15 minutes past due is allowed; **15–25 minutes is
     late**, and the bracelet logs it to the minute. If you're there to see them arrive you catch it yourself;
     otherwise it's in the log, to check in the app at any time.
   - **Past 25 minutes they're absent:** at a duty, they don't come at all, and stay away for the rest of the block.

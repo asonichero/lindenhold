@@ -447,17 +447,45 @@ function guestStep(S, g, b, dt, r, changed) {
   // Guilt grows with what they've got away with.
   if (g.unseen.length) g.stats.guilt = c01(g.stats.guilt + 0.0005 * g.unseen.length * (STREAMS[g.stream].label === 'Elective' ? 1.5 : 0.7) * dt / M);
 }
+// Muster, meals and duties are timed: a guest plans the walk (PLAN ahead) and sets off to arrive on time, a minute or three early, or as late
+// as they mean to be. Past the absent mark at a duty, they don't come at all. Free time, quiet hours and bedtime aren't timed: they go
+// when the block starts.
+const TIMED = k => k === 'muster' || k === 'meal' || k === 'work';
+const PLAN = 45 * M;
+function nextBlock(S) {
+  const t = tod(S) < 7 * H ? tod(S) + 24 * H : tod(S), i = DAY.findIndex(b => t >= b.from && t < b.to), last = i === DAY.length - 1 || i < 0;
+  const nb = DAY[last ? 0 : i + 1];
+  return { b: nb, at: S.t - t + (last ? nb.from + 24 * H : nb.from) };
+}
 function routine(S, g, b, r, changed) {
-  if (changed || !g.goal) {
+  // Plan the next timed block.
+  const N = nextBlock(S);
+  if (TIMED(N.b.kind) && (!g.next || g.next.at !== N.at) && N.at - S.t <= PLAN) {
+    const pt = placeFor(S, g, N.b, r), walk = House.dist(g, House.route(g, pt)) / WALK;
+    const late = r.chance(0.5 * (1 - g.habits.punctual) * (TRAITS[g.trait].tempt.late || 1));
+    const delay = late ? r.range(5, N.b.kind === 'work' ? 35 : 24) * M : 0;
+    g.next = { at: N.at, pt, setOff: N.at - walk - r.range(1, 3) * M + delay, gone: false, absent: late && N.b.kind === 'work' && delay > BRACELET.absent };
+  }
+  // Time to go.
+  const nx = g.next && g.next.at > S.t ? g.next : null;
+  if (nx && !nx.gone && !nx.absent && S.t >= nx.setOff) { nx.gone = true; g.pending = null; walkTo(g, nx.pt); }
+  if (changed) {
+    const mine = g.next && g.next.at <= S.t && S.t - g.next.at < 5 * M ? g.next : null;
+    g.next = null;
+    if (mine) {
+      // A timed block, planned: due at its start.
+      g.due = { at: mine.at, counts: true, arrived: null };
+      if (mine.absent) { g.pending = null; startBreach(S, g, 'skipping', r); return; }
+      if (!mine.gone) { g.pending = mine.pt; g.goal = mine.pt; g.setOff = mine.setOff; }   // (setting off late)
+      if (g.pending && S.t >= g.setOff) { walkTo(g, g.pending); g.pending = null; }
+      return;
+    }
+    // Untimed (or caught unplanned): off when it starts, the walk allowed for.
     const pt = placeFor(S, g, b, r);
-    // Punctuality: some set off late, by how little the habit's set.
-    const counts = b.kind === 'muster' || b.kind === 'meal' || b.kind === 'work';
-    const late = counts && changed && r.chance(0.5 * (1 - g.habits.punctual) * (TRAITS[g.trait].tempt.late || 1));
-    // How late: a few minutes (allowed) up to the absent mark; past it at a duty, they don't come at all, and are absent for the block.
-    const delay = late ? r.range(5, b.kind === 'work' ? 35 : 24) * M : r.range(0, 2) * M;
-    g.setOff = S.t + delay; g.pending = pt; g.goal = pt;
-    if (changed) g.due = { at: S.t + 2 * M + House.dist(g, House.route(g, pt)) / WALK, counts, arrived: null };
-    if (changed && late && b.kind === 'work' && delay > BRACELET.absent) { g.pending = null; startBreach(S, g, 'skipping', r); return; }
+    g.setOff = S.t + r.range(0, 2) * M; g.pending = pt; g.goal = pt;
+    g.due = { at: S.t + 2 * M + House.dist(g, House.route(g, pt)) / WALK, counts: false, arrived: null };
+  } else if (!g.goal && !(g.next && g.next.gone)) {
+    const pt = placeFor(S, g, b, r); g.setOff = S.t + r.range(0, 2) * M; g.pending = pt; g.goal = pt;
   }
   if (g.pending && S.t >= g.setOff) { walkTo(g, g.pending); g.pending = null; }
 }
@@ -502,6 +530,7 @@ const zoneOk = (S, g, b, z) => { const ok = allowed(S, g, b); return ok ? ok.map
 // Out of place, as the bracelet sees it: in a zone the timetable doesn't allow, and not on the way to one.
 function outOfPlace(S, g, b) {
   if (g.state !== 'routine' || !g.goal) return false;   // (no goal: just back to their day, finding their way)
+  if (g.next && g.next.gone) return false;               // (off to the next block, to be there on time)
   const z = zoneOf(g.room);
   if (zoneOk(S, g, b, z)) return false;
   if ((g.path.length || g.pending) && g.goal && zoneOk(S, g, b, zoneOf(g.goal.room)) && !g.breach) return false;

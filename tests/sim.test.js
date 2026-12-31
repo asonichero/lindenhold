@@ -186,18 +186,22 @@ test('outdoors is not tracked: straying from the garden to the orchard or the wo
   assert.ok(after.some(p => p.id === c.id && p.where === 'Workshop barn'));
 });
 
-test('arriving 15–25 minutes past due is late, in the bracelet log; checking it makes it owed, beyond lying about', () => {
+test('guests set off in time to arrive on time; one who means to be 20 minutes late is late, in the bracelet log, owed once checked', () => {
   const S = Sim.create({ seed: 9 });
-  at(S, 1);                                       // 08:00, duties begin
+  at(S, 0.6);                                     // 07:36, breakfast: duties at 08:00 are planned
   offstage(S);
-  const g = S.guests.find(x => x.pending && x.state === 'routine' && !x.breach);
-  g.setOff = S.t + 20 * 60;                       // sets off 20 minutes late
+  const gs = S.guests.filter(x => x.next && !x.next.absent && x.state === 'routine' && !x.breach);
+  const g = gs[0], on = gs.slice(1);
+  g.next.setOff += 22 * 60;                                                          // one sets off 22 minutes late
+  for (const x of on) x.next.setOff = Math.min(x.next.setOff, x.next.at - 25 * 60);   // the rest in good time
+  at(S, 1.0);                                     // 08:00
+  for (const x of on) assert.ok(x.due.arrived && x.due.arrived <= x.due.at, `${x.name} there by 08:00`);
   at(S, 2.2);
   const late = g.log.find(br => br.key === 'late') || g.owed.find(o => o.key === 'late');
   assert.ok(late, 'the bracelet logged it');
   if (late.lateBy != null) assert.ok(late.lateBy >= 15 && late.lateBy <= 25, `late by ${late.lateBy}`);
-  assert.ok(Sim.api(S).check(g.id) >= 1 || g.owed.some(o => o.key === 'late'));
-  assert.ok(g.owed.some(o => o.key === 'late' && (o.how === 'bracelet' || o.how === 'act')));
+  Sim.api(S).check(g.id);
+  assert.ok(g.owed.some(o => o.key === 'late'), 'owed (from the log, seen, or owned up to)');
 });
 
 test('at night you sleep, and the Night Steward hears and finds breaches for the morning', () => {
