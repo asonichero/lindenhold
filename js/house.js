@@ -1,11 +1,11 @@
 // Linden Hold: the house and grounds as a plan, in metres. Rooms are rectangles joined by doors; a route is a list of points, from door to
 // door, found over the room graph. The upstairs (landing, passage, two dorms, your bedroom and the staff's) is drawn UP_X metres to the right
-// of the ground floor and reached by the stairs: one straight flight, walked (seen from below in the stairwell, then rising out of the well
-// on the landing). Small on purpose (docs/design.md §3): rooms sized for what's in them, furniture at its real size.
+// of the ground floor and reached by the stairs: two flights in the stairwell's north-west corner, turning at a half-landing, walked
+// (the view turning upstairs as they pass the ceiling, out of the well). Small on purpose (docs/design.md §3): rooms sized for what's in them, furniture at its real size.
 //
 //   House.ROOMS · House.room(id) · House.at(x, y) → room id · House.route(from {x,y,room}, to {x,y,room}) → [{x,y,room}] · House.dist(route)
 //   · House.spot(room, rng?) → a point inside · House.sees(a, b) → whether someone at a can see someone at b · House.BENCH (seat points)
-//   · House.FLIGHT (the flight's run, for drawing) · House.stairLift(x, y, room) → how far above (or below) the floor someone there is
+//   · House.STAIR (the stairs' parts) · House.stairHeight(x, y) (their surface, in the stairwell) · House.stairLift(x, y, room) → how far above (or below) the floor someone there is
 (function (root) {
 'use strict';
 // kind: 'in' indoors, 'out' in the grounds, 'oob' out of bounds; floor 0 ground, 1 upstairs. duty: a room a duty can be done in.
@@ -74,19 +74,37 @@ const DOORS = [
 for (const d of DOORS) if (d[0] === 'yard' || d[1] === 'yard') d[3] = d[3] >= 20.99 ? d[3] + SOUTH : d[3] === 20.5 - SOUTH ? 20.5 : d[3];
 // The iron gate in the west wall, by the scullery: the day staff's way in and out. Locked: guests can't use it, so it's no door to them.
 const IRON_GATE = { x: 0.6, y: 8.6, room: 'sideyard' };
-// The staircase: one flight, 1.1 m wide, sixteen treads, rising north from beside the hall door (FLIGHT.bottom) to 3 m up (FLIGHT.top),
-// a metre and more short of the back wall. Its foot, at the bottom; its head, on the landing, behind the top (where you step off).
-// Walked as it is seen: up the flight in the stairwell, then (the same flight, from above) up out of the well on the landing.
-const FLIGHT = { x: 14.5 + 3.0, w: 1.1, top: 1.4, bottom: 6.2, rise: 3, treads: 16 };
-const STAIR_FOOT = { x: FLIGHT.x + FLIGHT.w / 2, y: 6.75 }, STAIR_HEAD = { x: FLIGHT.x + FLIGHT.w / 2 + UP_X, y: 0.95 };
-const STAIRS = 0, FLIGHT_COST = 2 * (FLIGHT.bottom - FLIGHT.top) + 0.8;   // (the hop between the two views costs nothing: the flight is walked)
-// How far above the floor (or, on the landing, below it) someone on the flight is, by where they are on its run.
-function stairLift(x, y, rid) {
-  const ox = rid === 'landing' ? UP_X : 0;
-  if ((rid !== 'stairs' && rid !== 'landing') || x < FLIGHT.x + ox - 0.05 || x > FLIGHT.x + ox + FLIGHT.w + 0.05) return 0;
-  const f = Math.max(0, Math.min(1, (FLIGHT.bottom - y) / (FLIGHT.bottom - FLIGHT.top)));
-  return rid === 'stairs' ? f * FLIGHT.rise : -(1 - f) * FLIGHT.rise;
+// The staircase, tucked in the stairwell's north-west corner: a wide first flight rising north from beside the kitchen door to a
+// half-landing in the corner, then a narrower second flight turning east along the back wall, up to the landing. Heights in metres;
+// treads stepped. Upstairs the same footprint is the well, an L, railed but where the second flight arrives (the head of the stairs).
+const SX0 = 14.5, RISE = 3.0, HALF = 1.5;
+const STAIR = {
+  first: { x: SX0 + 0.1, y: 1.7, w: 1.6, h: 2.8, treads: 9 },    // (its foot, the south edge; its top, the north)
+  half: { x: SX0 + 0.1, y: 0.1, w: 1.6, h: 1.6 },
+  second: { x: SX0 + 1.7, y: 0.1, w: 2.8, h: 1.0, treads: 9 },   // (rising east)
+  rise: RISE, half_at: HALF,
+};
+const inR = (r, x, y, e = 0.02) => x >= r.x - e && x <= r.x + r.w + e && y >= r.y - e && y <= r.y + r.h + e;
+// The height of the stair's surface at a point of the stairwell's floor plan (null off it).
+function stairHeight(x, y) {
+  const A = STAIR.first, B = STAIR.second, Hf = STAIR.half;
+  if (inR(B, x, y) && x > B.x) return HALF + (RISE - HALF) * Math.min(B.treads, Math.ceil((x - B.x) / B.w * B.treads)) / B.treads;
+  if (inR(Hf, x, y) && y <= Hf.y + Hf.h) return HALF;
+  if (inR(A, x, y)) return HALF * Math.max(0, Math.min(A.treads, Math.ceil((A.y + A.h - y) / A.h * A.treads))) / A.treads;
+  return null;
 }
+// How far above the floor (or, on the landing, below it) someone on the stairs is.
+function stairLift(x, y, rid) {
+  if (rid !== 'stairs' && rid !== 'landing') return 0;
+  const h = stairHeight(rid === 'landing' ? x - UP_X : x, y); if (h == null) return 0;
+  return rid === 'stairs' ? h : h - RISE;
+}
+// Its foot (in the stairwell, below the first tread) and its head (on the landing, where the second flight arrives); the way up between.
+const STAIR_FOOT = { x: SX0 + 0.9, y: 4.95 }, STAIR_HEAD = { x: SX0 + 5.0 + UP_X, y: 0.6 };
+const CLIMB = [{ x: SX0 + 0.9, y: 1.75, room: 'stairs' }, { x: SX0 + 0.9, y: 0.6, room: 'stairs' }, { x: SX0 + 1.7, y: 0.6, room: 'stairs' },
+  { x: SX0 + 3.6, y: 0.6, room: 'stairs' }, { x: SX0 + 3.6 + UP_X, y: 0.6, room: 'landing', stair: true }];   // (the view turns upstairs as they rise past the ceiling)
+const FLIGHT_COST = (() => { let d = 0, p = STAIR_FOOT; for (const q of CLIMB) { if (!q.stair) d += Math.hypot(q.x - p.x, q.y - p.y); p = q.stair ? { x: q.x - UP_X, y: q.y } : q; } return d + Math.hypot(STAIR_HEAD.x - p.x - UP_X, STAIR_HEAD.y - p.y) + 1.5; })();
+const STAIRS = 0;
 const BOUNDS = [
   ['stone', 0, 21, 0, 29], ['stone', 0, 29, 12, 29],                                                       // the garden's west and south: a high stone wall…
   ['stone', 12, 21, 21, 21], ['stone', 12, 21, 12, 29], ['stone', 21, 21, 21, 29], ['stone', 12, 29, 21, 29],   // …joining the stone barn
@@ -124,7 +142,7 @@ function sees(a, b) {
 // after a spanking, facing the stairwell's back wall. BENCH_SPOT: where those sent to wait make for.
 const BENCH = [0.75, 1.45, 2.15, 5.05, 5.75, 6.45].map(y => L('stairs', 7.75, y));
 const BENCHES = [Object.assign(L('stairs', 7.5, 0.3), { w: 0.5, h: 2.2 }), Object.assign(L('stairs', 7.5, 4.6), { w: 0.5, h: 2.2 })];
-const WALL = [0.6, 1.6, 4.9, 5.9, 6.8].map(x => Object.assign(L('stairs', x, 0.4), { room: 'stairs' }));
+const WALL = [5.1, 5.9, 6.7].map(x => Object.assign(L('stairs', x, 0.4), { room: 'stairs' }));
 const BENCH_SPOT = Object.assign(L('stairs', 5.5, 3.5), { room: 'stairs' });
 // Where you sit at your desk (side on, facing west across it), and where someone you're seeing stands, by it; where you sleep.
 const SUITE = Object.assign(L('study', 6.85, 2.5), { room: 'study', pose: 'sit', facing: 'left' }), SUITE_GUEST = Object.assign(L('study', 5.2, 3.95), { room: 'study', facing: 'back' });
@@ -148,8 +166,8 @@ const FURNITURE = {
     F('mangle', 2.6, 2.4, 0.9, 0.9, 'mangle'), F('table', 1.4, 4.3, 1.8, 0.7, 'ironing')],
   kitchen: [F('range', 0.5, 0, 2.4, 0.9, 'range'), F('sink', 3.3, 0, 1.6, 0.7, 'sink'), F('worktop', 5.3, 0, 3.4, 0.7), F('larder', 9.2, 0.8, 0.8, 2.6, 'larder'),
     F('dresser', 0, 1.6, 0.5, 2.6), F('table', 2.6, 3.0, 3.4, 1.1, 'kitchen table'), chair(6.2, 3.3, 'left', 'kitchen chair')],
-  // (the flight: solid, but for its foot)
-  stairs: [F('flight', 3.0, FLIGHT.top, FLIGHT.w, FLIGHT.bottom - FLIGHT.top)],
+  // (the stairs: solid, but for their foot)
+  stairs: [F('stair', 0.1, 0.1, 1.6, 4.4, 'stairs'), F('stair', 1.7, 0.1, 2.8, 1.0)],
   // (your desk, turned side on: your chair behind it to the east, the one to the west where they go across your knee, turned out)
   study: [F('shelves', 0.5, 0, 4.2, 0.45), F('rug', 3.6, 0.9, 5.0, 4.2), F('desk', 5.6, 1.5, 0.8, 1.9, 'desk'), chair(6.6, 2.25, 'left', 'your chair'), chair(4.9, 2.25, 'right'),
     F('cabinet', 9.5, 1.0, 0.5, 2.0, 'cabinet'), F('armchair', 0.5, 4.8, 0.8, 0.8, null, { face: 'right' }), F('armchair', 2.4, 4.8, 0.8, 0.8, null, { face: 'left' })],
@@ -177,7 +195,7 @@ const FURNITURE = {
   stewardBath: [F('wc', 0.3, 0, 0.4, 0.65), F('basin', 0.9, 0, 0.5, 0.4), F('shower', 1.5, 0, 1.0, 1.0)],
   cookBath: [F('wc', 0.3, 0, 0.4, 0.65), F('shower', 1.5, 0, 1.0, 1.0), F('basin', 0, 1.9, 0.4, 0.5)],
   cookRoom: [F('bed', 2.5, 0, 1.0, 2.0), F('wardrobe', 0.3, 0, 1.4, 0.6), F('armchair', 0.2, 3.6, 0.8, 0.8, null, { face: 'right' })],
-  landing: [F('well', 2.8, 1.3, 1.5, 5.0), F('press', 7.4, 1.8, 0.6, 2.2, 'linen press'), chair(5.6, 0.3, 'left')],
+  landing: [F('well', 0.1, 0.1, 1.6, 4.4), F('well', 1.7, 0.1, 2.8, 1.0), F('press', 7.4, 1.8, 0.6, 2.2, 'linen press'), chair(6.6, 0.3, 'left')],
   ownBath: [F('wc', 0.4, 0, 0.4, 0.65), F('basin', 1.2, 0, 0.5, 0.4), F('bath', 2.25, 1.4, 0.75, 1.7)],
   bedroom: [F('wardrobe', 0.5, 0, 1.8, 0.6), F('desk', 2.6, 0, 1.2, 0.6), F('bed', 4.4, 0, 1.6, 2.1), F('armchair', 6.1, 3.3, 0.8, 0.8, null, { face: 'left' }), F('rug', 1.5, 2.8, 3.6, 2.6)],
   passage: [F('rug', 2, 0.6, 24, 1.0)],
@@ -294,11 +312,10 @@ function route(from, to) {
   let i = 0;
   while (i < cells.length - 1) {
     if ((cells[i] === FOOT && cells[i + 1] === HEAD) || (cells[i] === HEAD && cells[i + 1] === FOOT)) {
-      // (up the flight as the stairwell sees it, then up it again as the landing does, out of the well; or down, the other way)
-      const F_ = STAIR_FOOT, H_ = STAIR_HEAD, up = cells[i] === FOOT;
-      const climb = [{ x: F_.x, y: F_.y, room: 'stairs' }, { x: F_.x, y: FLIGHT.top, room: 'stairs', flight: true }, { x: H_.x, y: FLIGHT.bottom, room: 'landing', stair: true, flight: true }, { x: H_.x, y: FLIGHT.top, room: 'landing', flight: true }, { x: H_.x, y: H_.y, room: 'landing' }];
-      const down = [{ x: H_.x, y: H_.y, room: 'landing' }, { x: H_.x, y: FLIGHT.top, room: 'landing', flight: true }, { x: H_.x, y: FLIGHT.bottom, room: 'landing', flight: true }, { x: F_.x, y: FLIGHT.top, room: 'stairs', stair: true, flight: true }, { x: F_.x, y: F_.y, room: 'stairs' }];
-      pts.push(...(up ? climb : down)); i++; continue;
+      // (up the flights, as the stairwell sees them, until past its ceiling; then, upstairs, out of the well to the head; or down, the other way)
+      const up = cells[i] === FOOT, climb = [Object.assign({}, STAIR_FOOT, { room: 'stairs' }), ...CLIMB.map(q => Object.assign({ flight: true }, q)), Object.assign({}, STAIR_HEAD, { room: 'landing' })];
+      const down = climb.slice().reverse().map((q, k, all) => Object.assign({}, q, { stair: k > 0 && all[k - 1].room !== q.room }));
+      pts.push(...(up ? climb : down).map(q => { const o = Object.assign({}, q); if (!o.stair) delete o.stair; return o; })); i++; continue;
     }
     let j = i + 1;
     for (let k = cells.length - 1; k > i + 1; k--) {
@@ -314,6 +331,8 @@ function route(from, to) {
   return pts;
 }
 const seg = (a, b) => b.stair ? STAIRS : Math.hypot(b.x - a.x, b.y - a.y);
+// The nearest open point to a point, as a point (preferring the room given).
+const openNear = (x, y, room) => { const c = nearestOpen(x, y, room); return { x: cx(c), y: cy(c), room: roomAtCell(c) }; };
 const dist = (from, pts) => { let d = 0, p = from; for (const q of pts) { d += seg(p, q); p = q; } return d; };
 // A random open point in a room.
 function spot(id, rng) {
@@ -427,7 +446,7 @@ const useById = Object.fromEntries(USES.map(u => [u.id, u]));
 const DUTY_ROOMS = ROOMS.filter(r => r.duty).map(r => r.id);
 const HIDES = ['barn', 'orchard', 'landing', 'passage', 'dormA', 'dormB', 'bathA', 'bathB', 'bootroom'];
 
-const api = { HX, IRON_GATE, STEWARD_SPOT, COOK_SPOT, FLIGHT, FLIGHT_COST, stairLift, OUTDOORS, BOUNDS, STATIONS, stationFor, USES, usesIn, useById, CORNERS, isOpen, nearestOpen, CELL, BATH_OF, FURNITURE, ROOMS, DOORS, STAIRS, STAIR_FOOT, STAIR_HEAD, UP_X, room, at, route, dist, spot, sees, BENCH, BENCHES, WALL, BENCH_SPOT, SUITE, SUITE_GUEST, BED, DUTY_ROOMS, HIDES, rooms };
+const api = { HX, IRON_GATE, STEWARD_SPOT, COOK_SPOT, STAIR, stairHeight, FLIGHT_COST, openNear, stairLift, OUTDOORS, BOUNDS, STATIONS, stationFor, USES, usesIn, useById, CORNERS, isOpen, nearestOpen, CELL, BATH_OF, FURNITURE, ROOMS, DOORS, STAIRS, STAIR_FOOT, STAIR_HEAD, UP_X, room, at, route, dist, spot, sees, BENCH, BENCHES, WALL, BENCH_SPOT, SUITE, SUITE_GUEST, BED, DUTY_ROOMS, HIDES, rooms };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.House = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -57,15 +57,17 @@ function drawPlan() {
   }
   ctx.fillStyle = '#c8b8a0'; ctx.font = 'bold 11px system-ui'; ctx.fillText('GROUND FLOOR', 0, -0.9 * PX); ctx.fillText('UPSTAIRS', (House.UP_X + House.HX) * PX, -0.9 * PX);
   for (const [a, b, x, y, wide] of House.DOORS) { if ((a === 'stairs' && b === 'landing') || wide > 2) continue; ctx.fillStyle = '#e8b84a'; ctx.fillRect(x * PX - 4, y * PX - 4, 8, 8); }
-  // The stairs: one flight rising north in the stairwell; upstairs, the well it rises through.
+  // The stairs: a wide first flight rising north to the half-landing in the corner, a narrower second along the back wall; upstairs, the well.
   const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1 * PX, y1 * PX); ctx.lineTo(x2 * PX, y2 * PX); ctx.stroke(); };
-  const Fl = House.FLIGHT;
+  const St = House.STAIR;
   for (const ox of [0, House.UP_X]) {
     ctx.strokeStyle = ox ? 'rgba(200,184,160,0.45)' : '#c8b8a0'; ctx.lineWidth = 1;
-    for (let k = 0; k <= Fl.treads; k++) { const y = Fl.top + (Fl.bottom - Fl.top) * k / Fl.treads; line(ox + Fl.x, y, ox + Fl.x + Fl.w, y); }
-    line(ox + Fl.x, Fl.top, ox + Fl.x, Fl.bottom); line(ox + Fl.x + Fl.w, Fl.top, ox + Fl.x + Fl.w, Fl.bottom);
+    const A1 = St.first, B1 = St.second, Hf = St.half;
+    for (let k = 0; k <= A1.treads; k++) { const y = A1.y + A1.h * k / A1.treads; line(ox + A1.x, y, ox + A1.x + A1.w, y); }
+    for (let k = 0; k <= B1.treads; k++) { const x = B1.x + B1.w * k / B1.treads; line(ox + x, B1.y, ox + x, B1.y + B1.h); }
+    ctx.strokeRect((ox + Hf.x) * PX, Hf.y * PX, Hf.w * PX, Hf.h * PX); line(ox + A1.x + A1.w, A1.y, ox + A1.x + A1.w, A1.y + A1.h); line(ox + B1.x, B1.y + B1.h, ox + B1.x + B1.w, B1.y + B1.h);
   }
-  ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; line(House.STAIR_FOOT.x, House.STAIR_FOOT.y, House.STAIR_FOOT.x, Fl.top); ctx.setLineDash([]);
+  ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; line(House.STAIR_FOOT.x, House.STAIR_FOOT.y, House.STAIR_FOOT.x, 0.6); line(House.STAIR_FOOT.x, 0.6, House.STAIR_HEAD.x - House.UP_X, 0.6); ctx.setLineDash([]);
   // The grounds' walls and fences: stone (the garden's west and south, the barn), the garden's picket fence, the high wooden fence.
   for (const b of House.BOUNDS) {
     ctx.save(); ctx.strokeStyle = b.kind === 'stone' ? '#9a9a92' : b.kind === 'picket' ? '#e8e0d0' : '#7a5a34'; ctx.lineWidth = b.kind === 'stone' ? 5 : b.kind === 'fence' ? 4 : 2;
@@ -87,7 +89,7 @@ const FCOL = { bed: '#8a7a9a', locker: '#6a5a4a', table: '#7a5a3a', bench: '#6a4
   rack: '#5a4a3a', horse: '#7a5a3a', stack: '#8a6a4a', press: '#5a4030', tree: '#2e5a2a' };
 function drawFurniture() {
   for (const items of Object.values(House.FURNITURE)) for (const f of items) {
-    if (f.kind === 'flight' || f.kind === 'well') continue;   // (drawn as the stairs)
+    if (f.kind === 'stair' || f.kind === 'well') continue;   // (drawn as the stairs)
     ctx.fillStyle = FCOL[f.kind] || '#6a5a4a';
     if (f.kind === 'tree') { ctx.beginPath(); ctx.arc(f.x * PX, f.y * PX, f.w / 2 * PX, 0, Math.PI * 2); ctx.fill(); continue; }
     ctx.fillRect(f.x * PX, f.y * PX, f.w * PX, f.h * PX);

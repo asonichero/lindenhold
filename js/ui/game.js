@@ -50,7 +50,7 @@ function gait(key, e) {
   if (!G) { G = { x: e.x, y: e.y, d: 0, hx: 1, dir: 'down' }; gaits.set(key, G); }
   const dx = e.x - G.x, dy = e.y - G.y, d = Math.hypot(dx, dy); G.x = e.x; G.y = e.y;
   if (d > 0.0005 && d < 2.5) {
-    G.d += d; const sx = dx * ART.PXM, sy = dy * ART.DEP;
+    G.d += d; G.t = performance.now(); const sx = dx * ART.PXM, sy = dy * ART.DEP;
     G.dir = Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? 'right' : 'left') : sy > 0 ? 'down' : 'up';
     if (Math.abs(sx) > 0.05) G.hx = sx > 0 ? 1 : -1;
   }
@@ -59,7 +59,7 @@ function gait(key, e) {
 // (how they're drawn: walking, or as they are, which way they face)
 function stance(key, e, moving, pose, facing, arms) {
   const G = gait(key, e);
-  if (moving) return { pose: 'walk', facing: G.dir === 'up' ? 'back' : 'front', flip: G.hx < 0, frame: Math.floor(G.d / 0.14) % 4 };
+  if (moving || performance.now() - (G.t || 0) < 160) return { pose: 'walk', facing: G.dir === 'up' ? 'back' : 'front', flip: G.hx < 0, frame: Math.floor(G.d / 0.14) % 4 };
   if (facing === 'left' || facing === 'right') return { pose, facing: pose === 'sit' ? 'side' : 'front', flip: facing === 'left', frame: 0, arms };
   return { pose, facing: facing || 'front', flip: G.hx < 0, frame: 0, arms };
 }
@@ -70,13 +70,15 @@ function atOf(e, pose) {
     const on = (House.FURNITURE[e.room] || []).concat(e.room === 'stairs' ? House.BENCHES : []).find(f => f.kind !== 'rug' && e.x > f.x - 0.1 && e.x < f.x + f.w + 0.1 && e.y > f.y - 0.1 && e.y < f.y + f.h + 0.1);
     at = Math.max(at + 6, on ? pic.toPx(e.x, on.y + on.h)[1] + 1 + (e.y - on.y) * 0.01 : 0);
   }
-  return at + (House.stairLift(e.x, e.y, e.room) > 0 ? 1e4 : 0);
+  // (on the stairs: after them, the nearest part of them)
+  return House.stairLift(e.x, e.y, e.room) > 0 ? Math.max(at, pic.toPx(e.x, House.STAIR.first.y + House.STAIR.first.h)[1] + 0.5) : at;
 }
 const SX = 1;      // (Subbi's room sprites at their own size, pixel for pixel, in a room drawn at Subbi's scale)
 function figure(look, body, e, o = {}) {
   const [qx, qy] = pic.toPx(e.x, e.y), lift = Math.round(House.stairLift(e.x, e.y, e.room) * ART.PXM), px = Math.round(qx - cam.x), py = Math.round(qy - cam.y) - lift;
   ctx.save();
-  if (lift < 0 && pic.well) { const W = pic.well; ctx.beginPath(); ctx.rect(W.L - cam.x, -1e3, W.R - W.L, W.f - cam.y + 1e3); ctx.clip(); }
+  const W = lift < 0 && pic.wells && pic.wells.find(w => e.x >= w.x - 0.05 && e.x <= w.x + w.w + 0.05 && e.y >= w.y - 0.05 && e.y <= w.y + w.h + 0.05);
+  if (W) { ctx.beginPath(); ctx.rect(W.L - cam.x, -1e3, W.R - W.L, W.f - cam.y + 1e3); ctx.clip(); }
   if (o.pose === 'lie' || o.pose === 'over') {
     const sp = sprite(look, body, 'stand', 'front', 0), w = sp.c.width * SX, h = sp.c.height * SX;
     ctx.translate(px, py - 6); ctx.rotate(o.pose === 'lie' ? -Math.PI / 2 : Math.PI / 2.4); ctx.drawImage(sp.c, -w / 2, -h / 2, w, h); ctx.restore();
@@ -165,7 +167,7 @@ function doorsOf(id) {
     if (d[0] !== id && d[1] !== id) continue;
     const to = d[0] === id ? d[1] : d[0];
     if (d[5] && d[5].gate) continue;
-    if (d[0] === 'stairs' && d[1] === 'landing') { const p = id === 'stairs' ? House.STAIR_FOOT : House.STAIR_HEAD; out.push({ x: p.x, y: p.y, to, label: id === 'stairs' ? 'Upstairs' : 'Downstairs' }); continue; }
+    if (d[0] === 'stairs' && d[1] === 'landing') { const p = id === 'stairs' ? { x: House.STAIR_FOOT.x, y: 3.4 } : House.STAIR_HEAD; out.push({ x: p.x, y: p.y, to, label: id === 'stairs' ? 'Upstairs' : 'Downstairs' }); continue; }
     out.push({ x: d[2], y: d[3], to, label: indoor(to) ? House.room(to).label : 'Outside' });
   }
   return out;
@@ -175,7 +177,7 @@ function through(d) {
   let pt;
   if (d.label === 'Upstairs') pt = { x: House.STAIR_HEAD.x, y: House.STAIR_HEAD.y + 1, room: 'landing' };
   else if (d.label === 'Downstairs') pt = { x: House.STAIR_FOOT.x, y: House.STAIR_FOOT.y - 0.5, room: 'stairs' };
-  else { const cx = Math.max(r.x + 0.6, Math.min(r.x + r.w - 0.6, d.x)), cy = Math.max(r.y + 0.6, Math.min(r.y + r.h - 0.6, d.y)); const p = House.nearestOpen ? House.nearestOpen(cx, cy) : { x: cx, y: cy }; pt = { x: p.x, y: p.y, room: House.at(p.x, p.y) || d.to }; }
+  else { const cx = Math.max(r.x + 0.6, Math.min(r.x + r.w - 0.6, d.x)), cy = Math.max(r.y + 0.6, Math.min(r.y + r.h - 0.6, d.y)); const p = House.openNear(cx, cy, d.to); pt = { x: p.x, y: p.y, room: p.room || d.to }; }
   A.goTo(pt);
 }
 
@@ -396,6 +398,7 @@ cv.addEventListener('click', e => {
   if (indoor(S.player.room)) {
     // (a click on the back wall walks you to the foot of it)
     const r = House.room(S.player.room), x = Math.max(r.x + 0.3, Math.min(r.x + r.w - 0.3, mx)), y = Math.max(r.y + 0.3, Math.min(r.y + r.h - 0.3, my));
+    if (onStairs(r.id, x, y)) { stairsFrom(r.id); return; }   // (a click on the stairs: up them, or, in the well, down)
     A.goTo({ x, y, room: r.id });
   } else { const room = House.at(mx, my); if (room && !indoor(room)) A.goTo({ x: mx, y: my, room }); }
 });
@@ -410,12 +413,17 @@ addEventListener('keydown', e => {
   keys[k] = true;
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-// WASD: walk straight; only through doorways.
+// The stairs: whether a point is on them (in the stairwell) or over them (the well, on the landing); and taking them, from either end.
+const onStairs = (rid, x, y) => (rid === 'stairs' && House.stairHeight(x, y) != null) || (rid === 'landing' && House.stairHeight(x - House.UP_X, y) != null);
+const stairsFrom = rid => A.goTo(rid === 'stairs' ? Object.assign({ room: 'landing' }, House.STAIR_HEAD, { y: House.STAIR_HEAD.y + 0.5 }) : Object.assign({ room: 'stairs' }, House.STAIR_FOOT, { y: House.STAIR_FOOT.y + 0.4 }));
+// WASD: walk straight; only through doorways; onto the stairs at either end, and they're taken.
 function steer(dt) {
   const P = S.player; if (P.busy || P.who !== 'warden' || P.asleep) return;
   let dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), dy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   if (!dx && !dy) return;
+  if (P.path.length && (P.path.some(q => q.flight) || onStairs(P.room, P.x, P.y))) return;   // (on the stairs: they're taken to the end)
   P.path = []; const k = 3.2 / Sim.R * dt / Math.hypot(dx, dy), nx = P.x + dx * k, ny = P.y + dy * k, to = House.at(nx, ny);
+  if (onStairs(P.room, nx, ny) && (P.room === 'stairs' ? dy < 0 : dx < 0) && Math.hypot(P.x - (P.room === 'stairs' ? House.STAIR_FOOT : House.STAIR_HEAD).x, P.y - (P.room === 'stairs' ? House.STAIR_FOOT : House.STAIR_HEAD).y) < 1.1) { stairsFrom(P.room); return; }
   if (!to || !House.isOpen(nx, ny)) return;
   if (to !== P.room) { const door = House.DOORS.find(([a, b2, x, y, w = 1.2]) => ((a === P.room && b2 === to) || (b2 === P.room && a === to)) && Math.hypot(x - nx, y - ny) < Math.max(1.6, w / 2 + 0.4)); if (!door) return; }
   P.x = nx; P.y = ny; P.room = to;

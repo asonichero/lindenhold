@@ -6,10 +6,10 @@
 // Outdoors is one picture: the grounds, the walls and fences standing up, the trees, and the house, the scullery and the barn, each
 // its roof and its south face.
 //
-// The stairs are one flight, rising north: in the stairwell, treads and risers climbing up the picture and out of it at the top; on the
-// landing, the same flight dropping into the well. What hangs on a back wall (the timetable, the coat hooks) is painted on it.
+// The stairs, in the stairwell's north-west corner: a wide first flight rising north to a half-landing, a narrower second along the back
+// wall and out of the picture at the top, drawn as a height field (House.stairHeight); on the landing, the same dropping into the well. What hangs on a back wall (the timetable, the coat hooks) is painted on it.
 //
-//   Art.room(id) → { bg, props: [{ c, x, y, at }], w, h, toPx(x, y) → [px, py], toM(px, py) → [x, y], well? }   (cached; at: the front edge, for depth)
+//   Art.room(id) → { bg, props: [{ c, x, y, at }], w, h, toPx(x, y) → [px, py], toM(px, py) → [x, y], wells? }   (cached; at: the front edge, for depth)
 //   Art.grounds() → the same, for the outdoors · Art.PXM, Art.DEP, Art.WALL
 (function (root) {
 'use strict';
@@ -67,6 +67,7 @@ def('chimney', '#a8604a', { z: 4 }); def('chimneyTop', '#a8604a', { z: 5, tone: 
 def('wallS', '#a8a090', { z: 4 }); def('wallSTop', '#bcb4a4', { z: 5, tone: 'l' }); def('fence', '#7a5634', { z: 4 }); def('fenceTop', '#8a6440', { z: 5, tone: 'l' }); def('picket', '#efe8dc', { z: 4 });
 def('gate', '#2e2e34', { z: 5 }); def('runner', '#8e4e62', { z: 6, shade: 0 }); def('riser', '#7a5236', { z: 5, outline: false, shade: 0 }); def('tread', '#b08458', { z: 5, outline: false, shade: 0 });
 def('pit', '#1e1614', { z: 1, outline: false, shade: 0 }); def('pitWall', '#4a3a30', { z: 1.1, outline: false, shade: 0 }); def('treadD', '#6a4a32', { z: 1.2, outline: false, shade: 0 }); def('riserD', '#4a3424', { z: 1.2, outline: false, shade: 0 });
+def('stringer', '#9a7050', { z: 5, outline: false, shade: 0 }); def('runnerD', '#5a3040', { z: 1.3, outline: false, shade: 0 }); def('nosing', '#c89a6a', { z: 5.5, outline: false, shade: 0 }); def('nosingD', '#7a5a40', { z: 1.3, outline: false, shade: 0 });
 def('partition', '#c8b49a', { z: 6 }); def('partitionTop', '#dccab0', { z: 7, tone: 'l' }); def('stallFloor', '#d8d2c6', { z: 5, outline: false, shade: 0 });
 
 // ── Drawing into a piece's own buffer, in the room picture's pixels ──
@@ -81,6 +82,46 @@ function piece(x0, y0, w, h, at, draw) {
   };
   draw(o);
   return { c: Pix.toCanvas(Pix.render(P, mats), w, h), x: x0, y: y0, at, w, h };
+}
+// ── The stairs, as a height field: column by column, back to front, each 5 cm of floor a pixel row of tread at its height; the drop to
+// the next, nearer, lower step its riser, facing you (the step's nosing above it); a drop of more than a step, the flight's closed side.
+// put(x, y, h, mat) paints a run of pixels; base: the floor the picture is of (0 in the stairwell, the rise on the landing). ──
+function stairField(put, toPx, toM, x0, x1, ox, base, dark) {
+  const S = House.STAIR, step = S.rise / (S.first.treads * 2), [pL] = toPx(x0 + ox, 0), [pR] = toPx(x1 + ox, 0);
+  const T = dark ? [M.treadD, M.riserD, M.runnerD, M.nosingD, M.pitWall] : [M.tread, M.riser, M.runner, M.nosing, M.stringer];
+  const fx = S.first.x + S.first.w / 2, ry0 = S.second.y + 0.2, ry1 = S.second.y + S.second.h - 0.2;
+  for (let X = Math.round(pL); X < Math.round(pR); X++) {
+    const wx = toM(X + 0.5, 0)[0] - ox; let lastTop = null, lastZ = null;
+    for (let y = S.half.y; y < S.first.y + S.first.h + 0.3; y += 0.05) {
+      const z = House.stairHeight(wx, y), Y = toPx(0, y)[1];
+      if (z == null) {
+        if (lastZ != null && !base && lastZ > 0.01) {
+          if (lastZ > step * 1.5) {   // (the flight's closed side: panelled, the string along under the treads, a skirting at the foot)
+            put(X, lastTop + 1, Y - lastTop - 1, T[4]); put(X, lastTop + 1, 3, T[1]); put(X, Y - 3, 3, T[1]);
+            if ((X - Math.round(pL)) % 22 === 0) put(X, lastTop + 4, Y - lastTop - 7, T[1]);
+          } else put(X, lastTop + 1, Y - lastTop - 1, T[1]);
+        }
+        break;
+      }
+      const top = Math.round(Y - U(z - base));
+      if (lastTop != null && top > lastTop + 1) { put(X, lastTop + 1, top - lastTop - 1, top - lastTop > U(step) * 1.6 + 2 ? T[4] : T[1]); put(X, lastTop, 1, T[3]); }
+      const run = wx < S.second.x ? (Math.abs(wx - fx) < 0.42 && y > ry0) || (y > ry0 && y < ry1 && wx > fx - 0.42) : y > ry0 && y < ry1;
+      put(X, top, 1, run ? T[2] : T[0]); lastTop = top; lastZ = z;
+    }
+  }
+}
+// (a handrail on its balusters, along a run of points: zOf, the height of what it stands on)
+function rail(o, toPx, pts, zOf, hh = 0.9) {
+  let prev = null;
+  for (let k = 0; k < pts.length - 1; k++) {
+    const [ax, ay] = pts[k], [bx, by] = pts[k + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 0.22));
+    for (let i = (k ? 1 : 0); i <= n; i++) {
+      const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n, [px, py] = toPx(x, y), z = zOf(x, y), top = py - U(z + hh), end = i === n && k === pts.length - 2 || i === 0;
+      if (end || (i === n)) { o.rect(px - 2, top - 2, 5, U(hh) + 2, M.woodD); o.rect(px - 2, top - 4, 5, 2, M.oakTop); } else o.rect(px - 1, top, 2, U(hh), M.oak);
+      if (prev) { o.line(prev[0], prev[1], px, top, M.woodD); o.line(prev[0], prev[1] + 1, px, top + 1, M.woodD); }
+      prev = [px, top];
+    }
+  }
 }
 // A box: its top (foreshortened) and its front (upright, hp pixels), from the back edge b to the front edge f on the floor.
 function box(o, L, R, b, f, hp, top, front, shade = true) {
@@ -98,7 +139,7 @@ const H = { bed: 0.5, table: 0.75, desk: 0.76, chair: 0.45, armchair: 0.45, benc
 const BLANK = { white: 1 };
 function build(f, rid, toPx) {
   const k = f.kind;
-  if (k === 'rug' || k === 'flight' || k === 'well' || k === 'board' || k === 'hooks') return null;
+  if (k === 'rug' || k === 'stair' || k === 'well' || k === 'board' || k === 'hooks') return null;
   const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h), hp = U(H[k] == null ? 0.8 : H[k]), w = R - L;
   const pad = 4, top = b - hp - (k === 'tree' ? U(4.2) : k === 'chair' || k === 'armchair' ? U(0.55) : k === 'bed' ? U(0.5) : 8);
   // (a chair facing north: its back, on the near side, is in front of whoever sits in it, so it's a piece of its own)
@@ -318,21 +359,6 @@ const BUILD = {
     o.rect(g.L, g.f - hp, g.R - g.L, 1, M.white); o.rect(g.L, g.b - hp - ridge + (g.f - g.b + ridge) / 2, g.R - g.L, 1, M.white);
     for (let x = g.L + 4; x < g.R - 4; x += 9) o.ellipse(x, g.f - 6, 3, 4, M.leaf);
   },
-  // (the flight, rising north up the picture: a riser, then a tread, sixteen times, a runner up the middle; a stringer each side; on the
-  // open side, the handrail on its balusters)
-  flight(o, g, f) {
-    const n = 16, rp = (g.hp / n), dp = (g.f - g.b) / n;
-    let y = g.f;
-    for (let k = 0; k < n; k++) {
-      o.rect(g.L, y - rp, g.R - g.L, rp + 1, M.riser); y -= rp;
-      o.rect(g.L, y - dp, g.R - g.L, dp, M.tread); o.rect(g.L, y - 1, g.R - g.L, 1, M.oakTop); y -= dp;
-    }
-    const m = Math.round((g.R - g.L) * 0.22); o.rect(g.L + m, y, g.R - g.L - 2 * m, g.f - y, M.runner);
-    for (let k = 0, yy = g.f; k < n; k++) { yy -= rp; o.rect(g.L + m, yy, g.R - g.L - 2 * m, 1, M.rugBorder); yy -= dp; }
-    o.rect(g.L - 2, y, 3, g.f - y, M.woodD); o.rect(g.R - 1, y, 3, g.f - y, M.woodD);
-    for (let k = 0, yy = g.f; k <= n; k += 2) { o.rect(g.R + 1, yy - U(0.9), 2, U(0.9), M.oak); yy -= 2 * (rp + dp); }
-    o.rect(g.R, y - U(0.9), 4, g.f - y, M.woodD); o.rect(g.R, g.f - U(1.0), 5, U(1.0), M.woodD); o.rect(g.R - 1, g.f - U(1.0) - 3, 7, 4, M.oakTop);
-  },
   post(o, g) { o.rect(g.L, g.f - g.hp, Math.max(3, g.R - g.L), g.hp, M.wood); },
   line(o, g) {
     const x = g.L, y0 = g.b - g.hp, y1 = g.f - g.hp;
@@ -401,15 +427,14 @@ function room(id) {
     P.rect(L, b, R - L, fr - b, c); P.rect(L + 3, b + 2, R - L - 6, 2, M.rugBorder); P.rect(L + 3, fr - 4, R - L - 6, 2, M.rugBorder); P.rect(L + 3, b + 2, 2, fr - b - 4, M.rugBorder); P.rect(R - 5, b + 2, 2, fr - b - 4, M.rugBorder);
     for (let x = L + 10; x < R - 8; x += 8) for (let y = b + 8; y < fr - 6; y += 6) P.px(x + ((y / 6) % 2) * 4, y, M.rugDot);
   }
-  // (the well on the landing: the flight dropping away into it, tread by tread, until the floor in front hides it)
-  let well = null;
+  // (the well on the landing, an L: the stairs dropping away into it, the second flight's treads and, deep down, the half-landing,
+  // until the floor in front hides them)
+  const wells = [];
   for (const f of House.FURNITURE[id] || []) if (f.kind === 'well') {
-    const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h), Fl = House.FLIGHT, [fL] = toPx(Fl.x + House.UP_X, 0), [fR] = toPx(Fl.x + House.UP_X + Fl.w, 0);
-    well = { L, R, b, f: fr };
-    P.rect(L, b, R - L, fr - b, M.pit); P.rect(L, b, R - L, U(1.2), M.pitWall);
-    const n = Fl.treads, rp = U(Fl.rise) / n, dp = (toPx(0, Fl.bottom)[1] - toPx(0, Fl.top)[1]) / n, clip = [0, 0, w, fr];
-    for (let k = 0, y = toPx(0, Fl.top)[1]; k < n && y < fr; k++) { P.rect(fL, y, fR - fL, dp, M.treadD, { clip }); y += dp; P.rect(fL, y, fR - fL, rp, M.riserD, { clip }); y += rp; }
-    P.rect(L, b, 2, fr - b, M.pitWall); P.rect(R - 2, b, 2, fr - b, M.pitWall);
+    const [L, b] = toPx(f.x, f.y), [R, fr] = toPx(f.x + f.w, f.y + f.h), clip = [L, b, R, fr];
+    wells.push({ L, R, b, f: fr, x: f.x, y: f.y, w: f.w, h: f.h });
+    P.rect(L, b, R - L, fr - b, M.pit); P.rect(L, b, R - L, Math.min(fr - b, U(1.6)), M.pitWall);
+    stairField((x, y, hh, m) => P.rect(x, y, 1, hh, m, { clip }), toPx, toM, f.x - House.UP_X, f.x + f.w - House.UP_X, House.UP_X, House.STAIR.rise, true);
   }
   // (what hangs on the back wall: the timetable, the coat hooks)
   for (const f of House.FURNITURE[id] || []) if ((f.kind === 'board' || f.kind === 'hooks') && Math.abs(f.y - r.y) < 0.2) {
@@ -440,14 +465,28 @@ function room(id) {
   const props = [];
   for (const f of House.FURNITURE[id] || []) { const p = build(f, id, toPx); if (p) props.push(p); }
   if (id === 'stairs') for (const bch of House.BENCHES) props.push(build({ kind: 'bench', x: bch.x, y: bch.y, w: bch.w, h: bch.h }, 'stairs', toPx));
-  // (the flight, in the stairwell; on the landing, the balustrade round the well, open at the head of the stairs)
-  if (id === 'stairs') { const Fl = House.FLIGHT, [L, b] = toPx(Fl.x, Fl.top), [R, fr] = toPx(Fl.x + Fl.w, Fl.bottom), hp = U(Fl.rise); props.push(piece(L - 3, b - hp - U(1.0) - 2, R - L + 10, fr - b + hp + U(1.0) + 6, fr, o => BUILD.flight(o, { L, R, b, f: fr, hp }))); }
-  if (well) { const { L, R, b, f: fr } = well, hh = U(0.95); props.push(piece(L - 3, b - hh - 3, R - L + 6, fr - b + hh + 6, fr + 1, o => {
-    for (const x of [L - 1, R - 2]) { o.rect(x, b - hh, 3, fr - b, M.woodD); o.rect(x, fr - hh, 3, hh, M.woodD); }
-    o.rect(L - 1, fr - hh, R - L + 2, 3, M.woodD); for (let x = L + 3; x < R - 3; x += 5) o.rect(x, fr - hh + 3, 2, hh - 3, M.oak);
-    for (let y = b + 6; y < fr - 2; y += 8) { o.rect(L - 1, y - hh, 3, hh, M.oak); o.rect(R - 2, y - hh, 3, hh, M.oak); }
-  })); }
-  const out = { bg: Pix.toCanvas(Pix.render(P, mats), w, h), props: props.flat(), w, h, toPx, toM, well };
+  // (the stairs, in the stairwell: the first flight and the half-landing, railed on their open side; the second flight along the back
+  // wall, its closed side to you, its rail on top. On the landing, the balustrade round the well, open at the head of the stairs.)
+  if (id === 'stairs') {
+    const S = House.STAIR, Z = (x, y) => House.stairHeight(x, y) || 0, Y = y => toPx(0, y)[1];
+    const xA = S.first.x, xB = S.second.x, xC = S.second.x + S.second.w, fA = S.first.y + S.first.h, fB = S.second.y + S.second.h;
+    props.push(piece(toPx(xA, 0)[0] - 2, Y(S.half.y) - U(S.half_at + 1.2), toPx(xB, 0)[0] - toPx(xA, 0)[0] + 7, Y(fA) - Y(S.half.y) + U(S.half_at + 1.2) + 4, Y(fA), o => {
+      stairField((x, y, hh, m) => o.rect(x, y, 1, hh, m), toPx, toM, xA, xB, 0, 0, false);
+      rail(o, toPx, [[xB, fA], [xB, S.first.y], [xB, fB]], (x, y) => Z(x - 0.02, y));
+    }));
+    props.push(piece(toPx(xB, 0)[0] - 2, Y(S.second.y) - U(S.rise + 1.2), toPx(xC, 0)[0] - toPx(xB, 0)[0] + 6, Y(fB) - Y(S.second.y) + U(S.rise + 1.2) + 3, Y(fB), o => {
+      stairField((x, y, hh, m) => o.rect(x, y, 1, hh, m), toPx, toM, xB, xC, 0, 0, false);
+      rail(o, toPx, [[xB, fB], [xC, fB]], (x, y) => Z(Math.min(x + 0.02, xC - 0.02), y - 0.02));
+    }));
+  }
+  if (wells.length) {
+    const S = House.STAIR, ox = House.UP_X, xA = S.first.x + ox, xB = S.second.x + ox, xC = S.second.x + S.second.w + ox, fA = S.first.y + S.first.h, fB = S.second.y + S.second.h;
+    for (const pts of [[[xA, fA], [xB, fA]], [[xB, fA], [xB, fB]], [[xB, fB], [xC, fB]]]) {
+      const [L] = toPx(Math.min(pts[0][0], pts[1][0]), 0), [R] = toPx(Math.max(pts[0][0], pts[1][0]), 0), b = toPx(0, Math.min(pts[0][1], pts[1][1]))[1], fr = toPx(0, Math.max(pts[0][1], pts[1][1]))[1];
+      props.push(piece(L - 3, b - U(1.0) - 5, R - L + 7, fr - b + U(1.0) + 7, fr + 1, o => rail(o, toPx, pts, () => 0, 0.95)));
+    }
+  }
+  const out = { bg: Pix.toCanvas(Pix.render(P, mats), w, h), props: props.flat(), w, h, toPx, toM, wells };
   roomCache.set(id, out); return out;
 }
 

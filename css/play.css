@@ -45,8 +45,8 @@ body.play { overflow: hidden; }
 .rowi { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px dashed var(--paper3); }
 .rowi b:first-child, .rowi .btn:first-child { min-width: 80px; }
 .rowi span { flex: 1; }
-.bar { display: inline-block; height: 6px; width: 80px; flex: none !important; background: var(--paper3); box-shadow: 0 0 0 1px var(--ink); }
-.bar i { display: block; height: 100%; }
+.rowi .bar { display: inline-block; height: 6px; width: 80px; flex: none !important; background: var(--paper3); box-shadow: 0 0 0 1px var(--ink); }
+.rowi .bar i { display: block; height: 100%; }
 .cols { columns: 2; }
 #jump { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,8,20,0.6); z-index: 40; }
 #jump .panel { padding: 12px 20px; text-align: center; }
