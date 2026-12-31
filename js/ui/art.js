@@ -185,7 +185,10 @@ const BUILD = {
     for (const x of [g.L + 1, g.R - 4]) o.rect(x, g.f - g.hp + 4, 3, g.hp - 4, t[1]);
     if (g.f - g.b > 10) for (const x of [g.L + 2, g.R - 5]) o.rect(x, g.b - g.hp + 6, 3, g.hp - 6 - 2, t[1]);
     box(o, g.L, g.R, g.b, g.f, g.hp, t[0], null, false); o.rect(g.L, g.f - g.hp, g.R - g.L, 4, t[1]);
-    if (rid === 'refectory') for (let x = g.L + 8; x < g.R - 8; x += 18) { o.ellipse(x, g.b - g.hp + (g.f - g.b) / 2, 3, 2, M.porcelainTop); }
+    if (rid === 'refectory') for (const u of House.USES.filter(u => u.room === 'refectory' && (u.use === 'meal' || u.use === 'staff') && u.x > f.x && u.x < f.x + f.w && Math.abs(u.y - (f.y + f.h / 2)) < 1.3)) {
+      const px = g.L + X(u.x - f.x), py = u.y < f.y ? g.b - g.hp + 3 : g.f - g.hp - 3;   // (a place at every seat, at its side of the table)
+      o.ellipse(px, py, 3, 2, M.porcelainTop); o.rect(px - 6, py - 1, 1, 3, M.metal); o.rect(px + 5, py - 1, 1, 3, M.metal);
+    }
     if (rid === 'scullery') o.rect(g.L + 6, g.b - g.hp + 2, 14, 6, M.cloth1);
   },
   desk(o, g, f, rid) {

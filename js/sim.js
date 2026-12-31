@@ -1166,7 +1166,7 @@ function staffStep(S, r) {
   // The Deputy's lunch, at the top table.
   if (P.who === 'deputy') {
     const L = deputyLunch(S);
-    if (L && !P.lunch && !P.busy) { P.lunch = true; const u = House.usesIn('refectory', 'staff')[1]; P.path = House.route(P, u); P.goal = u; }
+    if (L && !P.lunch && !P.busy) { P.lunch = true; const u = House.usesIn('refectory', 'staff')[0]; P.path = House.route(P, u); P.goal = u; }
     if (!L && P.lunch) P.lunch = false;
   }
 }

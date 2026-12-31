@@ -175,9 +175,10 @@ const FURNITURE = {
   // (your desk, turned side on: your chair behind it to the east, the one to the west where they go across your knee, turned out)
   study: [F('shelves', 0.5, 0, 4.2, 0.45), F('rug', 3.6, 0.9, 5.0, 4.2), F('desk', 5.6, 1.5, 0.8, 1.9, 'desk'), chair(6.6, 2.25, 'left', 'your chair'), chair(4.9, 2.25, 'right'),
     F('cabinet', 9.5, 1.0, 0.5, 2.0, 'cabinet'), F('armchair', 0.5, 4.8, 0.8, 0.8, null, { face: 'right' }), F('armchair', 2.4, 4.8, 0.8, 0.8, null, { face: 'left' })],
-  refectory: [F('bench', 1.5, 1.3, 7, 0.4), F('table', 1.5, 1.8, 7, 0.9, 'long table'), F('bench', 1.5, 2.8, 7, 0.4), F('bench', 1.5, 4.5, 7, 0.4), F('table', 1.5, 5.0, 7, 0.9, 'long table'),
-    F('bench', 1.5, 6.0, 7, 0.4), F('table', 2.0, 8.2, 6.0, 0.9, 'top table'), ...[2.6, 4.0, 5.4, 6.8].map(x => chair(x, 9.2, 'back')), chair(8.2, 8.4, 'left'),
-    F('dresser', 9.5, 1.0, 0.5, 3.0), F('serving', 0, 7.0, 0.6, 2.5)],
+  // (one long table for the twelve, six a side on benches; the top table, facing them, for you and the Deputy; the fire on the west wall)
+  refectory: [F('bench', 2.75, 2.9, 4.5, 0.4), F('table', 2.75, 3.4, 4.5, 0.9, 'long table'), F('bench', 2.75, 4.4, 4.5, 0.4),
+    F('table', 3.8, 8.2, 2.4, 0.9, 'top table'), chair(4.15, 9.2, 'back', 'your chair'), chair(5.35, 9.2, 'back'),
+    F('fire', 0, 3.0, 0.5, 1.8, 'fireplace'), F('dresser', 9.5, 1.0, 0.5, 3.0), F('serving', 0, 7.0, 0.6, 2.5)],
   hall: [F('board', 0.2, 0, 1.1, 0.05, 'timetable'), F('table', 3.0, 0, 2.0, 0.5, 'hall table'), chair(5.3, 0.1, 'left'), F('clock', 6.9, 0, 0.5, 0.45, 'clock'), F('plant', 7.45, 0.05, 0.5, 0.5), F('stand', 0, 1.5, 0.5, 0.5, 'hall stand'), F('rug', 1.5, 3.0, 5.0, 6.0)],
   library: [F('shelves', 0.6, 0, 8.8, 0.45), F('shelves', 9.55, 0.9, 0.45, 3.6), F('fire', 0, 4.0, 0.5, 1.8, 'fireplace'), F('table', 2.6, 1.5, 0.9, 2.2, 'reading table'),
     F('table', 5.4, 1.5, 0.9, 2.2, 'reading table'), ...[1.8, 2.9].flatMap(y => [chair(2.0, y, 'right'), chair(3.6, y, 'left'), chair(4.8, y, 'right'), chair(6.4, y, 'left')]),
@@ -356,11 +357,11 @@ const USES = [];
 const use = (rid, kind, x, y, pose, facing, extra) => { const p = OUTDOORS.has(rid) ? { x, y: so(y) } : L(rid, x, y); USES.push(Object.assign({ id: rid + ':' + kind + ':' + USES.length, room: rid, use: kind, x: p.x, y: p.y, pose, facing }, extra || {})); };
 // (a chair's seat: where someone sitting in it is, facing as it faces)
 const seat = (rid, f) => ({ x: f.x - byId[rid].x + f.w / 2, y: f.y - byId[rid].y + f.h / 2 + 0.05, facing: f.face });
-for (const tb of [1.8, 5.0]) for (let k = 0; k < 7; k++) {   // the long tables: a bench either side
-  use('refectory', 'meal', 2.0 + k, tb - 0.3, 'sit', 'front'); use('refectory', 'meal', 2.0 + k, tb + 1.2, 'sit', 'back');
+for (let k = 0; k < 6; k++) {   // the long table: twelve places, six on the bench either side
+  use('refectory', 'meal', 3.125 + 0.75 * k, 3.1, 'sit', 'front'); use('refectory', 'meal', 3.125 + 0.75 * k, 4.6, 'sit', 'back');
 }
-// (the top table's chairs, on its south side, are yours and the Night Steward's, and prefects' one day)
-for (const [k, x] of [2.6, 4.0, 5.4, 6.8].entries()) use('refectory', 'staff', x + 0.25, 9.5, 'sit', 'back', { seat: k });
+// (the top table's two chairs, on its south side facing the room: yours, then the Deputy's)
+for (const [k, x] of [4.15, 5.35].entries()) use('refectory', 'staff', x + 0.25, 9.5, 'sit', 'back', { seat: k });
 for (const f of FURNITURE.library.filter(f => f.kind === 'chair')) { const s = seat('library', f); use('library', s.x > 8 ? 'work' : 'desk', s.x, s.y, 'sit', s.facing); }
 for (const f of FURNITURE.library.filter(f => f.kind === 'armchair')) { const s = seat('library', f); use('library', 'rest', s.x, s.y, 'sit', s.facing); }
 for (let k = 0; k < 6; k++) use('library', 'work', 1.2 + k * 1.5, 0.95, 'stand', 'back');   // shelving books
@@ -391,8 +392,8 @@ CORNERS.forEach(c => USES.push({ id: 'hall:corner:' + USES.length, room: 'hall',
 // (straight after a spanking: facing the stairwell's back wall, outside the study, so the next can come in at once)
 WALL.forEach(w => USES.push({ id: 'stairs:after:' + USES.length, room: 'stairs', use: 'after', x: w.x, y: w.y, pose: 'stand', facing: 'back', arms: 'head' }));
 // The duty teams' places (TEAMS): laying and clearing the refectory, the ground-floor housework, upstairs, the laundry.
-for (const x of [2.5, 5.0, 7.5]) use('refectory', 'work', x, 3.9, 'stand', 'back');
-use('refectory', 'work', 4.5, 7.6, 'stand', 'back');
+for (const x of [3.5, 5.0, 6.5]) use('refectory', 'work', x, 5.25, 'stand', 'back');   // (laying and clearing: the long table, and the top)
+use('refectory', 'work', 5.0, 7.75, 'stand', 'front');
 for (const [x, y] of [[1.5, 1.6], [6.5, 1.6], [1.5, 9.5], [6.5, 9.5]]) use('hall', 'work', x, y, 'floor', 'back');
 for (const x of [2.0, 4.0]) use('bootroom', 'work', x, 1.4, 'stand', 'back');
 use('bootroom', 'work', 7.4, 2.2, 'stand', 'back');
@@ -423,7 +424,7 @@ const ST = (rid, otk, over) => { for (const p of [otk, over]) if (p) for (const 
 const P_ = (wx, wy, gx, gy, label, wpose) => ({ w: { x: wx, y: wy, pose: wpose || 'sit', facing: 'front' }, g: { x: gx, y: gy }, label });
 const STATIONS = {
   study: ST('study', P_(5.15, 2.55, 5.15, 3.45, 'the chair, turned out'), P_(6.9, 3.95, 6.0, 3.75, 'Over the desk', 'stand')),
-  refectory: ST('refectory', P_(8.45, 8.7, 8.45, 9.65, 'the end chair, turned out'), P_(5.9, 7.6, 4.8, 7.85, 'Over the top table', 'stand')),
+  refectory: ST('refectory', P_(5.6, 9.55, 5.6, 10.45, 'the top-table chair, turned out'), P_(5.9, 7.6, 4.8, 7.85, 'Over the top table', 'stand')),
   kitchen: ST('kitchen', P_(6.45, 3.6, 6.45, 4.5, 'the kitchen chair'), P_(2.3, 4.7, 2.9, 4.35, 'Over the kitchen table', 'stand')),
   library: ST('library', P_(2.25, 3.2, 2.25, 4.1, 'a reading chair, turned out'), P_(6.8, 4.2, 5.85, 3.95, 'Over the reading table', 'stand')),
   hall: ST('hall', P_(5.55, 0.4, 5.55, 1.3, 'the hall chair'), P_(2.9, 1.2, 4.0, 0.85, 'Over the hall table', 'stand')),
