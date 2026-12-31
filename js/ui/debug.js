@@ -145,8 +145,8 @@ function draw() {
   { const K = S.cook, mv = K.path.length > 0;
     if (!K.away) { drawFigure(COOK_LOOK, 'f', K.x, K.y, { pose: mv ? 'walk' : 'stand', frame: mv ? Math.floor(frame / 6) % 4 : 0 });
       ctx.fillStyle = '#e8d8a0'; ctx.font = '9px system-ui'; ctx.textAlign = 'center'; ctx.fillText(K.who === 'relief' ? 'Relief cook' : 'Cook', K.x * PX, K.y * PX + 11); ctx.textAlign = 'left'; } }
-  // The Deputy, holding your study on a day you roam.
-  if (S.deputy.on) { const p = House.SUITE; drawFigure(DEPUTY_LOOK, 'm', p.x, p.y, { pose: 'sit' }); ctx.fillStyle = '#d8a0c0'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Deputy', p.x * PX, p.y * PX + 12); ctx.textAlign = 'left'; }
+  // The Deputy, walking the house on a day you roam (and holding your study).
+  if (S.deputy.on) { const p = S.deputy, mv = p.path.length > 0; drawFigure(DEPUTY_LOOK, 'm', p.x, p.y, { pose: mv ? 'walk' : p.room === 'study' && !mv ? 'sit' : 'stand', frame: mv ? Math.floor(frame / 6) % 4 : 0 }); ctx.fillStyle = '#d8a0c0'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Deputy', p.x * PX, p.y * PX + 12); ctx.textAlign = 'left'; }
   const order = S.guests.filter(g => g.present && vs[g.id]).sort((a, z) => a.y - z.y);
   for (const g of order) drawGuest(vs[g.id], g);
   const P = S.player, moving = P.path.length > 0, pp = v.player.pose, dep = P.who === 'deputy';

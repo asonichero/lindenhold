@@ -161,8 +161,8 @@ const FURNITURE = {
   cookBath: [F('shower', 55.8, 5.4, 1.2, 1.2), F('wc', 57.6, 5.4, 1.2, 1.4), F('basin', 55.8, 7.3, 0.6, 0.6)],
   cookRoom: [F('bed', 61.6, 0.4, 2, 3), F('wardrobe', 59.3, 0.4, 2, 0.8), F('armchair', 59.4, 5.2, 1.4, 1.4)],
   // (the copper and the sinks, the mangle, the drying rack and the ironing table, the shelves of linen)
-  scullery: [F('copper', 0.4, 0.4, 1.4, 1.4, 'copper'), F('sink', 2.3, 0.3, 3, 0.8, 'sinks'), F('mangle', 4.6, 3.2, 1, 1, 'mangle'), F('rack', 0.3, 4, 0.8, 3, 'drying rack'),
-    F('table', 2.2, 5.6, 2.4, 1, 'ironing'), F('shelves', 0.3, 8.3, 4, 0.6, 'linen')],
+  scullery: [F('copper', 0.4, 0.4, 1.4, 1.4, 'copper'), F('sink', 2.3, 0.3, 3, 0.8, 'sinks'), F('mangle', 4.6, 3.2, 1, 1, 'mangle'), F('rack', 0.3, 3, 0.8, 2.4, 'drying rack'),
+    F('table', 2.2, 5.6, 2.4, 1, 'ironing'), F('shelves', 0.3, 6, 0.6, 3.6, 'linen')],   // (the linen on the west wall, clear of the door out)
   // (the washing line, by the scullery's door: posts, and the line between them)
   sideyard: [F('post', 1.4, 13, 0.25, 0.25), F('post', 1.4, 21, 0.25, 0.25), F('line', 1.5, 13.1, 0.05, 8, 'washing line')],
   landing: [F('well', 64, 0, 8, 6), F('press', 73.4, 5.4, 2.4, 1.2, 'linen press'), F('chair', 74.9, 2.6, 0.8, 0.8)],

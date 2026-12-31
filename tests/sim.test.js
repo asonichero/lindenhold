@@ -91,7 +91,7 @@ test('at 18:00 everyone waiting is deferred; after an hour of dinner they wait a
 test('see me tonight: the bench at 19:00, not an hour after being told', () => {
   const S = Sim.create({ seed: 5 });
   at(S, 4);                                       // 11:00
-  const A = Sim.api(S), g = S.guests[0]; owe(g, 'skipping', 2);
+  const A = Sim.api(S), g = S.guests.find(x => x.state === 'routine' && !x.owed.length && !S.appts.some(a => a.id === x.id)); owe(g, 'skipping', 2);
   assert.ok(A.writeUp(g.id));
   assert.strictEqual(g.state, 'routine');
   at(S, 11.5);                                    // 18:30: still at dinner
@@ -393,4 +393,23 @@ test('an appointment begins with a conversation at your desk, then your decision
   assert.ok(A.decide(h.id, 'spank'));
   assert.strictEqual(h.state, 'correcting');
   assert.ok(S.log.some(l => l.kind === 'hearing'));
+});
+
+
+test('on a day you roam the Deputy still walks the house, and the Reckoning opens with a conversation', () => {
+  const S = Sim.create({ seed: 3, offMode: 'roam' }), ctl = Bot.make('balanced');
+  Sim.setTempt(3);
+  at(S, 24 * 4 + 5, ctl);                                   // Friday 12:00
+  Sim.setTempt(1);
+  const rooms = new Set(); for (let i = 0; i < 400; i++) { Sim.step(S, 10, ctl); rooms.add(S.deputy.room); }
+  assert.ok(rooms.size >= 3, 'the Deputy walks about');
+  at(S, 24 * 5 + 14.9, ctl);
+  assert.ok(S.log.some(l => l.kind === 'deputy'), 'the Deputy caught someone');
+  // A weekday Reckoning: yours, a conversation first.
+  const W = Sim.create({ seed: 7 }), A = Sim.api(W);
+  at(W, 4);
+  const g = W.guests.find(x => x.state === 'routine' && !x.owed.length && !W.appts.some(a => a.id === x.id)); owe(g, 'skipping', 2); A.writeUp(g.id);
+  at(W, 13.5);                                              // 20:30
+  Object.assign(W.player, House.SUITE, { path: [] });
+  if (g.state === 'waiting') { assert.ok(A.serve(g.id)); assert.strictEqual(W.player.busy.kind, 'hearing'); }
 });
