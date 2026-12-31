@@ -253,8 +253,8 @@ table.cal td.today { outline: 2px solid #c84040; }
 #scene .dist .bar b { position: absolute; top: calc(var(--u) * -2); bottom: calc(var(--u) * -2); width: var(--u); background: var(--paper); }
 #scene .dist .bar b.harsh { background: var(--red); width: calc(var(--u) * 2); }
 /* (Linden Hold: the fair band, shaded behind the fill with a bright edge either side; named under the bar) */
-#scene .dist .bar u.aim { position: absolute; top: calc(var(--u) * -3); bottom: calc(var(--u) * -3); background: rgba(242, 226, 196, 0.22); box-shadow: inset var(--u) 0 0 #f2e2c4, inset calc(var(--u) * -1) 0 0 #f2e2c4; z-index: 1; pointer-events: none; }
-#scene .lab .aimlab { float: right; color: #f2e2c4; }
+#scene .dist .bar u.aim { position: absolute; top: calc(var(--u) * -3); bottom: calc(var(--u) * -3); background: rgba(232, 184, 74, 0.45); box-shadow: inset calc(var(--u) * 2) 0 0 #f2d27a, inset calc(var(--u) * -2) 0 0 #f2d27a; z-index: 1; pointer-events: none; }
+#scene .lab .aimlab { float: right; color: #f2d27a; }
 #scene .lab { color: #c8a8a0; margin-bottom: calc(var(--u) * 1); line-height: 1.15; }
 #scene .two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 6); }
 #scene .two.three { grid-template-columns: 1.2fr 1fr 1fr; gap: calc(var(--u) * 4); }
