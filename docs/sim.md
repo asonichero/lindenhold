@@ -108,7 +108,7 @@ What changed:
 - **The Steward is slower:** 2.0–2.6× the Warden's time (was 1.5–2.0×). They also misjudge the band 30% of the time
   (was 20%).
 - **When the answer comes matters more:** on the spot 1.6× (was 1.25×), in a suite by day 1×, at the Reckoning 0.65×
-  (was 1×). A passing smack counts as on the spot.
+  (was 1×). (Round 12: a passing smack no longer answers anything; it works on mood only.)
 
 28 days × 3 seeds, per day:
 
@@ -394,3 +394,41 @@ for any Moderate (it gave a chore to the trusting and compliant); habit builds a
 - **Balanced play lands at 76**, the "75ish" asked for. A hundred isn't reachable: some breaches are never seen, and
   standing counts the day's breaches as well as habit; near-perfect play tops out in the high 80s.
 - **Smacking everything, or letting things slide, sinks the house**: breaches climb past fifty a day and trust goes.
+
+## Round 12: believable discipline
+
+What changed:
+- **Caught means back to work.** Whoever catches a breach sends the guest back (to their duty, out of the kitchen,
+  inside the bounds). Most go at once, some drag their feet, and now and then one refuses: an order defied.
+- **Correcting here:** you choose the room's chair, its table or desk, or your study. You both walk there (a reluctant
+  guest lags), and the scene opens when you're both there. Onlookers stop and watch.
+- **The work, seen:** guests at work are drawn at it and move along the room; idlers stand with arms folded. Rooms
+  get messier through the day (`MESS`) and clear as they work. Looked over after a duty block (within four hours), a
+  room shows who did their share and turns up idling, lateness or absence nobody saw (`foundOut`).
+- **Tells:** before skipping, the kitchen, or going out of bounds, a guest looks about for a minute or two. Seen
+  then, they think better of it (`balked`). When you walk in, those with something in mind straighten up, with a "!".
+- **The hearing:** the guest gives an account (owning up, an excuse, making less of it, or a denial), true or not.
+  You accept it, press them once, or check the bracelet log. This replaces the hidden lie roll.
+- **A passing smack answers nothing.** It's upkeep on mood: warranted, it lowers defiance and firms the habit a
+  little; unwarranted, it costs trust. What they owe stays owed. (It used to settle a minor breach, or a Minimal owed
+  one, so it could quietly cancel an appointment.)
+
+56 days × 4 seeds, per day (round 11 → now):
+
+| | balanced | sender | dealer | smacker | lax |
+|---|---|---|---|---|---|
+| Breaches | 14.0 → 12.4 | 13.9 → 13.9 | 13.1 → 13.5 | 135 → 135 | 57 → 66 |
+| Undisciplined | 0.05 → 0.05 | 0.16 → 0.10 | 0.08 → 0.05 | 6.3 → 7.2 | 5.1 → 4.9 |
+| Fair | 7.7 → 8.2 | 9.6 → 9.8 | 9.1 → 9.4 | 6.3 → 6.3 | 1.0 → 1.0 |
+| Standing, last week | 76 → 76.4 | 70.2 → 70.7 | 76.5 → 77.9 | 22.3 → 22.9 | 24 → 22.1 |
+| Trust at the end | 0.99 → 0.99 | 0.96 → 0.87 | 0.95 → 0.91 | 0.29 → 0.31 | 0.34 → 0.36 |
+
+Per day, balanced: sent back 3.4, defied 0.04, tells 3.2 (0.18 thought better of it), rooms looked over 10.3, found
+out on looking over 0.5, lies caught 0.25, lies believed 0.02, fair excuses 0.44.
+
+- **Balanced play still lands in the mid-70s**, with fewer breaches: tells and sending guests back stop a breach
+  from running on.
+- **Sender and dealer lose some trust.** Their bots press every account that isn't a confession, and doubting the
+  truthful costs a little trust (`doubted` 2.8 and 1.4 a day).
+- **Smacking alone now settles nothing**, so what's owed piles up to 22:00 (undisciplined 7.2 a day). Trust collapses
+  and guests walk out.

@@ -35,6 +35,14 @@ function make(policy = 'balanced', o = {}) {
       const k = policy === 'balanced' ? ['corner', 'kind'].concat(g.stats.defiance > 0.5 ? ['firm'] : [], band >= 2 && g.accord.held ? ['held'] : []) : ['kind'];
       A.after(g.id, k); return;
     }
+    // At the hearing, what they say for themselves: the balanced way checks the bracelet's log when it records it, presses a denial (or what
+    // the less honest say) and accepts the rest; the lax accept everything; the others press, then accept.
+    if (P.busy && (P.busy.kind === 'hearing' || P.busy.kind === 'decide') && P.busy.account && P.busy.account.state === 'open') {
+      const g = Sim.byId(S, P.busy.id), ac = P.busy.account;
+      if (policy === 'balanced' && ac.log && !ac.logged) { A.ask(g.id, 'log'); return; }
+      if (policy !== 'lax' && !ac.pressed && (policy !== 'balanced' || ac.kind === 'deny' || (ac.kind !== 'confess' && g.habits.honest < 0.45))) { A.ask(g.id, 'press'); return; }
+      if (P.busy.kind === 'decide' || policy === 'lax') { A.ask(g.id, 'accept'); if (!P.busy) return; }
+    }
     // After an appointment's conversation: the balanced way (the house's usual); the others always spank, but for the lax, who sets lines.
     if (P.busy && P.busy.kind === 'decide') {
       const g = Sim.byId(S, P.busy.id); st.lastBand = (Sim.caseOf(g) || {}).band || 0;
@@ -74,14 +82,14 @@ function make(policy = 'balanced', o = {}) {
       if (policy === 'lax') { if (owed && !S.ledger.includes(g.id)) A.writeUp(g.id); continue; }
       if (policy === 'smacker') {
         const ready = (st.smackedAt[g.id] || -1e9) < S.t - 5 * M;
-        if (ready && (defiant || (g.breach && !g.breach.hidden) || (owed && g.owed.some(e => e.how === 'act'))) && close(g)) { if (A.smack(g.id)) { st.smackedAt[g.id] = S.t; return; } }
+        if (ready && (defiant || (g.breach && !g.breach.hidden)) && close(g)) { if (A.smack(g.id)) { st.smackedAt[g.id] = S.t; return; } }
         if ((defiant || g.breach) && !close(g)) { A.goTo({ x: g.x, y: g.y, room: g.room }); return; }
         if (close(g) && rng.chance(0.03) && (st.smackedAt[g.id] || 0) < S.t - 30 * M) { st.smackedAt[g.id] = S.t; A.smack(g.id); return; }
         continue;
       }
-      // Minor and to hand: a passing smack (balanced), or the policy's way.
-      if ((defiant || minorNow) && policy === 'balanced') {
-        if (close(g)) { A.smack(g.id); return; }
+      // A mood to fix, to hand: a passing smack (balanced); it settles nothing, so what they owe is still dealt with below.
+      if ((defiant || minorNow) && policy === 'balanced' && (st.smackedAt[g.id] || -1e9) < S.t - 5 * M) {
+        if (close(g)) { st.smackedAt[g.id] = S.t; A.smack(g.id); return; }
         if (Math.hypot(g.x - P.x, g.y - P.y) < 9) { A.goTo({ x: g.x, y: g.y, room: g.room }); return; }
       }
       if (!owed) {

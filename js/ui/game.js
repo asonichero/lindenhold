@@ -16,6 +16,8 @@ const ART = window.Art, CW = ART.room('study').w, CH = ART.room('study').h;
 const cv = $('view'), ctx = cv.getContext('2d');
 cv.width = CW; cv.height = CH; ctx.imageSmoothingEnabled = false;
 let S, A, speed = 1, held = false, keys = {}, live = null, last = performance.now(), frame = 0, zoom = 2;
+let animT = 0, note = null;   // (note: what you've just seen for yourself, across the top of the view a few seconds: a room looked over, someone sent back)
+let NOTED = { inspect: 1, sentBack: 1, defied: 1, lying: 1, caught: 1 };   // (real seconds the house has been running: the figures' work and glances, still while it's paused)
 let tabOpen = false, tab = 'pages', fileOf = null, pages = [], seenLog = 0, jumping = null, cam = { x: 0, y: 0 }, pic = null;
 const WARDEN_LOOK = { skin: '#c98d68', hair: '#3a3a3e', hairStyle: 'short', eyes: '#4a3020', top: '#3a3a3e', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
 const DEPUTY_LOOK = { skin: '#8d5a3c', hair: '#1a1416', hairStyle: 'short', eyes: '#3a2418', top: '#5a3a4a', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
@@ -99,14 +101,23 @@ function drawGuest(v, g) {
   const moving = g.path.length > 0, B = S.player.busy;
   // (in the conversation, and while you decide, they stand at your desk: across it comes later)
   const pz = B && B.id === g.id && B.kind && !moving ? { pose: 'stand', facing: 'back' } : v.pose || { pose: 'stand' };
-  const { px, py, top } = figure(g.look, g.body, g, stance(g.id, g, moving, pz.pose === 'walk' ? 'stand' : pz.pose, pz.facing, pz.arms));
+  const st = stance(g.id, g, moving, pz.pose === 'walk' ? 'stand' : pz.pose, pz.facing, pz.arms), seed = g.id.charCodeAt(g.id.length - 1) || 0;
+  if (st.pose !== 'walk') {
+    if (pz.work) st.frame = Math.floor(animT / 0.38 + seed) % 2;   // (at it: the arms working)
+    if (pz.look) { const k = Math.floor(animT / 0.45 + seed) % 4; st.facing = k === 3 ? 'back' : 'front'; st.flip = k === 1; }   // (looking about them)
+    // (a correction going on in the room: everyone else stops and looks)
+    const cg = B && !B.kind && B.id !== g.id && S.guests.find(x => x.id === B.id);
+    if (cg && cg.room === g.room && g.state !== 'correcting' && (st.pose === 'stand' || pz.work)) { st.pose = 'stand'; st.arms = undefined; st.facing = 'front'; st.flip = cg.x < g.x; st.frame = 0; }
+  }
+  const { px, py, top } = figure(g.look, g.body, g, st);
   if (v.wait) {
     const fr = Math.min(1, v.wait.mins / v.wait.of), y = top - 7;
     ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(px, y, 5, 0, 7); ctx.stroke();
     ctx.strokeStyle = WAITC[v.wait.band]; ctx.beginPath(); ctx.arc(px, y, 5, -Math.PI / 2, -Math.PI / 2 + fr * Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
   } else {
     const mood = v.markers.find(m => MOOD[m]);
-    if (mood) { ctx.fillStyle = INK; ctx.fillRect(px - 3, top - 9, 6, 6); ctx.fillStyle = MOOD[mood]; ctx.fillRect(px - 2, top - 8, 4, 4); }
+    if (v.startled) { ctx.fillStyle = INK; ctx.fillRect(px - 2, top - 12, 5, 10); ctx.fillStyle = '#f2d24a'; ctx.fillRect(px - 1, top - 11, 3, 5); ctx.fillRect(px - 1, top - 5, 3, 2); }   // (they've seen you: straightening up)
+    else if (mood) { ctx.fillStyle = INK; ctx.fillRect(px - 3, top - 9, 6, 6); ctx.fillStyle = MOOD[mood]; ctx.fillRect(px - 2, top - 8, 4, 4); }
     const tags = [];
     if (v.breach) tags.push(C.BREACHES[v.breach].label);
     if (v.report) tags.push(v.report.left > 0 ? Math.ceil(v.report.left) + 'm' : 'late!');
@@ -140,6 +151,7 @@ function draw() {
   ctx.save(); ctx.beginPath(); ctx.rect(-cam.x, -cam.y, pic.w, pic.h); ctx.clip();
   // The furniture and whoever's here, back to front (by where each stands on the floor); a building you're behind, seen through.
   const people = [], [ppx, ppy] = pic.toPx(P.x, P.y);
+  if (!WALK) messOf(v, P, inside, people);
   for (const p of pic.props) people.push({ at: p.at, f: () => {
     const behind = !inside && p.building && ppy < p.at && ppy > p.y && ppx > p.x && ppx < p.x + p.w;
     if (behind) ctx.globalAlpha = 0.4; ctx.drawImage(p.c, p.x - cam.x, p.y - cam.y); ctx.globalAlpha = 1;
@@ -157,9 +169,50 @@ function draw() {
   ctx.restore();
   // (the doorways' signs: where each goes)
   for (const d of doorsOf(P.room)) { const [qx, qy] = signAt(d), x = qx - cam.x, y = qy - cam.y; if (x > -20 && x < CW + 20 && y > -10 && y < CH + 10) label('› ' + d.label, Math.max(30, Math.min(CW - 30, x)), Math.max(10, Math.min(CH - 4, y + 3)), '#3a2228', '#f2e2c4'); }
+  if (note && animT < note.until) {
+    ctx.font = "8px 'Subbi Pixel', monospace"; const words = note.text.split(' '), lines = [''], max = CW - 24;
+    for (const w of words) { const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (ctx.measureText(t).width > max) lines.push(w); else lines[lines.length - 1] = t; }
+    const h = lines.length * 10 + 6; ctx.fillStyle = 'rgba(36,24,32,0.82)'; ctx.fillRect(8, 6, CW - 16, h); ctx.fillStyle = '#fbf3e4'; lines.forEach((t, i) => ctx.fillText(t, 12, 15 + i * 10));
+  }
   // Night: lamplight indoors, dark outdoors.
   const tod = S.t % 86400, dark = tod >= 21 * 3600 || tod < 6.5 * 3600;
   if (dark) { ctx.fillStyle = inside ? 'rgba(20,16,40,0.28)' : 'rgba(10,12,36,0.55)'; ctx.fillRect(0, 0, CW, CH); }
+}
+// ── The work, to be seen: a room's mess (Sim's S.mess, 0–1) as smudges on its floor (leaves and weeds outdoors), and dishes or laundry
+// waiting on its counters. It thins as they work, and thickens after meals, the morning, and the hours. ──
+const smudges = new Map();
+function spotsOf(room) {
+  if (smudges.has(room)) return smudges.get(room);
+  const r = House.room(room), rng = Engine.Rng.create([...room].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7)), out = [];
+  for (let i = 0; i < 80 && out.length < 18; i++) { const x = r.x + 0.4 + rng.next() * (r.w - 0.8), y = r.y + 0.6 + rng.next() * (r.h - 1.0); if (House.isOpen(x, y) && House.at(x, y) === room) out.push({ x, y, k: rng.next() }); }
+  smudges.set(room, out); return out;
+}
+const PILE = { sink: 'dishes', worktop: 'dishes', table: 'dishes', range: 'pans', copper: 'laundry', sinks: 'laundry', mangle: 'laundry', ironing: 'laundry' };
+function messOf(v, P, inside, people) {
+  const rooms = inside ? [P.room] : Object.keys(v.mess).filter(id => House.room(id) && !indoor(id));
+  for (const id of rooms) {
+    const m = v.mess[id]; if (m == null) continue;
+    const out = !indoor(id), n = Math.round(m * 18);
+    for (const s of spotsOf(id).slice(0, n)) {
+      const [x, y] = pic.toPx(s.x, s.y), px = Math.round(x - cam.x), py = Math.round(y - cam.y);
+      if (out) { ctx.fillStyle = s.k < 0.5 ? '#6a7a3a' : '#8a6a3a'; ctx.fillRect(px, py, 2, 1); ctx.fillRect(px + 3, py + 1, 1, 1); ctx.fillRect(px - 2, py + 1, 2, 1); }
+      else { ctx.fillStyle = 'rgba(70,48,32,0.22)'; ctx.beginPath(); ctx.ellipse(px, py, 4 + s.k * 4, 1.5 + s.k, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(60,40,28,0.35)'; ctx.fillRect(px + 2, py, 1, 1); }
+    }
+    if (m < 0.3) continue;
+    // (what's waiting on the counters: at each place of work there's a counter, a pile, as much as there's left to do)
+    for (const u of House.USES.filter(u => u.room === id && u.use === 'work' && PILE[u.at])) {
+      const cy = u.facing === 'front' ? u.y + 0.45 : u.y - 0.45, f = (House.FURNITURE[id] || []).find(f => u.x > f.x && u.x < f.x + f.w && cy > f.y - 0.1 && cy < f.y + f.h + 0.1); if (!f) continue;
+      const [x, y0] = pic.toPx(u.x, f.y + f.h / 2), top = Math.round(y0 - (f.kind === 'table' ? 0.75 : 0.9) * ART.PXM - cam.y), px = Math.round(x - cam.x), kind = PILE[u.at], heap = m > 0.6 ? 2 : 1;
+      people.push({ at: pic.toPx(0, f.y + f.h)[1] + 0.6, f: () => {
+        for (let i = 0; i < heap; i++) {
+          const hx = px - 6 + i * 9;
+          if (kind === 'laundry') { ctx.fillStyle = INK; ctx.fillRect(hx - 1, top - 6, 10, 6); ctx.fillStyle = ['#c8d0e0', '#d8b8a8', '#b8c8b0'][i % 3]; ctx.fillRect(hx, top - 5, 8, 4); ctx.fillStyle = '#e8e8f0'; ctx.fillRect(hx + 1, top - 5, 3, 1); }
+          else if (kind === 'pans') { ctx.fillStyle = INK; ctx.fillRect(hx - 1, top - 5, 9, 5); ctx.fillStyle = '#5a5a62'; ctx.fillRect(hx, top - 4, 7, 3); }
+          else for (let k = 0; k < 3; k++) { ctx.fillStyle = INK; ctx.fillRect(hx - 1, top - 2 - k * 2, 9, 2); ctx.fillStyle = '#f0ece4'; ctx.fillRect(hx, top - 2 - k * 2, 7, 1); }
+        }
+      } });
+    }
+  }
 }
 // Where a doorway's sign goes: over a doorway in the back wall, the house's door in its south face, beside one in a side wall.
 function signAt(d) {
@@ -207,7 +260,9 @@ function pageLog() {
   const L = S.log;
   if (seenLog > L.length) seenLog = 0;
   for (; seenLog < L.length; seenLog++) {
-    const l = L[seenLog]; if (!PAGED[l.kind]) continue;
+    const l = L[seenLog];
+    if (NOTED[l.kind] && !jumping && !l.quiet && (l.kind !== 'sentBack' || /^You /.test(l.text))) note = { text: l.text, until: animT + (l.kind === 'inspect' ? 7 : 4) };
+    if (!PAGED[l.kind]) continue;
     if (l.kind === 'ping' && /^Night Steward/.test(l.text)) { if (jumping) jumping.lines.push(l); continue; }
     if (l.kind === 'decide' && !/Deputy/.test(l.text)) continue;
     if (l.kind === 'answered' && !/Deputy/.test(l.text)) continue;
@@ -317,21 +372,27 @@ function portrait(g, expr) {
 function talk(v) {
   const T = $('convo'), P = S.player, g = P.busy && S.guests.find(x => x.id === P.busy.id);
   const kind = live ? null : v.hearing ? 'hearing' : v.decide ? 'decide' : v.after ? 'after' : null;
-  const key = kind && g ? kind + ':' + g.id : '';
+  const ac = v.account, key = kind && g ? kind + ':' + g.id + (ac ? ':' + ac.state + ac.pressed + ac.log + (ac.said || '') : '') : '';
   if (!key) { T.hidden = true; talkKey = ''; return; }
   if (key === talkKey) return;
   talkKey = key; T.hidden = false; T.innerHTML = '';
   T.appendChild(portrait(g, kind === 'after' ? 'soft' : g.stats.defiance > 0.5 ? 'neutral' : 'shy'));
   const box = document.createElement('div'); box.className = 'words'; T.appendChild(box);
+  // (what they say for themselves, and what you make of it: accept it, press them once, or check the bracelet's log)
+  const said = () => !ac ? '' : `<p class="say">“${esc(ac.text)}”</p>` + (ac.said ? `<p class="dim">${esc(ac.said)}</p>` : '') +
+    (ac.state === 'open' ? `<div class="row"><button class="btn" data-ask="accept">Accept it</button><button class="btn" data-ask="press" ${ac.pressed ? 'disabled' : ''}>Press them</button>${ac.log ? '<button class="btn" data-ask="log">Check the bracelet log</button>' : ''}</div>`
+      : `<p class="dim">${{ caught: 'A lie, and owned: a band more.', believed: 'You take their word for it.', excused: 'A fair excuse: a band less.', heard: 'Heard.' }[ac.state] || ''}</p>`);
+  const wire = () => { for (const b of box.querySelectorAll('[data-ask]')) b.onclick = () => { A.ask(g.id, b.dataset.ask); talkKey = ''; }; };
   if (kind === 'hearing') {
-    box.innerHTML = `<b>${esc(g.name)}</b>, across your desk. <p>You go over it: ${g.owed.map(o => esc(C.BREACHES[o.key].label.toLowerCase())).join('; ')}. What happened, and what it should cost.</p><p class="dim">Talking it over…</p>`;
+    box.innerHTML = `<b>${esc(g.name)}</b>, across your desk. <p>You go over it: ${g.owed.map(o => esc(C.BREACHES[o.key].label.toLowerCase())).join('; ')}. What do they have to say for themselves?</p>` + said();
+    wire();
   } else if (kind === 'decide') {
     const d = v.decide, opts = [['spank', 'A spanking']].concat(['word', 'corner', 'lines', 'chore', 'early'].map(k => [k, C.SANCTIONS[k].label]));
-    box.innerHTML = `<b>${esc(d.name)}</b> <p>${d.owed.map(o => `${esc(o.label)} (${Engine.BANDS[o.band].label})`).join('; ')}. It needs <b>${Engine.BANDS[d.band].label}</b>; the house's usual would be ${d.usual === 'spank' ? 'a spanking' : esc(C.SANCTIONS[d.usual].label.toLowerCase())}.</p><div class="row">${opts.map(([k, l]) => `<button class="btn${k === 'spank' ? ' go' : ''}" data-k="${k}" title="${k === 'spank' ? '' : esc(C.SANCTIONS[k].blurb)}">${esc(l)}</button>`).join('')}</div>`;
-    for (const b of box.querySelectorAll('button')) b.onclick = () => {
+    box.innerHTML = said() + `<b>${esc(d.name)}</b> <p>${d.owed.map(o => `${esc(o.label)} (${Engine.BANDS[o.band].label})`).join('; ')}. It needs <b>${Engine.BANDS[d.band].label}</b>; the house's usual would be ${d.usual === 'spank' ? 'a spanking' : esc(C.SANCTIONS[d.usual].label.toLowerCase())}.</p><div class="row">${opts.map(([k, l]) => `<button class="btn${k === 'spank' ? ' go' : ''}" data-k="${k}" title="${k === 'spank' ? '' : esc(C.SANCTIONS[k].blurb)}">${esc(l)}</button>`).join('')}</div>`;
+    wire();
+    for (const b of box.querySelectorAll('[data-k]')) b.onclick = () => {
       if (b.dataset.k === 'spank') S.player.busy.live = !!Spank;
       A.decide(d.id, b.dataset.k); talkKey = '';
-      if (S.player.busy && !S.player.busy.kind && S.player.busy.until == null) scene(g);
     };
   } else if (kind === 'after') {
     box.innerHTML = `<b>Afterwards, with ${esc(g.name)}</b><div class="row">` + Object.entries(C.AFTER).map(([k, a]) => { const ok = !a.accord || g.accord[a.accord]; return `<label class="chk" title="${ok ? a.mins + ' min' : 'Not in their Accord'}"><input type="checkbox" value="${k}" ${ok ? '' : 'disabled'} ${k === 'corner' || k === 'kind' ? 'checked' : ''}> ${esc(a.label)}</label>`; }).join('') + '</div><button class="btn good" type="button">Done</button>';
@@ -341,11 +402,16 @@ function talk(v) {
 
 // ── Corrections: Subbi's scene, full screen, in this room and where you've put them ──
 const SEAT = label => /bench/i.test(label || '') ? 'bench' : /bed/i.test(label || '') ? 'bed' : 'chair';
-function correct(id, how) {
+// (here: where you chose, the room's chair or its table, or your study; you both walk there, and the scene opens when you're both there:
+// arrived(). An appointment starts with a conversation; the scene comes after.)
+function correct(id, how, place) {
   const g = S.guests.find(x => x.id === id); if (!g) return;
-  const ok = how === 'here' ? A.here(id, { live: !!Spank }) : A.serve(id, { live: !!Spank });
-  if (!ok || !Spank || !S.player.busy || S.player.busy.kind) return;   // (an appointment starts with a conversation; the scene comes after)
-  scene(g);
+  if (how === 'here') A.here(id, { live: !!Spank, place }); else A.serve(id, { live: !!Spank });
+}
+const walking = () => { const B = S.player.busy, g = B && !B.kind && B.until == null && S.guests.find(x => x.id === B.id); return !!g && (S.player.path.length > 0 || g.path.length > 0); };
+function arrived() {
+  const B = S.player.busy; if (live || jumping || !Spank || !B || B.kind || B.until != null) return;
+  const g = S.guests.find(x => x.id === B.id); if (g && !S.player.path.length && !g.path.length) scene(g);
 }
 function scene(g) {
   const id = g.id; live = id; $('convo').hidden = true; $('radial').hidden = true;
@@ -355,7 +421,7 @@ function scene(g) {
     rng: Engine.Rng.create((S.t * 31 + 7) >>> 0), name: g.name, word: 'Red', scale: 1, hideMarks: false, still: false, setting,
     clothes: { top: 'down', bottoms: g.accord.bare ? 'down' : 'up', under: g.accord.bare ? 'down' : 'up' },
     voice: { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12],
-    aim: Object.assign({}, Engine.BANDS[c.band]), overLabel: st && st.over || undefined, otkOnly: !!(st && !st.over) }).then(res => {
+    aim: Object.assign({}, Engine.BANDS[c.band]), overLabel: st && st.over || undefined, otkOnly: !!(st && !st.over), position: st && st.place === 'over' && st.over ? 'arm' : 'otk' }).then(res => {
     live = null;
     if (S.player.busy && S.player.busy.id === id) A.finish(id, { peak: res && res.peak || 0, word: res && res.outcome === 'word' });
   });
@@ -372,11 +438,16 @@ function radial(g, px, py, menu) {
   const P = S.player, near = Math.hypot(g.x - P.x, g.y - P.y), owed = g.owed.length > 0, busy = !!P.busy, free = owed && g.state === 'routine' && !g.sanction;
   const tod = S.t % 86400, sub = m => () => radial(g, px, py, m);
   let items;
-  if (menu === 'when') items = Sim.slotsFor(S).filter(t => t > tod + 300).map(t => [Sim.hhmm(t), free, () => A.appoint(g.id, t), 'Two to a slot']).concat([['Tonight', free && !S.ledger.includes(g.id), () => A.writeUp(g.id), 'Six at the Reckoning, at most']]);
+  if (menu === 'where') {
+    const st = House.stationFor(g.room);
+    items = g.accord.witnessed ? [[st.otk.label.replace(/^./, c => c.toUpperCase()), true, () => correct(g.id, 'here', 'otk'), ''], st.over && [st.over.label, true, () => correct(g.id, 'here', 'over'), '']].filter(Boolean) : [];
+    items.push([g.accord.witnessed ? 'In your study' : 'In your study (their Accord: private only)', true, () => correct(g.id, 'here', 'study'), '']);
+  }
+  else if (menu === 'when') items = Sim.slotsFor(S).filter(t => t > tod + 300).map(t => [Sim.hhmm(t), free, () => A.appoint(g.id, t), 'Two to a slot']).concat([['Tonight', free && !S.ledger.includes(g.id), () => A.writeUp(g.id), 'Six at the Reckoning, at most']]);
   else if (menu === 'punish') items = Object.entries(C.SANCTIONS).map(([k, x]) => [x.label, free && (x.when !== 'now' || (!busy && near <= 6)) && !(k === 'early' && tod >= 20.5 * 3600), () => A.sanction(g.id, k), x.blurb]);
   else items = [
     ['Passing smack', !busy && near <= 2.5, () => A.smack(g.id), 'Walk up to them first'],
-    ['Correct here', !busy && owed && g.state !== 'waiting', () => correct(g.id, 'here'), 'Nothing to answer for'],
+    ['Correct here…', !busy && owed && g.state !== 'waiting', sub('where'), 'Nothing to answer for', true],
     ['Go and wait', !busy && free && Sim.benchCount(S) < House.BENCH.length, () => A.report(g.id), 'Nothing to answer for, or the bench is full'],
     ['See me at…', free, sub('when'), 'Nothing to answer for', true],
     ['Punish…', free, sub('punish'), 'Nothing to answer for', true],
@@ -457,9 +528,9 @@ function tick(now) {
       pageLog(); $('jumpClock').textContent = Sim.view(S).clock;
       if (!away()) endJump();
     } else if (!tabOpen && !held) {
-      let game = real * (S.player.busy ? C.CLOCK.scene : Sim.R) * speed;
+      let game = real * (S.player.busy && !walking() ? C.CLOCK.scene : Sim.R) * speed;
       while (game > 0) { const dt = Math.min(10, game); steer(dt); Sim.step(S, dt, ctl); game -= dt; }
-      pageLog();
+      animT += real; pageLog(); arrived();
     }
     draw();
     if (frame % 6 === 0) { hud(); if (tabOpen && frame % 30 === 0) renderTablet(); }

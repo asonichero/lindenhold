@@ -446,6 +446,9 @@ function stationFor(rid) {
   while (q.length) { const r = q.shift(); for (const d of adj[r]) if (!seen.has(d.to)) { if (STATIONS[d.to]) return STATIONS[d.to]; seen.add(d.to); q.push(d.to); } }
   return STATIONS.study;
 }
+// (what they do at each place of work, for the figures: 'scrub' (at a counter, a sink, a floor on their knees), 'reach' (shelving, pegging
+// out, picking, the linen press, the glasshouse's staging))
+for (const u of USES) if (u.use === 'work' && !u.act) u.act = u.pose === 'floor' ? 'scrub' : ['line', 'press', 'glasshouse'].includes(u.at) || u.room === 'orchard' || (u.room === 'library' && u.pose === 'stand' && u.facing === 'back') ? 'reach' : 'scrub';
 const usesIn = (room, kind) => USES.filter(u => u.room === room && (!kind || u.use === kind));
 const useById = Object.fromEntries(USES.map(u => [u.id, u]));
 const DUTY_ROOMS = ROOMS.filter(r => r.duty).map(r => r.id);

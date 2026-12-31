@@ -33,6 +33,8 @@ function summary(runs) {
     reckoningQueue: f('reckoningQueue'), reckoningServed: f('reckoningServed'), undisciplined: f('undisciplined'),
     noReport: f('noReport'), slipped: f('slipped'), reds: f('reds'), words: f('words'),
     fair: f('fair'), under: f('under'), over: f('over'),
+    sentBack: f('sentBack'), defied: f('defied'), tells: f('tells'), balked: f('balked'), inspected: f('inspected'), foundOut: f('foundOut'),
+    liesCaught: f('liesCaught'), liesBelieved: f('liesBelieved'), excused: f('excused'), doubted: f('doubted'),
     medianWaitMin: +median(waits).toFixed(1), waitsSeen: waits.length,
     standingFirstWeek: +mean(runs.map(S => mean(S.standing.slice(0, 7)))).toFixed(1), standingLastWeek: +mean(lastWeek).toFixed(1),
     habitEnd: +mean(runs.map(S => S.days[S.days.length - 1].meanHabit)).toFixed(3), trustEnd: +mean(runs.map(S => S.days[S.days.length - 1].trust)).toFixed(3),

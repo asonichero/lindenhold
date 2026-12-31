@@ -508,7 +508,9 @@ function draw(look, opts) {
   const armOpt = near => ({ split: longSleeve ? 13 : 5, R2: near ? K.skin : K.skinFar });
   const armTop = near => near ? K.top : K.topFar;
   const corner = back && o.arms && (pose === 'stand' || pose === 'walk');
+  const working = o.arms && WORK_ARMS[o.arms] && !side && pose !== 'walk' && pose !== 'sit';
   if (side) sideArm(C, K, longSleeve, TORSO + dy, Z.armNear);
+  else if (working) workArms(C, K, longSleeve, o.arms, dy, f, back);
   else if (corner) cornerArms(C, K, longSleeve, o.arms, dy, f);
   else {
     stamp(C, T.arm, 4 - swing, TORSO + 1 + dy + (swing < 0 ? -1 : 0), Z.armFar, armTop(false), Object.assign(armOpt(false), { Z2: Z.armFar - 0.1 }));
@@ -556,6 +558,29 @@ const CORNER_ARMS = {
   head: [[[8, 23], [2, 14], [9, 8]], [[19, 23], [25, 14], [18, 8]]],
   nape: [[[8, 23], [3, 26], [8, 20]], [[19, 23], [24, 26], [19, 20]]],
 };
+// (Linden Hold: at work, and idling. 'scrub': both hands at the counter (or the floor, kneeling), elbows working, the hands in front of the
+// body, hidden from behind; 'reach': the near arm up to a shelf or a line, the far one down; 'fold': arms folded, facing you. Each a
+// shoulder, an elbow and a hand, by frame (two of each, alternating))
+const WORK_ARMS = {
+  scrub: { back: f => [[[8, 23], [4, 30 + (f % 2)], [11, 33]], [[19, 23], [23, 31 - (f % 2)], [16, 33]]],
+    front: f => [[[8, 23], [5, 28], [11 + (f % 2) * 2, 31]], [[19, 23], [22, 28], [17 - (f % 2) * 2, 32]]] },
+  reach: { back: f => [[[8, 23], [6, 30], [7, 35]], f % 2 ? [[19, 23], [24, 18], [22, 11]] : [[19, 23], [23, 14], [21, 5]]],
+    front: f => [[[8, 23], [6, 30], [7, 35]], f % 2 ? [[19, 23], [24, 18], [22, 11]] : [[19, 23], [23, 14], [21, 5]]] },
+  fold: { back: () => CORNER_ARMS.nape, front: () => [[[8, 23], [6, 30], [17, 29]], [[19, 23], [21, 30], [10, 30]]] },
+};
+function workArms(C, K, longSleeve, how, dy, f, back) {
+  const sets = WORK_ARMS[how][back ? 'back' : 'front'](f);
+  sets.forEach(([sh, el, hd], i) => {
+    const near = i === 1, top = near ? K.top : K.topFar, skin = near ? K.skin : K.skinFar;
+    // (from behind, the forearms and hands go in front of the body, under it; facing you, over it, the near arm over the far)
+    const zu = back ? 4.5 : near ? 6.5 : 4.5, zf = back && how !== 'reach' ? 3.9 : back ? 6.5 : near ? 8.6 : 8.3;
+    const sx = sh[0], sy = sh[1] + dy, ex = el[0], ey = el[1] + dy, hx = hd[0], hy = hd[1] + dy;
+    const mx = sx + (ex - sx) * 0.55, my = sy + (ey - sy) * 0.55;
+    limb(C, sx, sy, mx, my, 4.4, zu, top); limb(C, mx, my, ex, ey, 4, zu, longSleeve ? top : skin);
+    const wx = ex + (hx - ex) * 0.75, wy = ey + (hy - ey) * 0.75;
+    limb(C, ex, ey, wx, wy, 3.8, zf, longSleeve ? top : skin); limb(C, wx, wy, hx, hy, 4, zf + 0.1, skin);
+  });
+}
 function cornerArms(C, K, longSleeve, how, dy, f) {
   const sets = how === 'rub' ? [CORNER_ARMS.head[0], [[19, 23], [22, 30], [17 + (f % 2), 35]]] : CORNER_ARMS[how] || CORNER_ARMS.head;
   sets.forEach(([sh, el, hd], i) => {

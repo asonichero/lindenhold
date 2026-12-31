@@ -97,9 +97,9 @@ measure.
     A guest who walks off a duty does the same.
   - **Pings:** after the 15-minute window, a guest indoors (or in the barn) somewhere the timetable doesn't put them
     pings your tablet, the Night Steward's at night, once until they're back.
-  - **The log is proof.** Called up on something you only saw, a guest may lie or minimise (how late, how long
-    gone), and may get away with it. Anything you answer from the bracelet log, or the Night Steward's book, they're
-    less likely to lie about, and the lie never works.
+  - **The log is proof.** At a hearing a guest may lie or minimise (how late, how long gone), and may get away with
+    it. Anything the bracelet records (where they were, and when), checking the log settles; answered from the log, or
+    the Night Steward's book, they're much less likely to try.
 - **Prefects** (from week 3, earned). Can note breaches and send someone to report. They never correct. A prefect
   who abuses this commits a breach.
 - **You, the Warden.** Anything within each Accord.
@@ -209,7 +209,7 @@ a typical player's rhythm, clothing as their Accord has it):
 
 | Band | Peak distress | Typical breach | Real play (mean) | Time to a fair result (game min) |
 |---|---|---|---|---|
-| Minimal | < 0.2 | minor, first offence | 7 s | about 1, a passing smack or a word |
+| Minimal | < 0.2 | minor, first offence | 7 s | about 1, a brief correction or a word |
 | Light | 0.2 – 0.55 | minor, repeated; cheek | 23 s | about 4 |
 | Moderate | 0.55 – 0.9 | moderate | 39 s | about 6.5 |
 | Firm | 0.9 – 1.2 | moderate, repeated; serious | 67 s | about 11 |
@@ -267,7 +267,21 @@ how reliably you follow through. They misbehave where you aren't.
 You find out in the act, by evidence, by a report from a prefect, or by confession (when Guilt passes a
 threshold).
 
-When caught, a resident freezes, bluffs, runs, owns up, or plays the brat.
+**Caught means back to work, at once.** Whoever catches them (you, the Deputy, the cook) sends them back: to their
+duty, out of the kitchen, inside the bounds, back to work from idling. Most go; some drag their feet; now and then one
+won't, and that's an order defied (Serious) on top of what they were caught at. What they owe for it is a separate
+question: now, the bench, or later.
+
+**Tells.** Before slipping off (skipping, the kitchen, out of bounds) a guest looks about them for a minute or two; if
+anyone in charge can see them by then, they think better of it. When you walk in, those with something in mind
+straighten up (a "!" over them): a hint at who to watch.
+
+**The work is looked over.** Each room with duties gets messier by the hour, more after meals and the morning (smudges
+on the floor, plates and laundry waiting on the counters), and clears as they work. Through a duty block each guest's
+share is counted; walking into the room afterwards (within four hours), you look it over: who did their share, who left
+it half done, and any idling, late start or absence nobody saw, which is then owed. At work they're drawn at it (hands
+at the counter, on their knees at the floor, reaching to a shelf), moving on along the room now and then; idling, they
+stand back from it, arms folded.
 
 ---
 
@@ -275,24 +289,26 @@ When caught, a resident freezes, bluffs, runs, owns up, or plays the brat.
 
 ### Passing smack
 
-One button while walking past; about one second; you don't stop. Usable on anyone at any time.
+One button while walking past; about one second; you don't stop. Usable on anyone at any time. **It isn't a punishment and
+answers nothing**: it's upkeep, for their mood (as a clicked bottom is in Subbi). Whatever they owe stays owed, and a breach
+you see is caught and counted as ever, to be dealt with properly.
 
-| | Warranted (a minor breach in progress, a visible defiance marker, or within a few seconds of either) | Unwarranted |
+| | Warranted (a defiance marker up, or just faded, or a breach going on) | Unwarranted |
 |---|---|---|
 | The resident | Defiance −, Habit + (small), clears the marker | Trust −, Resentment +, **Defiance +** |
-| Onlookers | small deterrent | seen as unfair; gossip |
+| Onlookers | | seen as unfair; gossip |
 
-- **Late counts as half unwarranted.**
-- **Diminishing returns** for the same breach on the same day.
-- **It can't close a moderate breach.** Using it there counts as under-answering: the resident learns you can be
-  got round, and so do onlookers.
+- **Just after a marker fades it counts as half unwarranted.**
+- **Diminishing returns** for the same thing on the same day.
 - **Already resentful residents push back.** At high Resentment it can set off cheek, which shows a new marker.
 - **Some want the attention.** For Mouthy residents it can be the attention they wanted.
 
 ### Correct here (a scene where you are)
 
-About a minute of real time. The sim keeps running around you. Most Accords allow witnessed correction, so the
-real cost is **your time**. Onlookers in range are deterred, and they react by trait: wince (Habit +), gloat (a
+About a minute of real time. The sim keeps running around you. **You choose where**: the room's chair (or bench, or
+bed's edge), over its table or desk if it has one, or your study, in private. You both walk there, the guest slower the
+more reluctant they are, and the scene opens when you're both there; everyone else in the room stops and watches. Most
+Accords allow witnessed correction, so the real cost is **your time**. Onlookers in range are deterred, and they react by trait: wince (Habit +), gloat (a
 minor breach), or, if a friend of the person corrected, gain Defiance. The few who want privacy have to be walked
 to a suite or sent there.
 
@@ -324,8 +340,16 @@ An appointment: to the bench at a time today, two to a slot (**10:30, the break;
 than everyone sent to the bench at the muster. The cook makes appointments too, for anyone they catch.
 
 **An appointment begins with a conversation.** They stand at your desk; you go over what they did and hear them out
-(a few minutes, longer for something bigger), and someone carrying something you didn't see may own up to it. Then
-you **decide**: a spanking, or a firm word, corner time, lines, extra chores or early to bed. Left three minutes
+(a few minutes, longer for something bigger), and someone carrying something you didn't see may own up to it.
+
+**What they say for themselves** is one of: owning up; an excuse (true or not); making less of it (true or not); or a
+denial (always a lie, and only of what nobody in charge saw). The less honest their habit, the less guilty and the more
+defiant they are, the likelier a lie. You can **accept** it (a true excuse takes a band off, fairly; a lie believed takes
+one off, or, a denial, the whole thing, and they know it); **press** them, once (a lie may crack: owned, and a band more
+for it; the truth stands, and being doubted costs a little trust); or **check the bracelet log**, for what it records,
+which settles it either way at no cost. Not questioned, an account is taken as said.
+
+Then you **decide**: a spanking, or a firm word, corner time, lines, extra chores or early to bed. Left three minutes
 without a decision, the house's usual: a firm word for a Minimal, corner time or lines for a Light, extra chores for
 a Moderate from someone taking it to heart (else a spanking), and a spanking for anything Firm or worse.
 
@@ -413,6 +437,7 @@ A glyph set of our own (not a floating diamond).
 | Marker | Meaning |
 |---|---|
 | Mood glyph (coloured) | calm · restless · **mischievous** (temptation rising) · **defiant** (a passing smack is warranted now) · **contrite** (about to own up) |
+| "!" | They've just seen you come in and straightened up: something was on their mind |
 | Breach icon | What they're doing right now |
 | Speech bubble | What they mutter. Cheek is the defiance cue. |
 | Report countdown | On their way to report; flashes when overdue |

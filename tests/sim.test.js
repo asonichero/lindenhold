@@ -250,7 +250,7 @@ test('lines: what they owe goes to them, served at a reading table in their next
   at(S, 2);                                       // 09:00, duties
   offstage(S);
   const g = S.guests.find(x => x.state === 'routine' && !x.breach); g.owed = []; owe(g, 'idling', 0);
-  g.stats.trust = 1; g.stats.defiance = 0; g.stats.resentment = 0;
+  g.stats.trust = 1; g.stats.defiance = 0; g.stats.resentment = 0; g.habits.diligent = 1;   // (nothing else on their mind meanwhile)
   assert.ok(A.sanction(g.id, 'lines'));
   assert.strictEqual(g.owed.length, 0);
   assert.strictEqual(Sim.hhmm(g.sanction.at), '10:30');
@@ -378,7 +378,7 @@ test('an appointment begins with a conversation at your desk, then your decision
   at(S, 2);                                                 // 09:00
   const [g, h] = S.guests.filter(x => x.state === 'routine' && !x.breach);
   S.appts = [];                                             // (the 10:30 slot to themselves)
-  for (const x of [g, h]) { x.owed.push({ key: 'idling', band: 2, how: 'act', t: S.t }); assert.ok(A.appoint(x.id, 10.5 * H)); }
+  for (const x of [g, h]) { x.owed.push({ key: 'idling', band: 2, how: 'act', t: S.t }); x.habits.diligent = 1; assert.ok(A.appoint(x.id, 10.5 * H)); }   // (and at their duty till then)
   at(S, 3.85);                                              // 10:51: both on the bench
   const P = S.player; Object.assign(P, House.SUITE, { path: [] });
   const on = S.queues.warden.slice();
@@ -413,4 +413,121 @@ test('on a day you roam the Deputy still walks the house, and the Reckoning open
   at(W, 13.5);                                              // 20:30
   Object.assign(W.player, House.SUITE, { path: [] });
   if (g.state === 'waiting') { assert.ok(A.serve(g.id)); assert.strictEqual(W.player.busy.kind, 'hearing'); }
+});
+
+// ── Round 12: caught means back to work; where you correct them and the walk there; the work, seen and looked over; tells; the hearing ──
+const calm = g => Object.assign(g.stats, { trust: 1, defiance: 0, resentment: 0 });
+function skipping(S, g) {   // (absent from duty, in the barn, for the rest of the block)
+  const hide = House.spot('barn', Engine.Rng.create(3)); Object.assign(g, { x: hide.x, y: hide.y, room: 'barn', path: [], goal: hide, state: 'routine' });
+  g.breach = { key: 'skipping', band: 2, t: S.t, until: S.t + 45 * M, seen: false, smacks: 0 };
+}
+test('caught skipping, they are sent back to their duty (or, now and then, refuse: an order defied)', () => {
+  const S = Sim.create({ seed: 4 });
+  at(S, 2.2);                                                     // 09:12, duties
+  const g = S.guests.find(x => x.present && x.state === 'routine'); calm(g); skipping(S, g);
+  Object.assign(S.player, { x: g.x + 1, y: g.y, room: 'barn', path: [] });
+  Sim.step(S, 10);
+  assert.ok(g.owed.some(o => o.key === 'skipping'), 'owed');
+  assert.strictEqual(g.breach, null, 'no longer skipping');
+  assert.notStrictEqual((g.pending || g.goal).room, 'barn', 'on their way back');
+  assert.ok(S.log.some(l => l.kind === 'sentBack' && l.id === g.id));
+  // the defiant may not go
+  let defied = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const T = Sim.create({ seed }); at(T, 2.2);
+    const h = T.guests.find(x => x.present && x.state === 'routine'); Object.assign(h.stats, { trust: 0, defiance: 1, resentment: 1 }); h.certainty = 0; skipping(T, h);
+    Object.assign(T.player, { x: h.x + 1, y: h.y, room: 'barn', path: [] }); Sim.step(T, 10);
+    if (h.owed.some(o => o.key === 'defied')) { defied++; assert.ok(h.breach && h.breach.key === 'skipping', 'still skipping'); }
+  }
+  assert.ok(defied >= 1 && defied <= 9, `${defied} of 12 refused`);
+});
+test('correcting here: you choose the chair or the table (or your study), you both walk there, and it begins when you are both there', () => {
+  const S = Sim.create({ seed: 8 }), A = Sim.api(S);
+  at(S, 2.2);
+  const g = S.guests.find(x => x.present && x.state === 'routine'); calm(g); g.accord.witnessed = true;
+  const k = House.room('kitchen'); Object.assign(g, { x: k.x + 5, y: k.y + 5.5, room: 'kitchen', path: [] }); Object.assign(S.player, { x: k.x + 8, y: k.y + 5.5, room: 'kitchen', path: [] });
+  owe(g, 'idling', 1);
+  assert.ok(A.here(g.id, { live: true, place: 'over' }));
+  const st = House.STATIONS.kitchen;
+  assert.strictEqual(S.player.busy.x.place, 'over');
+  assert.ok(Math.abs(S.player.goal.x - st.over.w.x) < 1e-9 && Math.abs(g.goal.x - st.over.g.x) < 1e-9, 'to the kitchen table');
+  assert.ok(S.player.path.length && g.path.length, 'walking there');
+  for (let i = 0; i < 60 && (S.player.path.length || g.path.length); i++) Sim.step(S, 5);
+  assert.ok(!S.player.path.length && !g.path.length, 'both there');
+  assert.strictEqual(Sim.view(S).player.station.place, 'over');
+  // private only: your study, whatever you chose
+  const T = Sim.create({ seed: 8 }), B = Sim.api(T); at(T, 2.2);
+  const h = T.guests.find(x => x.present && x.state === 'routine'); h.accord.witnessed = false; owe(h, 'idling', 1);
+  assert.ok(B.here(h.id, { place: 'over' })); assert.strictEqual(h.goal.room, 'study');
+});
+test('at work they are drawn at it and the room gets cleaner; idling, they stand back from it, arms folded', () => {
+  const S = Sim.create({ seed: 2 });
+  at(S, 2.5);
+  const g = S.guests.find(x => x.present && Sim.working(x)); assert.ok(g, 'someone at work');
+  const pz = Sim.poseOf(g); assert.ok(pz.work && (pz.arms === 'scrub' || pz.arms === 'reach' || pz.pose === 'sit'));
+  S.mess[g.room] = 0.8; const before = S.mess[g.room];
+  for (let i = 0; i < 30; i++) Sim.step(S, 10);
+  if (Sim.working(g)) assert.ok(S.mess[g.room] < before, 'cleaner');
+  g.breach = { key: 'idling', band: 0, t: S.t, until: S.t + 20 * M, seen: false, smacks: 0 };
+  if (Sim.idleAt(g) && Sim.poseOf(g).pose === 'stand') assert.strictEqual(Sim.poseOf(g).arms, 'fold');
+});
+test('a duty room looked over after its block shows who did their share, and turns up idling nobody saw', () => {
+  const S = Sim.create({ seed: 3 });
+  Object.assign(S.player, House.BED, { path: [] });                // (out of the way)
+  at(S, 2.2);
+  const g = S.guests.find(x => x.present && x.state === 'routine' && x.shift); assert.ok(g);
+  const room = g.shift.room;
+  g.unseen.push({ key: 'idling', band: 0, t: S.t, seen: false });   // (idling nobody saw)
+  const end = Sim.block(S).to; while (S.t % 86400 < end) Sim.step(S, 10);
+  Sim.step(S, 10);
+  assert.ok(S.inspect[room], 'a record to look over');
+  const R = House.room(room), p = House.openNear(R.x + R.w / 2, R.y + R.h / 2, room); Object.assign(S.player, { x: p.x, y: p.y, room, path: [] });
+  Sim.step(S, 10);
+  assert.ok(!S.inspect[room], 'looked over');
+  assert.ok(S.log.some(l => l.kind === 'inspect' && /look over/.test(l.text)));
+  assert.ok(g.owed.some(o => o.key === 'idling' && o.how === 'inspect'), 'found out');
+});
+test('a tell: before slipping off they look about them; seeing you, they think better of it', () => {
+  const S = Sim.create({ seed: 5 });
+  at(S, 2.2);
+  const g = S.guests.find(x => x.present && x.state === 'routine' && !x.breach);
+  g.tell = { key: 'skipping', until: S.t + 90 };
+  assert.ok(Sim.poseOf(g).look, 'looking about');
+  g.sawYouAt = -1e9; Object.assign(S.player, { x: g.x + 0.5, y: g.y, room: g.room, path: [] });
+  Sim.step(S, 10);
+  assert.ok(!g.tell && !g.breach, 'thought better of it'); assert.ok(S.cur.balked >= 1);
+});
+test('the hearing: they say something for themselves; a lie pressed may crack (a band more), the log settles it, a denial believed lets them off', () => {
+  const setup = (seed, lie, kind, how = 'deputy') => {
+    const S = Sim.create({ seed }), A = Sim.api(S); at(S, 2.2);
+    const g = S.guests.find(x => x.present && x.state === 'routine' && !x.breach); g.owed = [{ key: 'skipping', band: 2, t: S.t, how }];
+    Object.assign(g, House.BENCH[0], { room: 'stairs', path: [] }); g.state = 'waiting'; g.wait = { queue: 'warden', since: S.t, arrivedAt: S.t, order: S.t, appt: true }; S.queues.warden.push(g.id);
+    Object.assign(S.player, House.SUITE, { path: [] }); assert.ok(A.serve(g.id)); assert.strictEqual(S.player.busy.kind, 'hearing');
+    const ac = S.player.busy.account; assert.ok(ac.text && C.CLAIMS); Object.assign(ac, { lie, kind });
+    return { S, A, g, ac };
+  };
+  { const { A, g, ac } = setup(1, true, 'minimise'); assert.ok(A.ask(g.id, 'log')); assert.strictEqual(ac.state, 'caught'); assert.strictEqual(g.owed[0].band, 3); }
+  { const { A, g, ac } = setup(2, false, 'excuse'); assert.ok(A.ask(g.id, 'accept')); assert.strictEqual(ac.state, 'excused'); assert.strictEqual(g.owed[0].band, 1); }
+  { const { S, A, g, ac } = setup(3, true, 'deny'); assert.ok(A.ask(g.id, 'accept')); assert.strictEqual(ac.state, 'believed'); assert.strictEqual(g.owed.length, 0); assert.ok(!S.player.busy, 'they go'); assert.ok(g.unseen.length, 'they know'); }
+  { const { S, A, g, ac } = setup(4, false, 'confess'); const t0 = g.stats.trust; assert.ok(A.ask(g.id, 'press')); assert.strictEqual(ac.said, 'They stand by it.'); assert.ok(g.stats.trust < t0); assert.ok(!A.ask(g.id, 'press'), 'once'); assert.ok(S.player.busy); }
+  // (pressed, a liar cracks sometimes, not always)
+  let cracked = 0; for (let s = 1; s <= 16; s++) { const { A, g, ac } = setup(s, true, 'minimise'); A.ask(g.id, 'press'); if (ac.state === 'caught') cracked++; }
+  assert.ok(cracked >= 2 && cracked <= 15, `${cracked} of 16 cracked`);
+});
+test('a passing smack settles nothing: upkeep on their mood, while what they owe (and any breach you see) stands', () => {
+  const S = Sim.create({ seed: 6 }), A = Sim.api(S);
+  at(S, 2.2);
+  const g = S.guests.find(x => x.present && x.state === 'routine' && !x.breach); g.defiantUntil = g.defiantFade = -1;
+  Object.assign(S.player, { x: g.x + 1, y: g.y, room: g.room, path: [] });
+  owe(g, 'late', 0);
+  assert.ok(A.appoint(g.id, 16 * H + 20 * M) || A.appoint(g.id, 16 * H + 40 * M), 'booked');
+  assert.ok(A.smack(g.id));
+  assert.strictEqual(g.owed.length, 1, 'still owed'); assert.ok(S.appts.some(a => a.id === g.id), 'the appointment stands');
+  // caught idling and smacked: warranted (defiance down), and the idling is still owed
+  const h = S.guests.find(x => x !== g && x.present && x.state === 'routine' && !x.breach); h.stats.defiance = 0.5;
+  h.breach = { key: 'idling', band: 0, t: S.t, until: S.t + 20 * M, seen: false, smacks: 0 };
+  Object.assign(S.player, { x: h.x + 1, y: h.y, room: h.room, path: [] }); Sim.step(S, 1);
+  assert.ok(h.owed.some(o => o.key === 'idling'), 'caught');
+  h.defiantUntil = S.t + 60; assert.ok(A.smack(h.id)); assert.ok(h.stats.defiance < 0.5, 'warranted'); assert.ok(S.t >= h.defiantUntil, 'marker cleared');
+  assert.ok(h.owed.some(o => o.key === 'idling'), 'still owed');
 });

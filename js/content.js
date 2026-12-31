@@ -222,7 +222,27 @@ const TUNING = {
   answer: { immediate: 1.6, day: 1.0, evening: 0.65, sanction: 1.0 },
 };
 
-const api = { CHORES, TEAMS, TEAM_ORDER, WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
+// ── At the hearing: what they say for themselves (docs/design.md, See me at…). An account owns it, gives an excuse, makes less of it, or
+// denies it (only what nobody in charge saw them do); each but owning up may be true or not. You can accept it, press them once, or check
+// the bracelet's log, which settles it for anything it records (LOGGABLE: where they were, and when). ──
+const CLAIMS = {
+  confess: ['I did. I\'m sorry.', 'Yes. There\'s no excuse.', 'I know. It won\'t happen again.', 'I did it. I knew I shouldn\'t.'],
+  excuse: { late: 'The cook kept me back. I came as soon as I could.', idling: 'I felt unwell. I had to stop for a bit.', skipping: 'I was in the bathroom. I wasn\'t well.',
+    kitchen: 'The cook said I could have something.', bounds: 'A ball went over. I only went to fetch it.', noise: 'I couldn\'t sleep. I only went for water.',
+    noReport: 'Nobody told me to report.', slipped: 'I needed the bathroom. I was coming back.', dodged: 'I didn\'t know it was today.', defied: 'I didn\'t hear you properly.',
+    cheek: 'I didn\'t mean it like that.', gloating: 'I wasn\'t laughing at them.', untidy: 'I made it. Someone sat on it.', _: 'There was a reason. I had to.' },
+  minimise: { late: 'It was only a minute or two.', idling: 'I only stopped for a moment.', skipping: 'I was only gone ten minutes.', kitchen: 'I only took one biscuit.',
+    bounds: 'I was barely past the line.', noise: 'I was only up a minute.', noReport: 'I was on my way.', slipped: 'I was only gone a moment.', dodged: 'I was late for it, that\'s all.',
+    defied: 'I went. Just not straight away.', cheek: 'It was a joke.', gloating: 'I only smiled.', untidy: 'It was nearly made.', _: 'It wasn\'t as bad as that.' },
+  deny: { skipping: 'I was there the whole time.', kitchen: 'I wasn\'t in the kitchen.', bounds: 'I never left the garden.', noise: 'I was asleep.', late: 'I was on time.',
+    idling: 'I was working the whole time.', _: 'That wasn\'t me.' },
+};
+const LOGGABLE = { late: 1, skipping: 1, kitchen: 1, bounds: 1, noise: 1, noReport: 1, slipped: 1, dodged: 1 };
+// ── The work: how messy each duty room gets (0–1) and how fast a guest at it clears it, per game hour; what each meal and the morning
+// leave behind. Looked over after a duty block (within inspectFor), a room shows who did their share, and turns up idling nobody saw. ──
+const MESS = { drift: 0.05, work: 0.7, meal: { kitchen: 0.55, refectory: 0.5 }, wake: { dormA: 0.4, dormB: 0.4, bathA: 0.35, bathB: 0.35 }, start: 0.35, inspectFor: 4 * H };
+
+const api = { CLAIMS, LOGGABLE, MESS, CHORES, TEAMS, TEAM_ORDER, WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Content = api;
 })(typeof window !== 'undefined' ? window : globalThis);
