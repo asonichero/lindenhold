@@ -428,7 +428,24 @@ function toStation(S, g, st, place) {
 }
 // Who's on the bench, or on their way to it; who's on tonight's list (six at most, either way).
 const benchCount = S => S.guests.filter(g => g.present && (g.state === 'waiting' || (g.state === 'reporting' && g.report && g.report.goes))).length;
-const tonight = S => new Set([...S.ledger, ...S.deferred.map(g => g.id)]).size;
+// Whether a case (caseOf: what they owe, as it stood when it was taken up) covers an owed item: matched by what it is, not by identity, so
+// a correction saved and loaded midway still clears what it answered.
+const sameOwed = (a, b) => a.key === b.key && a.t === b.t && a.how === b.how;
+const inCase = (c, o) => c.all.some(x => sameOwed(x, o));
+// A saved house, loaded: the state is plain JSON, which keeps no shared objects, and a breach's record is held in several places at once
+// (the breach itself, the unseen, the bracelet's log, the Steward's book), marked seen in one and taken out of the others by identity. Tie
+// them back together; and a correction under way back to what it answers. Goals are shared too, but never changed or compared by identity.
+function revive(S) {
+  for (const g of S.guests) {
+    const m = new Map(), one = br => { if (!br) return br; const k = br.key + '|' + br.t; if (!m.has(k)) m.set(k, br); return m.get(k); };
+    g.breach = one(g.breach); g.unseen = (g.unseen || []).map(one); g.log = (g.log || []).map(one);
+    for (const b of S.book) if (b.id === g.id) b.br = one(b.br);
+  }
+  const B = S.player.busy, g = B && B.c && B.c.all && byId(S, B.id);
+  if (g) B.c.all = B.c.all.map(o => g.owed.find(x => sameOwed(x, o)) || o);
+  return S;
+}
+const tonight = S => new Set([...S.ledger, ...S.deferred]).size;
 // The next free time: now, if it's free time (or the break); else the next break or free time, today or tomorrow.
 function nextFree(S) {
   const b = block(S); if (b.kind === 'free') return S.t;
@@ -609,7 +626,7 @@ function end(S, g, res) {
   const main = job.c.all.find(o => o.key === job.c.key) || job.c.all[0];
   const worst = judge(S, g, Object.assign({}, main, { band: job.plan && job.plan.need != null ? job.plan.need : job.c.band }), reached, Object.assign({}, job.x, { by: job.by, word }));
   for (const o of job.c.all) if (o !== main && worst === 'fair') { const rl = BREACHES[o.key].rule; g.habits[rl] = c01(g.habits[rl] + HB(0.03)); }
-  g.owed = g.owed.filter(o => !job.c.all.includes(o));
+  g.owed = g.owed.filter(o => !inCase(job.c, o));
   if (!job.x.immediate) S.cur[tod(S) >= turnsOf(S).reckoning ? 'reckoningServed' : 'wardenServedDay']++;
   if (job.by === 'deputy') S.cur.deputy++;
   g.lastRule = BREACHES[main.key].rule;
@@ -1177,7 +1194,7 @@ function deputyEnd(S, r) {
   const main = job.c.all.find(o => o.key === job.c.key) || job.c.all[0];
   const q = judge(S, g, Object.assign({}, main, { band: job.plan.need }), job.plan.reached, { by: 'deputy', evening: job.evening, word: job.plan.word });
   for (const o of job.c.all) if (o !== main && q === 'fair') { const rl = BREACHES[o.key].rule; g.habits[rl] = c01(g.habits[rl] + HB(0.03)); }
-  g.owed = g.owed.filter(o => !job.c.all.includes(o)); g.lastRule = BREACHES[main.key].rule; g.correctedAt = S.t;
+  g.owed = g.owed.filter(o => !inCase(job.c, o)); g.lastRule = BREACHES[main.key].rule; g.correctedAt = S.t;
   S.cur.deputy++; S.cur[job.evening ? 'reckoningServed' : 'wardenServedDay']++;
   g.stats.trust = c01(g.stats.trust + AFTER.kind.trust * (1 - g.stats.trust)); S.cur.aftercare++;
   g.sanction = { kind: 'corner', post: true, mins: AFTER.corner.mins, state: 'on', began: null, at: S.t }; g.state = 'sanction'; walkTo(g, cornerFor(S, g, 'after', r));
@@ -1217,16 +1234,16 @@ function lunch(S, r, start) {
 function defer(S, r) {
   const ids = [...S.queues.warden];
   for (const g of S.guests) if (g.present && g.state === 'reporting' && g.report && g.report.goes && !ids.includes(g.id)) ids.push(g.id);
-  S.deferred = ids.map(id => byId(S, id)).filter(g => g && g.owed.length);
+  S.deferred = ids.filter(id => { const g = byId(S, id); return g && g.owed.length; });   // (ids: the state stays plain JSON, to save)
   S.cur.deferredAt18 = S.deferred.length;
-  for (const g of S.deferred) { g.state = 'dinner'; g.wait = null; g.report = null; walkTo(g, House.spot('refectory', r)); }
+  for (const g of S.deferred.map(id => byId(S, id))) { g.state = 'dinner'; g.wait = null; g.report = null; walkTo(g, House.spot('refectory', r)); }
   S.queues.warden = [];
   if (S.deferred.length) log(S, 'defer', `${S.deferred.length} deferred: dinner, then the bench from ${hhmm(turnsOf(S).bench)}.`);
 }
 const callIn = (S, g, mins) => { g.state = 'reporting'; g.report = { to: 'warden', sentAt: S.t, deadline: S.t + mins * M + walkSecs(g), goes: true }; walkTo(g, House.BENCH_SPOT); };
 // 19:00: those owed a correction get only an hour for dinner. The deferred and the wait-laters go to the bench, to wait until the Reckoning.
 function eveningBench(S, r) {
-  const q = S.deferred.slice();
+  const q = S.deferred.map(id => byId(S, id)).filter(Boolean);
   for (const id of S.ledger) { const g = byId(S, id); if (g && g.present && g.owed.length && !q.includes(g)) q.push(g); }
   for (const g of q.slice(0, House.BENCH.length)) callIn(S, g, 15);
   S.deferred = []; S.ledger = [];
@@ -1425,7 +1442,7 @@ function view(S) {
   };
 }
 
-const api_ = { working, idleAt, decideFor, turnsOf, slotsFor, wardenOn, deputyOn, inCharge, dowOf, calDow, poseOf, nextFree, benchCount, setTempt, medianWait, allowed, outOfPlace, zoneOf, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
+const api_ = { revive, working, idleAt, decideFor, turnsOf, slotsFor, wardenOn, deputyOn, inCharge, dowOf, calDow, poseOf, nextFree, benchCount, setTempt, medianWait, allowed, outOfPlace, zoneOf, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
 if (typeof module !== 'undefined' && module.exports) module.exports = api_;
 root.Sim = api_;
 })(typeof window !== 'undefined' ? window : globalThis);

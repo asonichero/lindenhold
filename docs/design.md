@@ -480,6 +480,11 @@ resentment is the loss.
 
 - **three.js** (current version, not the vendored r128), with recast-navigation-js for the navmesh and crowd. The
   sim is pure JS and testable in Node.
+- **Saves.** The whole house is plain JSON (the sim's state), so a save is that, with your tablet's pages, in the
+  browser's storage (about 300 KB after eight weeks). It saves itself every minute of play and when you leave the page,
+  never mid-scene; three slots of your own besides, on the tablet; the gate offers to continue. Loading ties back
+  together the breach records several lists share (`Sim.revive`); a test checks a loaded house runs on exactly as the
+  one it was saved from.
 - **Checking:**
   - headless Chromium/Playwright screenshots and video (WebGL2 through SwiftShader, tested)
   - headless Node runs of whole days and weeks, to tune the balance settings, set *W* (§8), and measure *T*

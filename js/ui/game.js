@@ -16,8 +16,9 @@ const ART = window.Art, CW = ART.room('study').w, CH = ART.room('study').h;
 const cv = $('view'), ctx = cv.getContext('2d');
 cv.width = CW; cv.height = CH; ctx.imageSmoothingEnabled = false;
 let S, A, speed = 1, held = false, keys = {}, live = null, last = performance.now(), frame = 0, zoom = 2;
-let animT = 0, note = null;   // (note: what you've just seen for yourself, across the top of the view a few seconds: a room looked over, someone sent back)
-let NOTED = { inspect: 1, sentBack: 1, defied: 1, lying: 1, caught: 1 };   // (real seconds the house has been running: the figures' work and glances, still while it's paused)
+let animT = 0;   // (real seconds the house has been running: the figures' work and glances, still while it's paused)
+let note = null;   // (what you've just seen for yourself, across the top of the view a few seconds: a room looked over, someone sent back)
+const NOTED = { inspect: 1, sentBack: 1, defied: 1, lying: 1, caught: 1 };
 let tabOpen = false, tab = 'pages', fileOf = null, pages = [], seenLog = 0, jumping = null, cam = { x: 0, y: 0 }, pic = null;
 const WARDEN_LOOK = { skin: '#c98d68', hair: '#3a3a3e', hairStyle: 'short', eyes: '#4a3020', top: '#3a3a3e', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
 const DEPUTY_LOOK = { skin: '#8d5a3c', hair: '#1a1416', hairStyle: 'short', eyes: '#3a2418', top: '#5a3a4a', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
@@ -292,7 +293,7 @@ function endJump() {
 }
 
 // ── The tablet ──
-const TABS = [['pages', 'Pages'], ['bracelets', 'Bracelets'], ['bench', 'Bench'], ['today', 'Today'], ['rota', 'Rota'], ['guests', 'Guests'], ['house', 'Standing']];
+const TABS = [['pages', 'Pages'], ['bracelets', 'Bracelets'], ['bench', 'Bench'], ['today', 'Today'], ['rota', 'Rota'], ['guests', 'Guests'], ['house', 'Standing'], ['saves', 'Saves']];
 function openTablet(which) { if (live) return; tabOpen = true; if (which) tab = which; $('tablet').hidden = false; renderTablet(); }
 function closeTablet() { tabOpen = false; $('tablet').hidden = true; fileOf = null; for (const p of pages) if (p.seen) p.read = true; }
 function renderTablet() {
@@ -336,9 +337,18 @@ function renderTablet() {
     const d = v.today, avg = S.standing.length ? Math.round(S.standing.slice(-7).reduce((a, x) => a + x, 0) / Math.min(7, S.standing.length)) : null;
     h = `<h3>The house's standing: ${avg == null ? '—' : avg}</h3><p class="dim">The last seven days. It rises as the guests' habits settle and the breaches thin out.</p>` +
       [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Owned up', d.confessions], ['Passing smacks', d.smacks], ['Fair / too light / too hard', `${d.fair} / ${d.under} / ${d.over}`], ['Punishments set / done / dodged', `${d.sanctions} / ${d.sanctionsDone} / ${d.dodged}`], ['Aftercare given', d.aftercare], ['Undisciplined', d.undisciplined]].map(([k, x]) => `<div class="rowi"><span>${k}</span><b>${x}</b></div>`).join('');
+  } else if (tab === 'saves') {
+    h = `<p class="dim">The house saves itself every minute, and when you leave the page. Three slots of your own besides, kept in this browser.</p>` +
+      SLOTS.map(k => { const m = saveInfo(k);
+        return `<div class="slot"><div><b>${k === 'auto' ? 'Autosave' : 'Slot ' + k}</b> ${m ? `${esc(m.clock)} <span class="dim">· saved ${ago(m.at)}</span>` : '<span class="dim">Empty</span>'}</div><div>` +
+          (k !== 'auto' ? `<button class="btn mini" data-save="${k}" ${canSave() ? '' : 'disabled'}>${m ? 'Save over' : 'Save here'}</button>` : '') +
+          (m ? `<button class="btn mini" data-load="${k}">${loadArm === k ? 'Sure? Load' : 'Load'}</button>` : '') + (m && k !== 'auto' ? `<button class="btn mini" data-del="${k}">Delete</button>` : '') + '</div></div>'; }).join('');
   }
   sc.innerHTML = h;
   for (const b of sc.querySelectorAll('[data-file]')) b.onclick = () => { tab = 'guests'; fileOf = b.dataset.file; renderTablet(); };
+  for (const b of sc.querySelectorAll('[data-save]')) b.onclick = () => { saveTo(b.dataset.save); renderTablet(); };
+  for (const b of sc.querySelectorAll('[data-del]')) b.onclick = () => { try { localStorage.removeItem(SAVE + b.dataset.del); } catch (e) { /* (storage unavailable) */ } renderTablet(); };
+  for (const b of sc.querySelectorAll('[data-load]')) b.onclick = () => { if (loadArm !== b.dataset.load) { loadArm = b.dataset.load; renderTablet(); return; } loadArm = null; loadFrom(b.dataset.load); closeTablet(); };
   for (const b of sc.querySelectorAll('[data-check]')) b.onclick = () => { A.check(b.dataset.check); renderTablet(); };
   for (const b of sc.querySelectorAll('[data-serve]')) b.onclick = () => { closeTablet(); correct(b.dataset.serve, 'serve'); };
   for (const b of sc.querySelectorAll('[data-appt]')) b.onclick = () => { A.appoint(fileOf, +b.dataset.appt); renderTablet(); };
@@ -531,6 +541,7 @@ function tick(now) {
       let game = real * (S.player.busy && !walking() ? C.CLOCK.scene : Sim.R) * speed;
       while (game > 0) { const dt = Math.min(10, game); steer(dt); Sim.step(S, dt, ctl); game -= dt; }
       animT += real; pageLog(); arrived();
+      if ((sinceSave += real) > 60) autosave();
     }
     draw();
     if (frame % 6 === 0) { hud(); if (tabOpen && frame % 30 === 0) renderTablet(); }
@@ -570,6 +581,34 @@ $('pager').querySelector('img').src = Icons.url('pager', 2);
 $('pager').onclick = () => openTablet('pages');
 $('tabBtn').onclick = () => tabOpen ? closeTablet() : openTablet();
 $('tabClose').onclick = closeTablet;
+// ── Saving: the whole house is plain JSON (Sim's state), so a save is that, with your pages. An autosave each minute of play and when you
+// leave the page (never mid-scene: the one before it stands), and three slots of your own; all in this browser's storage. ──
+const SAVE = 'lindenhold.save.', SLOTS = ['auto', '1', '2', '3'];
+let sinceSave = 0, loadArm = null;
+const canSave = () => !!S && !WALK && !live && !jumping;
+function saveInfo(k) { try { const j = localStorage.getItem(SAVE + k + '.meta'); return j ? JSON.parse(j) : null; } catch (e) { return null; } }
+function ago(at) { const m = Math.round((Date.now() - at) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(at).toLocaleDateString(); }
+function saveTo(k, quiet) {
+  if (!canSave()) return false;
+  const meta = { v: 1, at: Date.now(), clock: Sim.view(S).clock };
+  try {
+    localStorage.setItem(SAVE + k, JSON.stringify({ v: 1, S, pages, seenLog }));
+    localStorage.setItem(SAVE + k + '.meta', JSON.stringify(meta));
+  } catch (e) { note = { text: 'Couldn\'t save: this browser\'s storage is full or switched off.', until: animT + 5 }; return false; }
+  if (!quiet) note = { text: k === 'auto' ? 'Saved.' : `Saved to slot ${k}.`, until: animT + 2.5 };
+  return true;
+}
+function autosave() { sinceSave = 0; saveTo('auto', true); }
+function loadFrom(k) {
+  let d; try { d = JSON.parse(localStorage.getItem(SAVE + k)); } catch (e) { d = null; }
+  if (!d || !d.S) return false;
+  S = Sim.revive(d.S); A = Sim.api(S); pages = d.pages || []; seenLog = Math.min(d.seenLog || 0, S.log.length);
+  live = null; jumping = null; talkKey = ''; note = { text: `Loaded: ${Sim.view(S).clock}.`, until: animT + 3 }; sinceSave = 0;
+  // (saved mid-walk to a correction: it opens when you're both there, as ever)
+  return true;
+}
+addEventListener('pagehide', () => { if (S && !WALK) autosave(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S && !WALK) autosave(); });
 function start(o) {
   S = Sim.create({ seed: o.seed, offMode: o.off }); A = Sim.api(S);
   Object.assign(S.player, House.SUITE); seenLog = S.log.length; pages = [];
@@ -582,7 +621,18 @@ function enter() {
   fit(); openTablet('pages');
 }
 $('enter').onclick = enter;
-if (q.has('adult')) enter();
-window.__S = () => S; window.__G = { correct, openTablet, closeTablet, pages: () => pages, scene };
+// (a house saved before: carry on with it, from the gate)
+function resume(k) { $('gate').remove(); $('game').hidden = false; if (Sound && Sound.unlock) Sound.unlock(); if (!loadFrom(k)) start({ seed: (Math.random() * 1e6) | 0, off: 'skip' }); fit(); }
+{
+  const have = SLOTS.map(k => [k, saveInfo(k)]).filter(([, m]) => m).sort((a, z) => z[1].at - a[1].at);
+  if (have.length) {
+    const box = document.createElement('div'); box.className = 'resume';
+    box.innerHTML = have.map(([k, m], i) => `<button class="btn${i === 0 ? ' go big' : ''}" type="button" data-k="${k}">I'm 18 or over: continue${k === 'auto' ? '' : ' slot ' + k}<br><small>${esc(m.clock)} · saved ${ago(m.at)}</small></button>`).join('');
+    for (const b of box.querySelectorAll('button')) b.onclick = () => resume(b.dataset.k);
+    $('enter').before(box); $('enter').textContent = 'I\'m 18 or over: begin a new house'; $('enter').classList.remove('go');
+  }
+}
+if (q.has('adult')) { if (q.has('continue') && saveInfo(q.get('continue') || 'auto')) resume(q.get('continue') || 'auto'); else enter(); }
+window.__S = () => S; window.__G = { correct, openTablet, closeTablet, pages: () => pages, scene, saveTo, loadFrom };
 requestAnimationFrame(tick);
 })();

@@ -531,3 +531,19 @@ test('a passing smack settles nothing: upkeep on their mood, while what they owe
   h.defiantUntil = S.t + 60; assert.ok(A.smack(h.id)); assert.ok(h.stats.defiance < 0.5, 'warranted'); assert.ok(S.t >= h.defiantUntil, 'marker cleared');
   assert.ok(h.owed.some(o => o.key === 'idling'), 'still owed');
 });
+// (objects reachable by two paths in the state: what JSON loses, and Sim.revive puts back)
+function shared(S) {
+  const seen = new Map(), out = [];
+  (function walk(o, p) { if (!o || typeof o !== 'object') return; if (seen.has(o)) { out.push(seen.get(o) + ' & ' + p); return; } seen.set(o, p); for (const k in o) walk(o[k], p + '.' + k); })(S, 'S');
+  return out.filter(x => !/\.(goal|pending|pt)\b/.test(x)).sort();   // (goals are shared, but never changed or compared by identity)
+}
+test('a saved house, loaded (through JSON, then Sim.revive), runs on exactly as the house it was saved from', () => {
+  for (const [seed, pol] of [[7, 'balanced'], [2, 'sender'], [5, 'lax']]) for (const hours of [1.85, 9.5, 11.5, 14.4, 21.9]) {   // (08:51, 16:30, 18:30 deferred, 21:24, 04:54)
+    const S = Sim.create({ seed }), ctl = Bot.make(pol);
+    at(S, hours, ctl);
+    const T = Sim.revive(JSON.parse(JSON.stringify(S)));
+    assert.deepStrictEqual(shared(T), shared(S), `the same records shared, ${seed} ${hours} h`);
+    for (let i = 0; i < 900; i++) { Sim.step(S, 10); Sim.step(T, 10); }
+    assert.strictEqual(JSON.stringify(T), JSON.stringify(S), `${seed}, from ${hours} h on`);
+  }
+});
