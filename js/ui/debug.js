@@ -12,11 +12,13 @@ const cv = $('plan'), ctx = cv.getContext('2d');
 cv.width = W; cv.height = H;
 let S, A, speed = 1, paused = false, sel = null, keys = {}, live = null, last = performance.now(), frame = 0;
 const WARDEN_LOOK = { skin: '#c98d68', hair: '#3a3a3e', hairStyle: 'short', eyes: '#4a3020', top: '#3a3a3e', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
+const DEPUTY_LOOK = { skin: '#8d5a3c', hair: '#1a1416', hairStyle: 'short', eyes: '#3a2418', top: '#5a3a4a', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
+const COOK_LOOK = { skin: '#e0b090', hair: '#6a4028', hairStyle: 'ponytail', eyes: '#3a4a2a', top: '#e8e0d0', bottoms: '#4a4a52', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'skirt' };
 const NIGHT_STEWARD_LOOK = { skin: '#eec1a0', hair: '#8a8a92', hairStyle: 'bob', eyes: '#3a5a8a', top: '#4a5a3a', bottoms: '#3a3a3e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'skirt' };
 
 function start() {
   const seed = +$('seed').value || 1;
-  S = Sim.create({ seed }); A = Sim.api(S); sel = null; live = null;
+  S = Sim.create({ seed, offMode: $('offmode').value }); A = Sim.api(S); sel = null; live = null;
   Object.assign(S.player, House.SUITE);
 }
 
@@ -138,13 +140,21 @@ function draw() {
   const tod = S.t % 86400;
   // The Night Steward: about their night while you sleep; off duty by day, in their room.
   { const St = S.steward, mv = St.path.length > 0; drawFigure(NIGHT_STEWARD_LOOK, 'f', St.x, St.y, { pose: mv ? 'walk' : 'stand', frame: mv ? Math.floor(frame / 6) % 4 : 0 });
-    if (St.on) { ctx.fillStyle = '#9ab0e8'; ctx.font = '9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Night Steward', St.x * PX, St.y * PX + 11); ctx.textAlign = 'left'; } }
+    if (St.on) { ctx.fillStyle = '#9ab0e8'; ctx.font = '9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Night Steward ' + St.who + (St.asleep ? ' (asleep)' : ''), St.x * PX, St.y * PX + 11); ctx.textAlign = 'left'; } }
+  // The cook (the relief cook, Friday to Sunday): about the kitchen, the scullery and the refectory.
+  { const K = S.cook, mv = K.path.length > 0;
+    if (!K.away) { drawFigure(COOK_LOOK, 'f', K.x, K.y, { pose: mv ? 'walk' : 'stand', frame: mv ? Math.floor(frame / 6) % 4 : 0 });
+      ctx.fillStyle = '#e8d8a0'; ctx.font = '9px system-ui'; ctx.textAlign = 'center'; ctx.fillText(K.who === 'relief' ? 'Relief cook' : 'Cook', K.x * PX, K.y * PX + 11); ctx.textAlign = 'left'; } }
+  // The Deputy, holding your study on a day you roam.
+  if (S.deputy.on) { const p = House.SUITE; drawFigure(DEPUTY_LOOK, 'm', p.x, p.y, { pose: 'sit' }); ctx.fillStyle = '#d8a0c0'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Deputy', p.x * PX, p.y * PX + 12); ctx.textAlign = 'left'; }
   const order = S.guests.filter(g => g.present && vs[g.id]).sort((a, z) => a.y - z.y);
   for (const g of order) drawGuest(vs[g.id], g);
-  const P = S.player, moving = P.path.length > 0, pp = v.player.pose;
-  drawFigure(WARDEN_LOOK, 'm', P.x, P.y, { pose: moving ? 'walk' : pp.pose === 'lie' || pp.pose === 'sit' ? pp.pose : 'stand', frame: moving ? Math.floor(frame / 6) % 4 : 0, facing: moving && P.path[0].y < P.y ? 'back' : 'front', flip: moving && P.path[0].x < P.x });
+  const P = S.player, moving = P.path.length > 0, pp = v.player.pose, dep = P.who === 'deputy';
+  if (P.who !== 'away') {
+  drawFigure(dep ? DEPUTY_LOOK : WARDEN_LOOK, 'm', P.x, P.y, { pose: moving ? 'walk' : pp.pose === 'lie' || pp.pose === 'sit' ? pp.pose : 'stand', frame: moving ? Math.floor(frame / 6) % 4 : 0, facing: moving && P.path[0].y < P.y ? 'back' : 'front', flip: moving && P.path[0].x < P.x });
   ctx.strokeStyle = '#e8b84a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(P.x * PX, P.y * PX, 12, 5, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#e8b84a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(P.asleep ? 'You (asleep)' : P.busy ? 'You (busy)' : 'You', P.x * PX, P.y * PX + 12); ctx.textAlign = 'left';
+  ctx.fillStyle = '#e8b84a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText((dep ? 'Deputy' : 'You') + (P.asleep ? ' (asleep)' : P.lunch ? ' (lunch)' : P.busy ? ' (busy)' : ''), P.x * PX, P.y * PX + 12); ctx.textAlign = 'left';
+  }
   // Your sight: the room you're in.
   const r = House.room(P.room); if (r) { ctx.strokeStyle = 'rgba(232,184,74,0.35)'; ctx.lineWidth = 4; ctx.strokeRect(r.x * PX + 3, r.y * PX + 3, r.w * PX - 6, r.h * PX - 6); }
   if (live) { ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(0, -OY * PX, W, H); }
@@ -177,6 +187,13 @@ function panel() {
   for (const a of v.appts) planRows.push(`<div>${a.at} · ${esc(a.name)}: see me</div>`);
   for (const x of v.sanctions) planRows.push(`<div>${x.at} · ${esc(x.name)}: ${esc(x.label)}${x.state === 'on' ? ' (now)' : x.state === 'dodging' ? ' (not there!)' : ''}</div>`);
   $('dayplan').innerHTML = planRows.join('') || '<i>Nothing planned.</i>';
+  // Who's on.
+  const staff = [];
+  staff.push(`<div><b>In charge:</b> ${v.inCharge === 'warden' ? 'you' : v.inCharge === 'deputy' ? 'the Deputy Warden' + (v.deputy.seeing ? ` (seeing ${esc(v.deputy.seeing)})` : '') : 'the staff (you\'re off)'}${v.who === 'away' ? ' · you: away (skipping)' : ''}</div>`);
+  staff.push(`<div><b>${v.cook.who === 'relief' ? 'Relief cook' : 'Cook'}:</b> ${esc(v.cook.on ? v.cook.doing : v.cook.away ? 'gone home' : 'off duty')}</div>`);
+  staff.push(`<div><b>Night Steward ${v.steward.who}:</b> ${esc(v.steward.on ? v.steward.doing : 'off duty')}</div>`);
+  staff.push(`<div class="dim">Slots today: ${v.slots.join(', ')}</div>`);
+  $('staff').innerHTML = staff.join('');
   // Aftercare, after a spanking (yours to choose, unless autoplay is on).
   const AF = $('after');
   if (v.after && !$('auto').checked) {
@@ -275,6 +292,7 @@ function correct(id, how) {
 function log(text) { S.log.push({ t: S.t, day: S.day, kind: 'ui', text }); }
 
 cv.addEventListener('click', e => {
+  if (S.player.who !== 'warden') return;   // (the Deputy's day)
   const b = cv.getBoundingClientRect(), mx = (e.clientX - b.left) / PX, my = (e.clientY - b.top) / PX - OY;
   const R = $('radial'); if (!R.hidden) { R.hidden = true; return; }
   const g = guestAt(mx, my);
@@ -289,7 +307,7 @@ addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || live) ret
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 // WASD: walk straight; you can't go through walls, only through doorways.
 function steer(dt) {
-  const P = S.player; if (P.busy) return;
+  const P = S.player; if (P.busy || P.who !== 'warden') return;
   let dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), dy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   if (!dx && !dy) return;
   P.path = []; const k = 3.2 / Sim.R * dt / Math.hypot(dx, dy), nx = P.x + dx * k, ny = P.y + dy * k, to = House.at(nx, ny);
@@ -300,12 +318,15 @@ function steer(dt) {
 
 // ── The loop ──
 let ctl = null;
-function setCtl() { ctl = $('auto').checked ? Bot.make($('policy').value, { order: $('order').value }) : null; }
+// On a day off, skipped, the Deputy walks the house (the balanced autoplay) and the clock runs on fast to your return.
+const deputyBot = Bot.make('balanced');
+function setCtl() { const mine = $('auto').checked ? Bot.make($('policy').value, { order: $('order').value }) : null; ctl = (S2, A2) => (S2.player.who === 'deputy' ? deputyBot : mine || (() => {}))(S2, A2); }
 function tick(now) {
   const real = Math.min(0.25, (now - last) / 1000); last = now; frame++;
   if (!paused) {
     // (in a correction the clock slows to the scene's rate: CLOCK.scene)
-    let game = real * (S.player.busy ? C.CLOCK.scene : Sim.R) * speed;
+    const skip = S.offMode === 'skip' && S.player.who !== 'warden';
+    let game = real * (S.player.busy && !skip ? C.CLOCK.scene : Sim.R) * speed * (skip ? 30 : 1);
     while (game > 0) { const dt = Math.min(10, game); steer(dt); Sim.step(S, dt, ctl); game -= dt; }
   }
   draw();
@@ -320,10 +341,12 @@ for (const s of [0, 1, 3, 10, 60]) {
 for (const p of Bot.POLICIES) { const o = document.createElement('option'); o.value = o.textContent = p; $('policy').appendChild(o); }
 $('auto').onchange = setCtl; $('policy').onchange = setCtl; $('order').onchange = setCtl;
 $('restart').onclick = () => { start(); setCtl(); };
+$('offmode').onchange = () => { start(); setCtl(); };
 $('enter').onclick = () => { $('gate').remove(); $('app').hidden = false; };
 if (new URLSearchParams(location.search).has('adult')) { $('gate').remove(); $('app').hidden = false; }
 const q = new URLSearchParams(location.search);
 if (q.get('seed')) $('seed').value = q.get('seed');
+if (q.get('off')) $('offmode').value = q.get('off');
 start();
 if (q.get('auto')) { $('auto').checked = true; $('policy').value = q.get('auto'); }
 if (q.get('speed')) speed = +q.get('speed');

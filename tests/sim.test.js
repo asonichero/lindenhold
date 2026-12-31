@@ -211,7 +211,7 @@ test('at night you sleep, and the Night Steward hears and finds breaches for the
   at(S, 15.5, Bot.make('balanced'));              // 22:30
   assert.ok(S.player.asleep);
   assert.strictEqual(Sim.api(S).goTo({ x: 20, y: 20, room: 'hall' }), false);
-  at(S, 15.5 + 24 * 3 + 9, Bot.make('balanced'));  // four nights on, 07:30
+  at(S, 15.5 + 24 * 2 + 9, Bot.make('balanced'));  // Thursday, 07:30
   Sim.setTempt(1);
   assert.ok(!S.player.asleep, 'awake for the muster');
   assert.ok(S.log.some(l => l.kind === 'night'), 'the Night Steward caught someone');
@@ -297,4 +297,55 @@ test('every room either has its places for a spanking or leads to one; the garde
   for (const r of House.ROOMS) assert.ok(House.stationFor(r.id), r.id);
   assert.strictEqual(House.STATIONS.garden.over, null); assert.strictEqual(House.STATIONS.orchard.over, null);
   assert.ok(/desk/.test(House.STATIONS.study.over.label)); assert.ok(/top table/.test(House.STATIONS.refectory.over.label));
+});
+
+
+test('the week: you work Monday to Thursday and Sunday from 16:00; the Deputy has Friday, Saturday and Sunday daytime', () => {
+  const S = Sim.create({ seed: 3 }), ctl = Bot.make('balanced');
+  assert.strictEqual(Sim.inCharge(S), 'warden');
+  at(S, 24 * 4 + 3, ctl);                                   // Friday 10:00
+  assert.strictEqual(Sim.view(S).weekday, 'Friday');
+  assert.strictEqual(S.player.who, 'deputy', 'the Deputy walks the house');
+  assert.ok(S.log.some(l => /Deputy Warden arrives/.test(l.text)));
+  at(S, 24 * 6 + 2, ctl);                                   // Sunday 09:00: brunch, the Deputy
+  assert.strictEqual(Sim.block(S).label, 'Brunch');
+  assert.strictEqual(S.player.who, 'deputy');
+  at(S, 24 * 6 + 9.5, ctl);                                 // Sunday 16:30: yours again
+  assert.strictEqual(S.player.who, 'warden');
+  assert.ok(S.log.some(l => /hands over to you/.test(l.text)));
+  assert.ok(S.days.some(d => d.deputy > 0), 'the Deputy saw someone');
+});
+
+test('Night Stewards: A on Sunday to Wednesday nights, B Thursday to Saturday; on from 19:00, asleep on call in the small hours', () => {
+  const S = Sim.create({ seed: 5 }), ctl = Bot.make('balanced');
+  at(S, 12.5, ctl);                                         // Monday 19:30
+  assert.ok(S.steward.on); assert.strictEqual(S.steward.who, 'A');
+  at(S, 20, ctl);                                           // Tuesday 03:00
+  assert.ok(S.steward.asleep || S.steward.answer, 'asleep on call');
+  at(S, 24 * 3 + 13, ctl);                                  // Thursday 20:00
+  assert.strictEqual(S.steward.who, 'B');
+  at(S, 24 * 4 + 0.5, ctl);                                 // Friday 07:30: B stays for the muster
+  assert.ok(S.steward.on);
+  at(S, 24 * 4 + 1.5, ctl);                                 // 08:30: off
+  assert.ok(!S.steward.on);
+});
+
+test('the cook wakes the house and sends anyone they catch to see you', () => {
+  const S = Sim.create({ seed: 8 }), ctl = Bot.make('balanced');
+  Sim.setTempt(4);
+  at(S, 24 + 7, ctl);                                       // Tuesday 14:00
+  Sim.setTempt(1);
+  assert.ok(S.log.some(l => l.kind === 'cook'), 'the cook caught someone');
+  at(S, 23.4, ctl);                                         // Tuesday 06:24
+  assert.ok(S.cook.on);
+});
+
+test('roaming on a day off: you deal with things yourself, the Deputy holds the study', () => {
+  const S = Sim.create({ seed: 3, offMode: 'roam' }), ctl = Bot.make('balanced');
+  at(S, 24 * 4 + 13.5, ctl);                                // Friday 20:30
+  assert.strictEqual(S.player.who, 'warden');
+  assert.ok(S.deputy.on);
+  assert.strictEqual(Sim.api(S).serve('x'), false);
+  at(S, 24 * 5 + 14.9, ctl);
+  assert.ok(S.days.some(d => d.deputy > 0), 'the Deputy saw someone');
 });

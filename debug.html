@@ -28,8 +28,10 @@
       <select id="policy"></select>
       <select id="order"><option value="amber">amber first</option><option value="fifo">in order</option><option value="defiant">least patient first</option></select>
     </div>
+    <div class="row"><label>Days off <select id="offmode"><option value="skip">skip (the Deputy plays them)</option><option value="roam">roam (the Deputy holds the study)</option></select></label></div>
     <div class="row"><label><input type="checkbox" id="live" checked> Play my corrections (Subbi's scene)</label> <label>seed <input id="seed" type="number" value="1" style="width:5em"></label> <button id="restart" type="button">Restart</button></div>
     <div id="after" hidden></div>
+    <h3>Staff on duty</h3><div id="staff"></div>
     <h3>The day's plan</h3><div id="dayplan"></div>
     <h3>The bench</h3><div id="bench"></div>
     <h3>See me tonight (the bench at 19:00, six at most)</h3><div id="ledger"></div>

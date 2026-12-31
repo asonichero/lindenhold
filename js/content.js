@@ -12,7 +12,11 @@ const CLOCK = { rate: 30, scene: 10, dayStart: 7 * H, lightsOut: 22 * H };
 
 // ── The day (docs/design.md §4). kind: where they're meant to be and what counts as a breach there. `work`: a duty block (their duty's
 // room); `meal`: the refectory; `free`: anywhere in bounds; `muster`: the hall; `quiet`: the common rooms or the dorms; `night`: in bed. ──
-const DAY = [
+// The week: day 1 is a Monday. Monday to Thursday the timetable is the weekday one; Friday and Saturday too, but the Deputy Warden is in
+// charge (you're off); Sunday is quieter, with a lie-in, brunch, one light duty, free time and an early Reckoning. Times are from 07:00 to
+// 07:00 the next morning (a night block runs on past midnight: 24 + the hour).
+const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const WEEKDAY = [
   { from: 7 * H, to: 7 * H + 30 * M, kind: 'muster', label: 'Muster' },
   { from: 7 * H + 30 * M, to: 8 * H, kind: 'meal', label: 'Breakfast' },
   { from: 8 * H, to: 10 * H + 30 * M, kind: 'work', label: 'Morning duties' },
@@ -24,21 +28,64 @@ const DAY = [
   { from: 18 * H, to: 20 * H, kind: 'meal', label: 'Dinner', dinner: true },
   { from: 20 * H, to: 22 * H, kind: 'quiet', label: 'The Reckoning (quiet hours)', reckoning: true },
   { from: 22 * H, to: 24 * H + 6 * H + 30 * M, kind: 'night', label: 'Lights out' },
-  // Woken at 06:30 by the Night Steward: washing and dressing (the dorm and its bathroom), but for the day's breakfast rota, in the kitchen.
+  // Woken at 06:30 by the cook: washing and dressing (the dorm and its bathroom), but for the day's breakfast rota, in the kitchen.
   { from: 24 * H + 6 * H + 30 * M, to: 24 * H + 7 * H, kind: 'wake', label: 'Rising' },
 ];
-// The morning: you rise at 06:00 for the Night Steward's report in your study (the book: what they heard and found), which leaves you the
-// hour to plan the day's discipline before the muster. At 06:20 they wake the day's breakfast rota (ROTA guests, in turn), at 06:30 the
-// house, and cook breakfast with the rota until 07:30, when they go off duty.
-const MORNING = { rise: 6 * H, report: 6 * H, rota: 6 * H + 20 * M, wake: 6 * H + 30 * M, offDuty: 7 * H + 30 * M, reportMins: 12 };
+const SUNDAY = [
+  { from: 7 * H, to: 7 * H + 30 * M, kind: 'night', label: 'A lie-in' },
+  { from: 7 * H + 30 * M, to: 8 * H, kind: 'wake', label: 'Rising' },
+  { from: 8 * H, to: 8 * H + 30 * M, kind: 'muster', label: 'Muster' },
+  { from: 8 * H + 30 * M, to: 9 * H + 30 * M, kind: 'meal', label: 'Brunch' },
+  { from: 9 * H + 30 * M, to: 11 * H, kind: 'work', label: 'Light duty' },
+  { from: 11 * H, to: 17 * H, kind: 'free', label: 'Free time (Sunday)' },
+  { from: 17 * H, to: 18 * H + 30 * M, kind: 'meal', label: 'Cold supper', dinner: true },
+  { from: 18 * H + 30 * M, to: 20 * H, kind: 'quiet', label: 'The Reckoning (quiet hours)', reckoning: true },
+  { from: 20 * H, to: 22 * H, kind: 'quiet', label: 'Quiet hours' },
+  { from: 22 * H, to: 24 * H + 6 * H + 30 * M, kind: 'night', label: 'Lights out' },
+  { from: 24 * H + 6 * H + 30 * M, to: 24 * H + 7 * H, kind: 'wake', label: 'Rising' },
+];
+// The day's plan by weekday (0 Monday … 6 Sunday): Saturday's night runs on to 07:00, into Sunday's lie-in.
+function dayPlan(dow) {
+  if (dow === 6) return SUNDAY;
+  if (dow === 5) return WEEKDAY.slice(0, -2).concat([{ from: 22 * H, to: 24 * H + 7 * H, kind: 'night', label: 'Lights out' }]);
+  return WEEKDAY;
+}
+const DAY = WEEKDAY;
+// The day's turning points: the muster; lunch (those waiting go and eat); the day's bench deferred at dinner; those owed to the bench, for
+// the Reckoning; lights out. appointBy: the last time an appointment can be for; slots: the times you offer.
+const TURNS = {
+  weekday: { muster: 7 * H, lunch: [12 * H + 30 * M, 13 * H + 30 * M], defer: 18 * H, bench: 19 * H, reckoning: 20 * H, lightsOut: 22 * H, appointBy: 17 * H + 45 * M },
+  sunday: { muster: 8 * H, lunch: null, defer: 17 * H, bench: 18 * H, reckoning: 18 * H + 30 * M, lightsOut: 22 * H, appointBy: 16 * H + 45 * M },
+};
+const turnsFor = dow => dow === 6 ? TURNS.sunday : TURNS.weekday;
+// The staff and their rota (docs/design.md, Staff). You: Monday to Thursday, 06:00 to 22:00, and Sunday from 16:00 (the Deputy hands over);
+// Friday and Saturday off. The Deputy Warden lives out: Friday and Saturday 08:00 to 22:00 and Sunday 08:00 to 16:00, lunch 12:30 to 13:30,
+// in by the iron gate. The cook-housekeeper lives in, Monday to Thursday; the relief cook (living out) Friday to Sunday: 06:00 to 20:00,
+// a break 14:00 to 16:00. Two Night Stewards sleep in on alternate runs: A the nights from Sunday to Wednesday (off at 07:00), B Thursday
+// to Saturday (off at 08:00, after the muster and handing over to the Deputy). hours: [from, to] in the day's hours; dows: 0 Monday.
+const STAFF = {
+  warden: [{ dows: [0, 1, 2, 3], from: 6 * H, to: 22 * H }, { dows: [6], from: 16 * H, to: 22 * H }],
+  deputy: [{ dows: [4, 5], from: 8 * H, to: 22 * H }, { dows: [6], from: 8 * H, to: 16 * H }],
+  deputyLunch: [12 * H + 30 * M, 13 * H + 30 * M],
+  cook: { from: 6 * H, to: 20 * H, break: [14 * H, 16 * H], live: [0, 1, 2, 3] },
+  night: { from: 19 * H, A: { nights: [6, 0, 1, 2], off: 7 * H }, B: { nights: [3, 4, 5], off: 8 * H }, rounds: [23.5, 29.5], sleep: [23.75, 29.5] },
+  // (the Deputy, newer to it, is a little less exact than you: how often they aim a band out)
+  deputySlip: 0.3,
+};
+// The slots you offer on a Sunday afternoon, after the handover.
+const SUNDAY_SLOTS = [16 * H, 16 * H + 20 * M, 16 * H + 40 * M];
+// The morning, on your working days: you rise at 06:00 for the Night Steward's report in your study (the book: what they heard and found),
+// which leaves you the hour to plan the day's discipline before the muster. At 06:20 the cook wakes the day's breakfast rota (ROTA guests,
+// in turn), at 06:30 the house, and cooks breakfast with the rota. (On a Sunday, an hour later.)
+const MORNING = { rise: 6 * H, report: 6 * H, rota: 6 * H + 20 * M, wake: 6 * H + 30 * M, reportMins: 12 };
 const ROTA = 2;
-// The Night Steward: on duty from lights out to the morning muster while you sleep. Their night: locking up the ground floor; a look in on
-// anyone corrected at the Reckoning (a word, a glass of water: aftercare's last check); rounds of the passage and dorms; the bracelet app
-// in their room between times, answering any ping; and at 06:30 waking the house and putting breakfast on. They note what they find in
-// the book for you at the muster; they never correct. How well they hear someone up after lights out depends on where they are (hears:
-// in the same room or next door, on the same floor, downstairs); fear: a guest's floor on fear of being caught at night, more with the
-// Steward on their floor.
-const NIGHT = { rounds: [23.5, 25.5, 27.5, 29], dwell: 2 * M, hears: { near: 0.8, floor: 0.35, far: 0.08 }, fear: 0.15, nearFear: 0.55, walk: 1.5 };
+// The Night Steward: a sleep-in, on from 19:00 (the bench, the handover at dinner) to the morning. Their night: locking up the ground floor
+// at 22:05; a look in on anyone corrected that evening (a word, a glass of water: aftercare's last check); a round at 23:30; asleep in their
+// room on call until 05:30 (the bracelet app wakes them: they're slower to answer), a last round, and the report at 06:00. They note what
+// they find in the book for you; they never correct. How well they hear someone up after lights out depends on where they are (hears: in
+// the same room or next door, on the same floor, downstairs; asleep, much less); fear: a guest's floor on fear of being caught at night, more
+// with the Steward on their floor.
+const NIGHT = { rounds: [23.5, 29.5], sleep: [23.75, 29.5], wakeMins: 4, asleepHears: 0.3, dwell: 2 * M, hears: { near: 0.8, floor: 0.35, far: 0.08 }, fear: 0.15, nearFear: 0.55, walk: 1.5 };
 // Location bracelets register a guest passing through a door (indoors, and the barn's): the app shows which room they're in, or just
 // "outside". Up to late after they're due (the block's start plus their walk) is allowed; past it they count as late, and past absent
 // they're absent. Arriving late is in the bracelet's log, to check any time. Not where they should be after the late window pings your
@@ -146,7 +193,7 @@ const TUNING = {
   answer: { immediate: 1.6, day: 1.0, evening: 0.65, sanction: 0.8 },
 };
 
-const api = { MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
+const api = { WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Content = api;
 })(typeof window !== 'undefined' ? window : globalThis);

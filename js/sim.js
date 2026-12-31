@@ -18,7 +18,7 @@ const House = req('House', './house.js');
 const Guests = req('Guests', './guests.js');
 const Engine = req('Engine', './engine.js');
 const Play = req('Play', './play.js');
-const { MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
+const { WEEK, dayPlan, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1);
 // Habit gains all go through here, at the balance's rate.
 const HB = x => x * TUNING.habit;
@@ -43,7 +43,10 @@ function create(o = {}) {
   const S = { seed, grow: o.grow !== false, rng: rng.state, t: CLOCK.dayStart, day: 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [],
     guests: [], player: { x: 26, y: 20, room: 'hall', path: [], busy: null, sightAt: 0, asleep: false },
     queues: { warden: [] }, ledger: [], deferred: [], phone: [], phase: null, intake: 0, book: [], appts: [], rota: [], rotaNext: 0, reported: true,
-    steward: { on: false, x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom', path: [], plan: [], task: null, answer: null, doing: 'asleep (off duty by day)' } };
+    steward: { on: false, who: 'A', x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom', path: [], plan: [], task: null, answer: null, doing: 'asleep (off duty by day)' },
+    cook: { on: false, who: 'cook', away: false, x: House.COOK_SPOT.x, y: House.COOK_SPOT.y, room: 'cookRoom', path: [], plan: [], task: null, doing: 'asleep' },
+    deputy: { on: false, busy: null }, offMode: o.offMode || 'skip' };
+  S.player.who = 'warden';
   const r = rngOf(S);
   for (const g of Guests.house(r, o.guests || INTAKE.start, INTAKE.minEach, INTAKE.referred)) S.guests.push(wrap(S, g, r));
   S.rng = r.state;
@@ -64,16 +67,28 @@ function wrap(S, g, r) {
     smacked: {}, today: {}, present: true, arrived: S.day, unseen: [], away: null, due: null, track: null, log: [] }, { x: bed.x, y: bed.y, room: home });
 }
 function newDay(S) {
-  return { day: S.day, breaches: { minor: 0, moderate: 0, serious: 0 }, caught: 0, smacks: 0, unwarranted: 0, here: 0, sentWarden: 0,
+  return { day: S.day, dow: dowOf(S), deputy: 0, cookSent: 0, breaches: { minor: 0, moderate: 0, serious: 0 }, caught: 0, smacks: 0, unwarranted: 0, here: 0, sentWarden: 0,
     writeUps: 0, sanctions: 0, sanctionsDone: 0, dodged: 0, appointments: 0, aftercare: 0, reported: 0, noReport: 0, slipped: 0, pings: 0, pingsAnswered: 0, nightCaught: 0, checked: 0, wardenServedDay: 0, deferredAt18: 0, reckoningQueue: 0, reckoningServed: 0,
     undisciplined: 0, waits: [], reds: 0, words: 0, fair: 0, under: 0, over: 0, praise: 0, confessions: 0, evidence: 0 };
 }
 const log = (S, kind, text, x) => { S.log.push(Object.assign({ t: S.t, day: S.day, kind, text }, x || {})); if (S.log.length > 2000) S.log.splice(0, 500); };
 const byId = (S, id) => S.guests.find(g => g.id === id);
 const tod = S => S.t % (24 * H);
-function block(S) { const t = tod(S) < 7 * H ? tod(S) + 24 * H : tod(S); return DAY.find(b => t >= b.from && t < b.to) || DAY[DAY.length - 1]; }
+// The house day runs from 07:00 to 07:00 (S.day turns at 07:00): its weekday sets its timetable and turning points. The calendar day sets
+// who's on duty (day 1 is a Monday, from 00:00).
+const htod = S => tod(S) < 7 * H ? tod(S) + 24 * H : tod(S);
+const dowOf = S => (S.day - 1) % 7, calDow = S => Math.floor(S.t / (24 * H)) % 7;
+const planOf = S => dayPlan(dowOf(S)), turnsOf = S => turnsFor(dowOf(S));
+function block(S) { const t = htod(S), D = planOf(S); return D.find(b => t >= b.from && t < b.to) || D[D.length - 1]; }
+// Who's in charge now: you, the Deputy Warden, or neither (the staff hold the house: early on a day off).
+const within = (S, spans) => spans.some(w => w.dows.includes(calDow(S)) && tod(S) >= w.from && tod(S) < w.to);
+const wardenOn = S => within(S, STAFF.warden), deputyOn = S => within(S, STAFF.deputy);
+const inCharge = S => wardenOn(S) ? 'warden' : deputyOn(S) ? 'deputy' : null;
+const deputyLunch = S => deputyOn(S) && tod(S) >= STAFF.deputyLunch[0] && tod(S) < STAFF.deputyLunch[1];
+// The appointment slots today: the weekday's, or Sunday's after the handover.
+const slotsFor = S => dowOf(S) === 6 ? SUNDAY_SLOTS : SLOTS;
 const hhmm = s => { s = ((s % (24 * H)) + 24 * H) % (24 * H); return String(Math.floor(s / H)).padStart(2, '0') + ':' + String(Math.floor(s % H / M)).padStart(2, '0'); };
-const clock = S => `Day ${S.day}, ${hhmm(S.t)}`;
+const clock = S => `${WEEK[calDow(S)]} (day ${S.day}), ${hhmm(S.t)}`;
 
 // ── Where a guest should be, and what they're using there (a seat at the long table, their bed, a place at the workbench) ──
 const takenBy = (o, id) => o.use === id || (o.next && o.next.pt && o.next.pt.id === id) || (o.pending && o.pending.id === id) || (o.goal && o.goal.id === id);
@@ -132,7 +147,8 @@ function riskFor(S, g) {
     const near = St.on && House.room(St.room).floor === House.room(g.room).floor;
     return c01((near ? NIGHT.nearFear : NIGHT.fear) * (0.6 + 0.8 * g.certainty));
   }
-  if (House.sees(g, P)) return TRAITS[g.trait].sneaky ? 0.99 : 0.93;
+  if (House.sees(g, P) && P.who !== 'away') return TRAITS[g.trait].sneaky ? 0.99 : 0.93;
+  const K = S.cook; if (K.on && !K.away && House.sees(g, K)) return 0.85;
   const since = (S.t - g.sawYouAt) / M;               // game minutes since they last saw you
   const near = g.sawYou && House.rooms(g.room, g.sawYou.room);
   const hops = near ? near.length - 1 : 4;
@@ -282,7 +298,7 @@ function api(S) {
     // Go and wait: to your bench at once. (Between 18:00 and 19:00 that's dinner first, so it's see me tonight.)
     report(id) {
       const g = byId(S, id); if (!g || P.busy || P.asleep || !g.present || !g.owed.length || g.state === 'waiting' || g.state === 'reporting') return false;
-      if (tod(S) >= 18 * H && tod(S) < 19 * H) return A.writeUp(id);
+      { const T = turnsOf(S); if (tod(S) >= T.defer && tod(S) < T.bench) return A.writeUp(id); }
       if (benchCount(S) >= House.BENCH.length) return false;                 // (the bench is full: six at most)
       const rr = r(), to = 'warden';
       const go = c01(0.55 + 0.4 * g.stats.trust - 0.45 * g.stats.defiance + 0.3 * g.certainty - 0.3 * g.stats.resentment);
@@ -296,7 +312,7 @@ function api(S) {
     // See me tonight: to the bench at 19:00, whenever they were told, after an hour's dinner, to wait for the Reckoning. (From 19:00 on, tonight is now.)
     writeUp(id) {
       const g = byId(S, id); if (!g || !g.owed.length || P.asleep || g.state === 'waiting' || g.state === 'reporting') return false;
-      if (tod(S) >= 19 * H) return A.report(id);
+      if (tod(S) >= turnsOf(S).bench) return A.report(id);
       if (S.ledger.includes(id) || tonight(S) >= House.BENCH.length) return false;   // (six at the Reckoning, at most)
       S.appts = S.appts.filter(a => a.id !== id);
       S.ledger.push(id);
@@ -314,11 +330,11 @@ function api(S) {
     // See me at a time today (one of SLOTS, or any time before 17:45): to the bench then. From 19:00, tonight.
     appoint(id, at) {
       const g = byId(S, id); if (!g || !g.present || P.asleep || !g.owed.length || g.state === 'waiting' || g.state === 'reporting') return false;
-      if (at >= 19 * H) return A.writeUp(id);
-      const t = S.t - tod(S) + at; if (at > 17 * H + 45 * M || t < S.t + 5 * M) return false;
+      if (at >= turnsOf(S).bench) return A.writeUp(id);
+      const t = S.t - tod(S) + at; if (at > turnsOf(S).appointBy || t < S.t + 5 * M) return false;
       if (S.appts.filter(a => Math.abs(a.at - t) < 15 * M).length >= 2) return false;   // (two to a slot)
       S.appts = S.appts.filter(a => a.id !== id).concat([{ id, at: t }]); S.ledger = S.ledger.filter(x => x !== id);
-      S.cur.appointments++; log(S, 'appoint', `${g.name}: see me at ${hhmm(t)}.`, { id }); return true;
+      S.cur.appointments++; log(S, 'appoint', `${g.name}: see me at ${hhmm(t)}${inCharge(S) === 'deputy' || (!wardenOn(S) && deputyOn(Object.assign({}, S, { t }))) ? ' (the Deputy)' : ''}.`, { id }); return true;
     },
     // Another consequence than a spanking (SANCTIONS): a firm word, corner time in the hall, lines or extra chores in their free time, early
     // to bed. What they owe goes to it; it's judged when it's done (fair if it fits what they owe; anything past its largest is let off lightly).
@@ -351,11 +367,12 @@ function api(S) {
     },
     // In your suite: see someone from your queue now. Not over dinner (18:00–20:00): you eat too, and the evening bench waits for the Reckoning.
     serve(id, o = {}) {
-      if (tod(S) >= 18 * H && tod(S) < 20 * H) return false;
+      { const T = turnsOf(S); if (tod(S) >= T.defer && tod(S) < T.reckoning) return false; }
+      if (P.who === 'warden' && S.deputy.on) return false;   // (on your day off the bench is the Deputy's)
       const g = byId(S, id); if (!g || P.busy || P.asleep || g.state !== 'waiting' || g.wait.queue !== 'warden' || P.room !== 'study' && P.room !== 'stairs') return false;
       const c = caseOf(g); if (!c) { dropFromQueue(S, g); return false; }
       const rr = r(); toStation(S, g, House.STATIONS.study);
-      begin(S, g, c, 'warden', { wait: waitBand(S, g), live: o.live, waited: S.t - g.wait.since, evening: tod(S) >= 20 * H, walk: true, station: 'study' }, rr); save(rr); return true;
+      begin(S, g, c, 'warden', { wait: waitBand(S, g), live: o.live, waited: S.t - g.wait.since, evening: tod(S) >= turnsOf(S).reckoning, walk: true, station: 'study' }, rr); save(rr); return true;
     },
     finish(id, res) { const g = byId(S, id); if (g && P.busy && P.busy.id === id && !P.busy.kind) end(S, g, res); },
     word(id) { const g = byId(S, id); if (g) end(S, g, { word: true }); },
@@ -378,8 +395,8 @@ const tonight = S => new Set([...S.ledger, ...S.deferred.map(g => g.id)]).size;
 function nextFree(S) {
   const b = block(S); if (b.kind === 'free') return S.t;
   const day0 = S.t - tod(S) - (tod(S) < 7 * H ? 24 * H : 0), t = tod(S) < 7 * H ? tod(S) + 24 * H : tod(S);
-  const f = DAY.find(x => x.kind === 'free' && x.from > t);
-  return f ? day0 + f.from : day0 + 24 * H + DAY.find(x => x.kind === 'free').from;
+  const f = planOf(S).find(x => x.kind === 'free' && x.from > t);
+  return f ? day0 + f.from : day0 + 24 * H + dayPlan((dowOf(S) + 1) % 7).find(x => x.kind === 'free').from;
 }
 // A corner near where they are: after a spanking in your study, facing the stairwell's walls outside it (so the next can come in at once);
 // after one elsewhere, the nearest open corner of that room; on its own, a corner of the hall.
@@ -476,6 +493,7 @@ function dropFromQueue(S, g) { S.queues.warden = S.queues.warden.filter(x => x !
 
 // A correction begins (P.busy). Its length comes from the engine, unless it's played live.
 function begin(S, g, c, by, x, r) {
+  if (S.player.who === 'deputy') { by = 'deputy'; x.live = false; }   // (the Deputy's corrections play themselves)
   const dur = x.live ? null : correctionSecs(g, c.band, r, by, c);
   const walk = x.walk ? Math.max(House.dist(S.player, S.player.path) / PLAYER_WALK, House.dist(g, g.path) / WALK) : 0;
   const job = { id: g.id, c, by, x, station: x.station || 'study', start: S.t, until: dur == null ? null : S.t + walk + dur.secs, plan: dur };
@@ -484,7 +502,7 @@ function begin(S, g, c, by, x, r) {
   dropFromQueue(S, g); S.ledger = S.ledger.filter(id => id !== g.id);
   g.state = 'correcting'; g.breach = null; g.report = null;
   if (x.immediate && x.witnessed) onlookers(S, g, r);
-  log(S, 'correct', `You ${x.immediate ? 'deal with' : 'see'} ${g.name}: ${BREACHES[c.key].label.toLowerCase()} (${Engine.BANDS[c.band].label}).`, { id: g.id });
+  log(S, 'correct', `${by === 'deputy' ? (x.immediate ? 'The Deputy deals with' : 'The Deputy sees') : x.immediate ? 'You deal with' : 'You see'} ${g.name}: ${BREACHES[c.key].label.toLowerCase()} (${Engine.BANDS[c.band].label}).`, { id: g.id });
 }
 // How long, in game seconds, and where it ends: the hearing, the correction (the engine, at the clock's rate), and the aftercare.
 // With the bracelet's log (or the Night Steward's book) behind every count, a lie is less likely and never gets past you; caught in person,
@@ -495,6 +513,7 @@ function correctionSecs(g, band, r, by, c) {
   const lies = r.chance((1 - g.habits.honest) * (1 - g.stats.guilt) * g.stats.defiance * (proof ? 0.3 : 1));
   if (lies && !proof && !r.chance(0.8)) aim = Math.max(0, band - 1);
   else if (lies) { aim = Math.min(4, band + 1); need = aim; }   // a lie caught is a lie answered for
+  if (by === 'deputy' && r.chance(STAFF.deputySlip)) aim = clamp(aim + (r.chance(0.55) ? 1 : -1), 0, 4);   // (newer to it: a band out, now and then)
   const p = Play.play(g, aim, r);
   const secs = p.secs * CLOCK.scene + HEARING[aim] + AFTERCARE[aim];   // the clock slows in a scene
   return { secs, reached: p.word ? aim : p.band, word: p.word, aim, need, lied: lies };
@@ -510,7 +529,8 @@ function end(S, g, res) {
   const worst = judge(S, g, Object.assign({}, main, { band: job.plan && job.plan.need != null ? job.plan.need : job.c.band }), reached, Object.assign({}, job.x, { by: job.by, word }));
   for (const o of job.c.all) if (o !== main && worst === 'fair') { const rl = BREACHES[o.key].rule; g.habits[rl] = c01(g.habits[rl] + HB(0.03)); }
   g.owed = g.owed.filter(o => !job.c.all.includes(o));
-  if (!job.x.immediate) S.cur[tod(S) >= 20 * H ? 'reckoningServed' : 'wardenServedDay']++;
+  if (!job.x.immediate) S.cur[tod(S) >= turnsOf(S).reckoning ? 'reckoningServed' : 'wardenServedDay']++;
+  if (job.by === 'deputy') S.cur.deputy++;
   g.lastRule = BREACHES[main.key].rule;
   // Then aftercare (AFTER), which the controller chooses (A.after); left unchosen, a kind word.
   P.busy = { id: g.id, kind: 'after', start: S.t, until: null };
@@ -533,20 +553,22 @@ function step(S, dt, ctl) {
   const r = rngOf(S), P = S.player, b0 = block(S);
   const before = tod(S);
   S.t += dt;
-  const now = tod(S), b = block(S);
-  // Turning points.
+  const now = tod(S);
+  // Turning points: the day turns at 07:00; the rest by the day's timetable (TURNS).
   const crossed = h => before < h && now >= h;
-  if (crossed(12 * H + 30 * M)) lunch(S, r, true);
-  if (crossed(13 * H + 30 * M)) lunch(S, r, false);
-  if (crossed(18 * H)) defer(S, r);
-  if (crossed(19 * H)) eveningBench(S, r);
-  if (crossed(20 * H)) reckoning(S, r);
-  if (crossed(22 * H)) lightsOut(S, r);
-  if (before > now) { /* midnight */ }
-  if (crossed(MORNING.rise)) rise(S, r);
   if (crossed(7 * H) && S.t > CLOCK.dayStart + 1) morning(S, r);
-  if (crossed(MORNING.offDuty)) offDuty(S, r);
-  if (crossed(8 * H)) for (const g of S.guests) g.rotaToday = false;
+  const T = turnsOf(S), b = block(S);
+  if (T.lunch && crossed(T.lunch[0])) lunch(S, r, true);
+  if (T.lunch && crossed(T.lunch[1])) lunch(S, r, false);
+  if (crossed(T.muster)) muster(S, r);
+  if (crossed(T.defer)) defer(S, r);
+  if (crossed(T.bench)) eveningBench(S, r);
+  if (crossed(T.reckoning)) reckoning(S, r);
+  if (crossed(STAFF.night.from)) stewardOn(S, r);
+  if (crossed(T.lightsOut)) lightsOut(S, r);
+  if (crossed(MORNING.rise) && wardenOn(S)) rise(S, r);
+  if (crossed(T.muster + 60 * M)) for (const g of S.guests) g.rotaToday = false;
+  staffStep(S, r);
   // Appointments due: to the bench.
   for (const a of S.appts.filter(a => S.t >= a.at)) {
     const g = byId(S, a.id);
@@ -572,6 +594,8 @@ function step(S, dt, ctl) {
   // The bracelets, and the Night Steward.
   for (const g of S.guests) if (g.present) bracelet(S, g, b, r);
   stewardStep(S, dt, r);
+  cookStep(S, dt, r);
+  deputyStep(S, r);
   S.rng = r.state;
   if (ctl) ctl(S, api(S));
 }
@@ -631,8 +655,8 @@ function guestStep(S, g, b, dt, r, changed) {
 const TIMED = (k, g) => k === 'muster' || k === 'meal' || k === 'work' || (k === 'wake' && g.rotaToday);
 const PLAN = 45 * M;
 function nextBlock(S) {
-  const t = tod(S) < 7 * H ? tod(S) + 24 * H : tod(S), i = DAY.findIndex(b => t >= b.from && t < b.to), last = i === DAY.length - 1 || i < 0;
-  const nb = DAY[last ? 0 : i + 1];
+  const t = htod(S), D = planOf(S), i = D.findIndex(b => t >= b.from && t < b.to), last = i === D.length - 1 || i < 0;
+  const nb = last ? dayPlan((dowOf(S) + 1) % 7)[0] : D[i + 1];
   return { b: nb, at: S.t - t + (last ? nb.from + 24 * H : nb.from) };
 }
 function routine(S, g, b, r, changed) {
@@ -751,23 +775,28 @@ function bracelet(S, g, b, r) {
 }
 
 // ── The Night Steward ──
-// Their night, built at lights out: lock up, look in on anyone corrected this evening, rounds, the app between times, and the morning.
+// Their night, built at lights out: lock up, look in on anyone corrected this evening, a round, asleep on call, a last round, and the
+// morning: the report in your study if you're working, else the muster (the book waits for the Deputy at 08:00).
 function nightPlan(S) {
   const base = S.t - tod(S), at = h => base + h * H, stops = rs => rs.map(room => ({ room }));
-  const corrected = S.guests.filter(g => g.present && g.correctedAt >= base + 20 * H).map(g => g.home);
-  const plan = [{ at: at(22) + 5 * M, kind: 'lock up', stops: stops(['kitchen', 'refectory', 'bootroom', 'library', 'hall', 'stairs']) }];
+  const corrected = S.guests.filter(g => g.present && g.correctedAt >= base + turnsOf(S).reckoning).map(g => g.home);
+  const plan = [{ at: at(22) + 5 * M, kind: 'lock up', stops: stops(['kitchen', 'scullery', 'refectory', 'bootroom', 'library', 'hall', 'stairs']) }];
   if (corrected.length) plan.push({ at: at(22) + 30 * M, kind: 'aftercare check', stops: stops([...new Set(corrected)]) });
   for (const h of NIGHT.rounds) plan.push({ at: at(h), kind: 'round', stops: stops(['passage', 'dormB', 'passage', 'dormA']) });
-  plan.push({ at: at(24 + MORNING.report / H), kind: 'report', stops: stops(['study']) });
-  plan.push({ at: at(24 + MORNING.rota / H), kind: 'waking the breakfast rota', stops: stops([...new Set(S.rota.map(id => byId(S, id)).filter(Boolean).map(g => g.home))]) });
-  plan.push({ at: at(24 + MORNING.wake / H), kind: 'waking the house', stops: stops(['dormB', 'dormA']) });
-  plan.push({ at: at(24 + MORNING.wake / H) + 4 * M, kind: 'cooking breakfast', stops: stops(['kitchen']), stay: true });
+  const tomorrow = (calDow(S) + 1) % 7, working = STAFF.warden.some(w => w.dows.includes(tomorrow) && w.from <= MORNING.rise);
+  if (working) plan.push({ at: at(24 + MORNING.report / H), kind: 'report', stops: stops(['study']) });
+  else plan.push({ at: at(24) + turnsFor(tomorrow === 6 ? 6 : tomorrow).muster - 5 * M, kind: 'the muster', stops: stops(['hall']), stay: true });
   return plan;
 }
 const ST_WALK = () => NIGHT.walk / R;
 function stewardStep(S, dt, r) {
   const St = S.steward;
   if (!St.on) return;
+  // Asleep on call (a sleep-in) between the late round and the last: the app wakes them, a few minutes slow.
+  const h = htod(S) / H, sleeping = h >= NIGHT.sleep[0] && h < NIGHT.sleep[1] && !St.task;
+  if (sleeping && !St.answer) { St.asleep = true; St.doing = 'asleep, on call'; return; }
+  if (St.asleep && St.answer) { if (!St.wakeAt) St.wakeAt = S.t + NIGHT.wakeMins * M; if (S.t < St.wakeAt) return; }
+  St.asleep = false; St.wakeAt = 0;
   moveAlong(St, ST_WALK(), dt);
   // A ping: go to where the bracelet last put them, following it as it moves.
   if (St.answer) {
@@ -792,21 +821,118 @@ function stewardStep(S, dt, r) {
       else if (tod(S) >= MORNING.rota) { deliverBook(S, 'desk'); St.task = null; }
       if (St.task) return;
     }
-    if (St.task && St.task.stay && St.stop >= 0 && !St.path.length) return;   // (at the range until 07:30)
+    if (St.task && St.task.stay && St.stop >= 0 && !St.path.length) return;   // (taking the muster, until they go off)
     if (!St.task || St.path.length || S.t < St.dwellUntil) return;
     St.stop++;
     if (St.stop >= St.task.stops.length) { St.task = null; St.doing = 'in their room, with the app'; St.goal = { x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom' }; St.path = House.route(St, St.goal); return; }
-    const room = St.task.stops[St.stop].room, p = room === 'study' ? Object.assign({}, House.SUITE_GUEST) : room === 'kitchen' && St.task.stay ? { x: 1.9 + House.HX, y: 1.75, room } : House.spot(room, r); St.goal = p; St.path = House.route(St, p); St.dwellUntil = S.t + House.dist(St, St.path) / ST_WALK() + NIGHT.dwell;
+    const room = St.task.stops[St.stop].room, p = room === 'study' ? Object.assign({}, House.SUITE_GUEST) : House.spot(room, r); St.goal = p; St.path = House.route(St, p); St.dwellUntil = S.t + House.dist(St, St.path) / ST_WALK() + NIGHT.dwell;
   }
-  // Anyone they see in the act.
-  for (const g of S.guests) if (g.present && g.breach && !g.breach.hidden && !g.breach.seen && House.sees(St, g)) nightFinds(S, g, g.breach, 'found');
+  // Anyone they see in the act (once you're in bed: before that, it's yours to see).
+  if (P_asleep(S)) for (const g of S.guests) if (g.present && g.breach && !g.breach.hidden && !g.breach.seen && House.sees(St, g)) nightFinds(S, g, g.breach, 'found');
+}
+// ── The cook-housekeeper (the relief cook, Friday to Sunday) ──
+// 06:00 to 20:00, a break 14:00 to 16:00: wakes the breakfast rota and the house, cooks breakfast with the rota, is in the refectory at
+// meals and in the kitchen and scullery through the duties (kitchen duty, the laundry). They don't correct: someone they catch, they send
+// to see you (or the Deputy) at the next appointment slot, or tonight. The relief cook comes and goes by the iron gate.
+function cookStep(S, dt, r) {
+  const K = S.cook, CK = STAFF.cook, t = tod(S), live = CK.live.includes(calDow(S));
+  const on = t >= CK.from && t < CK.to;
+  if (!on) {
+    if (K.on) { K.on = false; K.task = null; K.path = []; if (K.who === 'relief') { K.away = true; K.doing = 'gone home'; } else { Object.assign(K, House.COOK_SPOT); K.doing = 'off duty, in their room'; } }
+    return;
+  }
+  if (!K.on) {
+    K.on = true; K.who = live ? 'cook' : 'relief'; K.away = false; K.task = null;
+    if (K.who === 'relief') Object.assign(K, { x: House.IRON_GATE.x + 1.2, y: House.IRON_GATE.y, room: 'sideyard' }); else Object.assign(K, House.COOK_SPOT);
+    const mus = turnsFor(calDow(S)).muster, wake = mus - 30 * M, base = S.t - t, stops = rs => rs.map(room => ({ room }));
+    K.plan = [
+      { at: base + wake - 10 * M, kind: 'waking the breakfast rota', stops: stops([...new Set(S.rota.map(id => byId(S, id)).filter(Boolean).map(g => g.home))]) },
+      { at: base + wake, kind: 'waking the house', stops: stops(['dormB', 'dormA']) },
+    ];
+    K.cookUntil = base + mus + 30 * M; K.doing = 'getting the kitchen going'; K.path = []; K.goal = null;
+  }
+  moveAlong(K, ST_WALK(), dt);
+  // What they see: sent to see you.
+  for (const g of S.guests) if (g.present && g.breach && !g.breach.hidden && !g.breach.seen && House.sees(K, g)) cookSends(S, g, r);
+  if (K.path.length) return;
+  if (!K.task) { const i = K.plan.findIndex(p => p.at <= S.t); if (i >= 0) { K.task = K.plan.splice(i, 1)[0]; K.stop = -1; K.doing = K.task.kind; } }
+  if (K.task) {
+    if (S.t < K.dwellUntil) return;
+    K.stop++;
+    if (K.stop >= K.task.stops.length) { K.task = null; }
+    else { const p = House.spot(K.task.stops[K.stop].room, r); K.goal = p; K.path = House.route(K, p); K.dwellUntil = S.t + House.dist(K, K.path) / ST_WALK() + NIGHT.dwell; return; }
+  }
+  // Where they belong now.
+  const b = block(S), brk = t >= CK.break[0] && t < CK.break[1];
+  let room, doing;
+  if (S.t < K.cookUntil && b.kind !== 'meal') { room = 'kitchen'; doing = 'cooking breakfast, with the rota'; }
+  else if (brk) { room = K.who === 'cook' ? 'cookRoom' : 'yard'; doing = 'on their break'; }
+  else if (b.kind === 'meal') { room = 'refectory'; doing = 'in the refectory'; }
+  else if (b.kind === 'work') { room = S.t % (40 * M) < 25 * M ? 'kitchen' : 'scullery'; doing = room === 'kitchen' ? 'supervising kitchen duty' : 'in the laundry'; }
+  else { room = 'kitchen'; doing = 'in the kitchen'; }
+  K.doing = doing;
+  if (K.room !== room || (K.nextMove || 0) <= S.t) {
+    const p = room === 'kitchen' && doing.startsWith('cooking') ? House.usesIn('kitchen', 'work')[0] : room === 'cookRoom' ? House.COOK_SPOT : House.spot(room, r);
+    K.goal = Object.assign({}, p, { room }); K.path = House.route(K, K.goal); K.nextMove = S.t + r.range(6, 14) * M;
+  }
+}
+// Caught by the cook: what they saw is owed, and they're told to see whoever's in charge at the next slot (or tonight).
+function cookSends(S, g, r) {
+  const br = g.breach; br.seen = true; owe(S, g, br, 'cook'); S.cur.cookSent++;
+  if (BREACHES[br.key].tier === 'minor' && r.chance(0.5)) { log(S, 'cook', `The cook catches ${g.name}: ${BREACHES[br.key].label.toLowerCase()}. They'll tell you.`, { id: g.id }); return; }
+  const when = bookSlot(S, g, 'cook');
+  log(S, 'cook', `The cook catches ${g.name}: ${BREACHES[br.key].label.toLowerCase()}. ${when ? `Sent to see ${when.who} at ${when.at}.` : 'They\'ll tell you.'}`, { id: g.id });
+}
+// An appointment at the next slot with room (two to a slot), else tonight's list (six at most).
+function bookSlot(S, g, by) {
+  if (S.appts.some(a => a.id === g.id) || S.ledger.includes(g.id) || g.state !== 'routine') return null;
+  const T = turnsOf(S), now = tod(S), who = t => STAFF.warden.some(w => w.dows.includes(calDow(S)) && t >= w.from && t < w.to) ? 'you' : 'the Deputy';
+  for (const at of slotsFor(S)) {
+    const t = S.t - now + at;
+    if (at > now + 10 * M && at <= T.appointBy && S.appts.filter(a => Math.abs(a.at - t) < 15 * M).length < 2) { S.appts.push({ id: g.id, at: t, by }); S.cur.appointments++; return { at: hhmm(t), who: who(at) }; }
+  }
+  if (now < T.bench && tonight(S) < House.BENCH.length) { S.ledger.push(g.id); S.cur.writeUps++; return { at: 'tonight', who: who(T.reckoning) }; }
+  return null;
+}
+// ── The Deputy Warden, holding your study on a day you roam ──
+// They see the bench one at a time (not over dinner), and put anything found out tonight or at the next slot. Corrections are judged as
+// yours are, but they're newer to it (STAFF.deputySlip); a kind word and corner time after.
+function deputyStep(S, r) {
+  const D = S.deputy;
+  if (!D.on) { if (D.busy) deputyEnd(S, r); return; }
+  const T = turnsOf(S), t = tod(S);
+  if (D.busy) { if (S.t >= D.busy.until) deputyEnd(S, r); return; }
+  for (const g of S.guests) if (g.present && g.owed.length && g.state === 'routine' && !g.sanction && !g.owed.every(o => o.how === 'act')) bookSlot(S, g, 'deputy');
+  if (deputyLunch(S) || (t >= T.defer && t < T.reckoning)) return;
+  const q = S.queues.warden.map(id => byId(S, id)).filter(g => g && g.state === 'waiting' && !g.path.length);
+  if (!q.length) return;
+  const g = q[0], c = caseOf(g); if (!c) { dropFromQueue(S, g); return; }
+  if (g.wait) S.cur.waits.push((S.t - g.wait.since) / M);
+  dropFromQueue(S, g); seat(S, r);
+  const to = Object.assign({ room: 'study', pose: 'stand', facing: 'back' }, House.STATIONS.study.otk.g); g.path = House.route(g, to); g.goal = to; g.use = null;
+  g.state = 'correcting'; g.breach = null; g.report = null;
+  const plan = correctionSecs(g, c.band, r, 'deputy', c);
+  D.busy = { id: g.id, c, plan, until: S.t + House.dist(g, g.path) / WALK + plan.secs, evening: t >= T.reckoning };
+  log(S, 'correct', `The Deputy sees ${g.name}: ${BREACHES[c.key].label.toLowerCase()} (${Engine.BANDS[c.band].label}).`, { id: g.id });
+}
+function deputyEnd(S, r) {
+  const D = S.deputy, job = D.busy; D.busy = null;
+  const g = byId(S, job.id); if (!g || !g.present) return;
+  const main = job.c.all.find(o => o.key === job.c.key) || job.c.all[0];
+  const q = judge(S, g, Object.assign({}, main, { band: job.plan.need }), job.plan.reached, { by: 'deputy', evening: job.evening, word: job.plan.word });
+  for (const o of job.c.all) if (o !== main && q === 'fair') { const rl = BREACHES[o.key].rule; g.habits[rl] = c01(g.habits[rl] + HB(0.03)); }
+  g.owed = g.owed.filter(o => !job.c.all.includes(o)); g.lastRule = BREACHES[main.key].rule; g.correctedAt = S.t;
+  S.cur.deputy++; S.cur[job.evening ? 'reckoningServed' : 'wardenServedDay']++;
+  g.stats.trust = c01(g.stats.trust + AFTER.kind.trust * (1 - g.stats.trust)); S.cur.aftercare++;
+  g.sanction = { kind: 'corner', post: true, mins: AFTER.corner.mins, state: 'on', began: null, at: S.t }; g.state = 'sanction'; walkTo(g, cornerFor(S, g, 'after', r));
+  log(S, 'answered', `${g.name}, with the Deputy: ${q === 'fair' ? 'a fair answer' : q === 'under' ? 'let off lightly' : q === 'over' ? 'too hard' : 'their word'}.`, { id: g.id, q });
 }
 // Whether they hear someone up after lights out: well from the same room or next door, less from the same floor, hardly from downstairs.
 function stewardHears(S, g, r) {
   const St = S.steward; if (!St.on) return false;
   const hops = House.rooms(St.room, g.room), floorOf = room => House.room(room).floor;
   const p = hops && hops.length <= 2 ? NIGHT.hears.near : floorOf(St.room) === floorOf(g.room) ? NIGHT.hears.floor : NIGHT.hears.far;
-  return r.chance(p);
+  return r.chance(p * (St.asleep ? NIGHT.asleepHears : 1));
 }
 // The Night Steward notes it for you to answer in the morning.
 function nightFinds(S, g, br, how) {
@@ -819,7 +945,7 @@ function deliverBook(S, how) {
   if (S.reported) return; S.reported = true;
   for (const { id, br } of S.book) { const g = byId(S, id); if (g && g.present) owe(S, g, br, 'night'); }
   if (how === 'report') S.cur.reported = 1;
-  log(S, 'night', `The Night Steward's ${how === 'report' ? 'report' : how === 'desk' ? 'book, left on your desk' : 'book, at the muster'}: ${S.book.length ? S.book.length + ' noted overnight' : 'a quiet night'}.`);
+  log(S, 'night', `The Night Steward's ${how === 'report' ? 'report' : how === 'desk' ? 'book, left on your desk' : how === 'deputy' ? 'book, for the Deputy' : 'book, at the muster'}: ${S.book.length ? S.book.length + ' noted overnight' : 'a quiet night'}.`);
   S.book = [];
 }
 
@@ -839,7 +965,7 @@ function defer(S, r) {
   S.cur.deferredAt18 = S.deferred.length;
   for (const g of S.deferred) { g.state = 'dinner'; g.wait = null; g.report = null; walkTo(g, House.spot('refectory', r)); }
   S.queues.warden = [];
-  if (S.deferred.length) log(S, 'defer', `${S.deferred.length} deferred: dinner, then the bench from 19:00.`);
+  if (S.deferred.length) log(S, 'defer', `${S.deferred.length} deferred: dinner, then the bench from ${hhmm(turnsOf(S).bench)}.`);
 }
 const callIn = (S, g, mins) => { g.state = 'reporting'; g.report = { to: 'warden', sentAt: S.t, deadline: S.t + mins * M + walkSecs(g), goes: true }; walkTo(g, House.BENCH_SPOT); };
 // 19:00: those owed a correction get only an hour for dinner. The deferred and the wait-laters go to the bench, to wait until the Reckoning.
@@ -848,7 +974,7 @@ function eveningBench(S, r) {
   for (const id of S.ledger) { const g = byId(S, id); if (g && g.present && g.owed.length && !q.includes(g)) q.push(g); }
   for (const g of q.slice(0, House.BENCH.length)) callIn(S, g, 15);
   S.deferred = []; S.ledger = [];
-  if (q.length) log(S, 'evening', `19:00: ${q.length} to the bench to wait for the Reckoning.`);
+  if (q.length) log(S, 'evening', `${hhmm(S.t)}: ${q.length} to the bench to wait for the Reckoning.`);
 }
 // 20:00: the Reckoning. Anyone else still owing is called in, at the back.
 function reckoning(S, r) {
@@ -880,31 +1006,78 @@ function lightsOut(S, r) {
   const gs = S.guests.filter(g => g.present); S.rota = [];
   for (let k = 0; k < Math.min(ROTA, gs.length); k++) { const g = gs[(S.rotaNext + k) % gs.length]; S.rota.push(g.id); g.rotaToday = true; }
   S.rotaNext = (S.rotaNext + ROTA) % Math.max(1, gs.length);
-  // You go to bed; the Night Steward comes on.
-  P.busy = null; P.path = []; Object.assign(P, House.BED); P.asleep = true;
+  // You go to bed (or the Deputy goes home); the Night Steward, on since 19:00, takes the night.
+  P.busy = null; P.path = []; Object.assign(P, House.BED); P.asleep = true; P.lunch = false;
+  if (P.who === 'deputy') { P.who = 'away'; log(S, 'staff', 'The Deputy goes home, by the iron gate.'); }
   for (const g of S.guests) { g.away = null; if (g.state === 'routine') walkTo(g, bedOf(g)); }
-  Object.assign(S.steward, { on: true, plan: nightPlan(S), task: null, answer: null, path: [], doing: 'in their room, with the app' });
+  if (!S.steward.on) stewardOn(S, r);
+  Object.assign(S.steward, { plan: nightPlan(S), task: null, answer: null, path: [], doing: 'in their room, with the app' });
+}
+// 19:00: the Night Steward on (A, Sunday to Wednesday nights; B, Thursday to Saturday): by the bench until lights out.
+function stewardOn(S, r) {
+  const who = STAFF.night.A.nights.includes(calDow(S)) ? 'A' : 'B';
+  Object.assign(S.steward, { on: true, who, asleep: false, task: null, answer: null, plan: [], doing: 'on duty: by the bench, the handover over dinner' });
+  const p = Object.assign({}, House.BENCH_SPOT); S.steward.goal = p; S.steward.path = House.route(S.steward, p);
+  log(S, 'staff', `Night Steward ${who} on duty.`);
+}
+// The muster: the beds inspected, and on your working days the book if you haven't had it.
+function muster(S, r) {
+  for (const g of S.guests) {
+    if (!g.present) continue;
+    if (r.chance(0.5 * (1 - g.habits.tidy) * (TRAITS[g.trait].tempt.untidy || 1))) { const br = commit(S, g, 'untidy', r); owe(S, g, br, 'evidence'); g.breach = null; }
+  }
+  if (wardenOn(S)) deliverBook(S, 'muster');
+}
+// Who's in charge, through the week. You're yourself on your working days. On a day off, skipped, the Deputy Warden is the one walking the
+// house (driven by the autoplay) from 08:00, in by the iron gate, and you're away; roaming, you're yourself, free to walk and to deal with
+// things where they are, and the Deputy holds your study: the bench, appointments, the Reckoning. The Night Steward goes off after the
+// morning (A at 07:00; B at 08:00, once the Deputy has the book).
+function staffStep(S, r) {
+  const P = S.player, want = inCharge(S), St = S.steward;
+  if (St.on && tod(S) >= (St.who === 'B' ? STAFF.night.B.off : STAFF.night.A.off) && tod(S) < STAFF.night.from) offDuty(S, r);
+  const handBook = () => { if (!S.reported) deliverBook(S, 'deputy'); };
+  if (S.offMode === 'roam') {
+    if (P.who !== 'warden') P.who = 'warden';
+    if (!wardenOn(S) && P.asleep && tod(S) >= 7 * H && tod(S) < 22 * H) { P.asleep = false; log(S, 'rise', 'Your day off: up when you like.'); }
+    if (deputyOn(S) && !S.deputy.on) { S.deputy.on = true; handBook(); log(S, 'staff', 'The Deputy Warden is in: your study, the bench and the Reckoning are theirs today.'); }
+    if (!deputyOn(S) && S.deputy.on) { S.deputy.on = false; if (wardenOn(S)) log(S, 'staff', 'The Deputy hands over to you.'); }
+    return;
+  }
+  S.deputy.on = false;
+  if (want === 'deputy' && P.who !== 'deputy') {
+    const g = House.IRON_GATE; Object.assign(P, { who: 'deputy', asleep: false, busy: null, path: [], x: g.x + 1.2, y: g.y, room: 'sideyard', lunch: false });
+    handBook(); log(S, 'staff', 'The Deputy Warden arrives, by the iron gate.');
+  } else if (want === 'warden' && P.who !== 'warden') {
+    if (P.who === 'deputy') log(S, 'staff', 'The Deputy hands over to you: who\'s been answered, who\'s still owed, and what\'s appointed.');
+    Object.assign(P, { who: 'warden', asleep: false, lunch: false, path: [] }, House.SUITE);
+    if (P.busy && P.busy.kind !== 'after') P.busy = null;
+  } else if (!want && P.who === 'deputy') { P.who = 'away'; P.busy = null; P.path = []; Object.assign(P, House.BED); P.asleep = true; }
+  else if (!want && P.who === 'warden' && !P.asleep && tod(S) < 22 * H && tod(S) >= 7 * H) { P.who = 'away'; P.path = []; Object.assign(P, House.BED); P.asleep = true; }
+  // The Deputy's lunch, at the top table.
+  if (P.who === 'deputy') {
+    const L = deputyLunch(S);
+    if (L && !P.lunch && !P.busy) { P.lunch = true; const u = House.usesIn('refectory', 'staff')[1]; P.path = House.route(P, u); P.goal = u; }
+    if (!L && P.lunch) P.lunch = false;
+  }
 }
 // 06:00: you rise, for the Night Steward's report in your study and an hour to plan the day.
 function rise(S, r) {
   S.player.asleep = false;
   log(S, 'rise', `06:00: you're up. The Night Steward's report is in your study.`);
 }
-// 07:30: breakfast on, the Night Steward goes off duty.
+// The Night Steward goes off duty (and to bed, or home).
 function offDuty(S, r) {
-  Object.assign(S.steward, { on: false, task: null, answer: null, path: [], x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom', doing: 'asleep (off duty by day)' });
+  if (S.steward.task && S.steward.task.kind === 'report' && !S.reported && wardenOn(S)) deliverBook(S, 'desk');
+  Object.assign(S.steward, { on: false, asleep: false, task: null, answer: null, path: [], x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom', doing: 'asleep (off duty by day)' });
 }
-// 07:00: last night found out, the day's figures kept, departures, and the morning muster.
+// 07:00: the day turns: last night found out, the day's figures kept, departures and arrivals. (The muster has its own time.)
 function morning(S, r) {
-  S.player.asleep = false;
-  deliverBook(S, 'muster');
   // Night breaches, found as evidence (or owned up to).
   for (const g of S.guests) {
     if (!g.present) continue;
     // What they got away with yesterday may turn up: crumbs, muddy boots, a duty not done, a creak on the stairs.
     for (const br of g.unseen) if (br.pinged ? true : r.chance(EVIDENCE[br.key] || 0)) owe(S, g, br, br.pinged ? 'bracelet' : 'evidence');
     g.unseen = [];
-    if (r.chance(0.5 * (1 - g.habits.tidy) * (TRAITS[g.trait].tempt.untidy || 1))) { const br = commit(S, g, 'untidy', r); owe(S, g, br, 'evidence'); g.breach = null; }
     g.fatigue = 0; g.stats.fatigue = c01(g.stats.fatigue * 0.3 + 0.05);
     g.stats.resentment = c01(g.stats.resentment * 0.97);
   }
@@ -968,9 +1141,12 @@ function arrive(S, r, stream) {
 function view(S) {
   return {
     clock: clock(S), block: block(S).label, t: S.t,
-    player: { x: S.player.x, y: S.player.y, room: S.player.room, busy: S.player.busy ? S.player.busy.id : null, asleep: S.player.asleep, pose: playerPose(S),
+    player: { who: S.player.who, lunch: !!S.player.lunch, x: S.player.x, y: S.player.y, room: S.player.room, busy: S.player.busy ? S.player.busy.id : null, asleep: S.player.asleep, pose: playerPose(S),
       station: S.player.busy && S.player.busy.station ? (st => ({ room: st.room, otk: st.otk.label, over: st.over ? st.over.label : null }))(House.STATIONS[S.player.busy.station]) : null },
-    steward: { on: S.steward.on, x: S.steward.x, y: S.steward.y, room: S.steward.room, doing: S.steward.doing },
+    steward: { on: S.steward.on, who: S.steward.who, x: S.steward.x, y: S.steward.y, room: S.steward.room, doing: S.steward.doing, asleep: !!S.steward.asleep },
+    cook: { on: S.cook.on, who: S.cook.who, away: S.cook.away, x: S.cook.x, y: S.cook.y, room: S.cook.room, doing: S.cook.doing },
+    deputy: { on: S.deputy.on, seeing: S.deputy.busy ? (byId(S, S.deputy.busy.id) || {}).name : null }, who: S.player.who, inCharge: inCharge(S), offMode: S.offMode,
+    weekday: WEEK[calDow(S)], slots: slotsFor(S).map(hhmm),
     track: S.guests.filter(g => g.present && g.track).map(g => ({ id: g.id, name: g.name, where: ZONE_LABEL(g.track.zone), ok: !(g.away && g.away.pinged), log: g.log.filter(x => !x.seen).length })),
     phone: S.phone.slice(-8).reverse().map(p => Object.assign({}, p, { mins: (S.t - p.t) / M, still: !!(byId(S, p.id) && byId(S, p.id).away && byId(S, p.id).away.pinged) })),
     guests: S.guests.filter(g => g.present).map(g => ({ id: g.id, name: g.name, x: g.x, y: g.y, room: g.room, state: g.state, markers: markers(S, g), pose: poseOf(g),
@@ -985,7 +1161,7 @@ function view(S) {
   };
 }
 
-const api_ = { poseOf, nextFree, benchCount, setTempt, medianWait, allowed, outOfPlace, zoneOf, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
+const api_ = { turnsOf, slotsFor, wardenOn, deputyOn, inCharge, dowOf, calDow, poseOf, nextFree, benchCount, setTempt, medianWait, allowed, outOfPlace, zoneOf, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
 if (typeof module !== 'undefined' && module.exports) module.exports = api_;
 root.Sim = api_;
 })(typeof window !== 'undefined' ? window : globalThis);

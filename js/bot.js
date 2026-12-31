@@ -13,7 +13,7 @@ const C = req('Content', './content.js');
 const House = req('House', './house.js');
 const Sim = req('Sim', './sim.js');
 const Engine = req('Engine', './engine.js');
-const { H, M, BREACHES, SLOTS, MORNING } = C;
+const { H, M, BREACHES, MORNING } = C;
 const POLICIES = ['balanced', 'sender', 'dealer', 'smacker', 'lax'];
 
 // Where to look, by the kind of block: the duty rooms and the hiding places by day, the kitchen and the edge of the woods in free time.
@@ -35,15 +35,16 @@ function make(policy = 'balanced', o = {}) {
       const k = policy === 'balanced' ? ['corner', 'kind'].concat(g.stats.defiance > 0.5 ? ['firm'] : [], band >= 2 && g.accord.held ? ['held'] : []) : ['kind'];
       A.after(g.id, k); return;
     }
-    if (P.busy || P.asleep) return;
+    if (P.busy || P.asleep || P.who === 'away' || P.lunch) return;
+    const T = Sim.turnsOf(S);
     // 06:00: the Night Steward's report in your study, then the day planned from the book; at the muster by 07:00.
-    if (tod >= MORNING.rise && tod < 7 * H) {
+    if (tod >= MORNING.rise && tod < T.muster && Sim.wardenOn(S)) {
       if (!S.reported && tod < MORNING.rota) { if (P.room !== 'study' && !P.path.length) A.goTo(House.SUITE); return; }
       for (const g of S.guests) if (g.present && g.owed.length && g.state === 'routine' && !g.sanction && !S.ledger.includes(g.id) && !S.appts.some(a => a.id === g.id)) plan(S, A, g, false);
-      if (tod > 6 * H + 45 * M && P.room !== 'hall' && !P.path.length) A.goTo({ x: 26, y: 13, room: 'hall' });
+      if (tod > T.muster - 15 * M && P.room !== 'hall' && !P.path.length) A.goTo({ x: 26, y: 13, room: 'hall' });
       return;
     }
-    const reck = tod >= 20 * H && tod < 22 * H;
+    const reck = tod >= T.reckoning && tod < T.lightsOut && !S.deputy.on;
     // The Reckoning: in your suite, seeing the queue in your order.
     if (reck) {
       if (P.room !== 'study') { if (!P.path.length) A.goTo(House.SUITE); return; }
@@ -103,11 +104,11 @@ function make(policy = 'balanced', o = {}) {
       if (g.owed.every(e => e.how === 'act')) continue;
       if (g.sanction || S.appts.some(a => a.id === g.id)) continue;
       if (policy === 'lax' || policy === 'smacker' || policy === 'dealer') { A.writeUp(g.id); continue; }
-      if (policy === 'sender') { if (tod < 17 * H + 30 * M) A.report(g.id); else A.writeUp(g.id); continue; }
+      if (policy === 'sender') { if (tod < T.appointBy - 15 * M) A.report(g.id); else A.writeUp(g.id); continue; }
       plan(S, A, g, false);
     }
     // Your own queue by day: step in when someone's at their best moment and you're near.
-    if (policy !== 'lax' && S.queues.warden.length && tod < 18 * H) {
+    if (policy !== 'lax' && S.queues.warden.length && tod < T.defer && !S.deputy.on) {
       const q = S.queues.warden.map(id => Sim.byId(S, id)).filter(g => g && g.state === 'waiting' && !g.path.length);
       const ripe = q.find(g => (S.t - g.wait.since) / Sim.patience(g, S) >= 0.4);
       if (ripe) {
@@ -136,7 +137,7 @@ function plan(S, A, g, inPerson) {
   const c = Sim.caseOf(g); if (!c) return;
   const tod = S.t % (24 * H);
   if (c.band <= 1) { if (A.sanction(g.id, 'lines')) return; }
-  for (const at of SLOTS) if (at > tod + 10 * M && A.appoint(g.id, at)) return;
+  for (const at of Sim.slotsFor(S)) if (at > tod + 10 * M && A.appoint(g.id, at)) return;
   if (c.band === 2 && A.sanction(g.id, 'chore')) return;
   A.writeUp(g.id);
 }
