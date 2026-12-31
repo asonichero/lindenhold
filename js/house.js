@@ -79,9 +79,9 @@ const IRON_GATE = { x: 0.6, y: 8.6, room: 'sideyard' };
 // treads stepped. Upstairs the same footprint is the well, an L, railed but where the second flight arrives (the head of the stairs).
 const SX0 = 14.5, RISE = 3.0, HALF = 1.5;
 const STAIR = {
-  first: { x: SX0 + 0.1, y: 1.7, w: 1.6, h: 2.8, treads: 9 },    // (its foot, the south edge; its top, the north)
-  half: { x: SX0 + 0.1, y: 0.1, w: 1.6, h: 1.6 },
-  second: { x: SX0 + 1.7, y: 0.1, w: 2.8, h: 1.0, treads: 9 },   // (rising east)
+  first: { x: SX0, y: 1.7, w: 1.7, h: 2.8, treads: 9 },    // (its foot, the south edge; its top, the north)
+  half: { x: SX0, y: 0, w: 1.7, h: 1.7 },            // (flush in the corner: the west and back walls)
+  second: { x: SX0 + 1.7, y: 0, w: 2.8, h: 1.1, treads: 9 },   // (rising east)
   rise: RISE, half_at: HALF,
 };
 const inR = (r, x, y, e = 0.02) => x >= r.x - e && x <= r.x + r.w + e && y >= r.y - e && y <= r.y + r.h + e;
@@ -171,7 +171,7 @@ const FURNITURE = {
   kitchen: [F('pans', 0.6, 0, 2.2, 0.05), F('range', 0.5, 0, 2.4, 0.9, 'range'), F('sink', 3.3, 0, 1.6, 0.7, 'sink'), F('worktop', 5.3, 0, 3.4, 0.7), F('larder', 9.2, 0, 0.8, 2.6, 'larder'),
     F('dresser', 0, 1.6, 0.5, 2.6), F('table', 2.6, 3.0, 3.4, 1.1, 'kitchen table'), chair(6.2, 3.3, 'left', 'kitchen chair')],
   // (the stairs: solid, but for their foot)
-  stairs: [F('stair', 0.1, 0.1, 1.6, 4.4, 'stairs'), F('stair', 1.7, 0.1, 2.8, 1.0)],
+  stairs: [F('stair', 0, 0, 1.7, 4.5, 'stairs'), F('stair', 1.7, 0, 2.8, 1.1)],
   // (your desk, turned side on: your chair behind it to the east, the one to the west where they go across your knee, turned out)
   study: [F('shelves', 0.5, 0, 4.2, 0.45), F('rug', 3.6, 0.9, 5.0, 4.2), F('desk', 5.6, 1.5, 0.8, 1.9, 'desk'), chair(6.6, 2.25, 'left', 'your chair'), chair(4.9, 2.25, 'right'),
     F('cabinet', 9.5, 1.0, 0.5, 2.0, 'cabinet'), F('armchair', 0.5, 4.8, 0.8, 0.8, null, { face: 'right' }), F('armchair', 2.4, 4.8, 0.8, 0.8, null, { face: 'left' })],
@@ -199,7 +199,7 @@ const FURNITURE = {
   stewardBath: [F('wc', 0.3, 0, 0.4, 0.65), F('basin', 0.9, 0, 0.5, 0.4), F('shower', 1.5, 0, 1.0, 1.0)],
   cookBath: [F('wc', 0.3, 0, 0.4, 0.65), F('shower', 1.5, 0, 1.0, 1.0), F('basin', 0, 1.9, 0.4, 0.5)],
   cookRoom: [F('bed', 2.5, 0, 1.0, 2.0), F('wardrobe', 0.3, 0, 1.4, 0.6), F('armchair', 0.2, 3.6, 0.8, 0.8, null, { face: 'right' })],
-  landing: [F('well', 0.1, 0.1, 1.6, 4.4), F('well', 1.7, 0.1, 2.8, 1.0), F('press', 7.4, 1.8, 0.6, 2.2, 'linen press'), chair(6.6, 0.3, 'left')],
+  landing: [F('well', 0, 0, 1.7, 4.5), F('well', 1.7, 0, 2.8, 1.1), F('press', 7.4, 1.8, 0.6, 2.2, 'linen press'), chair(6.6, 0.3, 'left')],
   ownBath: [F('wc', 0.4, 0, 0.4, 0.65), F('basin', 1.2, 0, 0.5, 0.4), F('bath', 2.25, 1.4, 0.75, 1.7)],
   bedroom: [F('wardrobe', 0.5, 0, 1.8, 0.6), F('desk', 2.6, 0, 1.2, 0.6), F('bed', 4.4, 0, 1.6, 2.1), F('armchair', 6.1, 3.3, 0.8, 0.8, null, { face: 'left' }), F('rug', 1.5, 2.8, 3.6, 2.6)],
   passage: [F('rug', 2, 0.6, 24, 1.0)],
