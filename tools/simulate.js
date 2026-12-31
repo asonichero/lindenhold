@@ -28,7 +28,7 @@ function summary(runs) {
     breaches: f(d => d.breaches.minor + d.breaches.moderate + d.breaches.serious), moderate: f(d => d.breaches.moderate), serious: f(d => d.breaches.serious),
     caught: f('caught'), evidence: f('evidence'), confessions: f('confessions'),
     smacks: f('smacks'), unwarranted: f('unwarranted'), here: f('here'), sentToBench: f('sentWarden'), writeUps: f('writeUps'),
-    pings: f('pings'), pingsAnswered: f('pingsAnswered'), nightCaught: f('nightCaught'), servedByDay: f('wardenServedDay'), deferredAt18: f('deferredAt18'),
+    pings: f('pings'), pingsAnswered: f('pingsAnswered'), fromLogs: f('checked'), nightCaught: f('nightCaught'), servedByDay: f('wardenServedDay'), deferredAt18: f('deferredAt18'),
     reckoningQueue: f('reckoningQueue'), reckoningServed: f('reckoningServed'), undisciplined: f('undisciplined'),
     noReport: f('noReport'), slipped: f('slipped'), reds: f('reds'), words: f('words'),
     fair: f('fair'), under: f('under'), over: f('over'),

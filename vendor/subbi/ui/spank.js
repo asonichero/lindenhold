@@ -83,8 +83,11 @@ function open(o) {
     const MAX = c.harshAt * 1.05;
     for (const at of [0.3, 0.6, 0.9, 1]) { const b = el('b'); b.style.left = (at / MAX * 100) + '%'; bar.appendChild(b); }
     const hb = el('b', 'harsh'); hb.style.left = (c.harshAt / MAX * 100) + '%'; bar.append(hb, fill);
+    // (Linden Hold: o.aim { lo, hi, label }, the fair band's span of peak distress, shaded on the bar and named under it)
+    let aimL = null;
+    if (o.aim) { const z = el('u', 'aim'); z.style.left = (o.aim.lo / MAX * 100) + '%'; z.style.width = ((Math.min(o.aim.hi, MAX) - o.aim.lo) / MAX * 100) + '%'; bar.insertBefore(z, bar.firstChild); aimL = el('span', 'aimlab', 'Fair: ' + o.aim.label); }
     dist.append(el('span', null, '{Them}'), bar);
-    const bandRow = el('div', 'lab'); bandRow.appendChild(bandLab);
+    const bandRow = el('div', 'lab'); bandRow.appendChild(bandLab); if (aimL) bandRow.appendChild(aimL);
     // ── Their colours (play): where they are, Colour? to ask, a line of guidance, and yellow's what-for and what'd put it right ──
     const LIGHT = { green: 'Green', yellow: 'Yellow', red: 'Red' }, WHY = { fast: 'too fast', hard: 'too hard', implement: 'not that', much: 'it’s a lot' };
     const FIX = { fast: 'Slow the pace, and {they}’ll say green.', hard: 'Go lighter, and {they}’ll say green.', implement: 'Back to your hand (or something else), and {they}’ll say green.', much: 'Let {them} breathe: soothe, or bring it to an end.' };

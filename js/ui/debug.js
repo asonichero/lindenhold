@@ -60,10 +60,26 @@ function drawPlan() {
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect((House.UP_X + 14) * PX + 2, 2, 8 * PX, 6 * PX);
   ctx.fillStyle = 'rgba(242,226,196,0.55)'; ctx.font = '10px system-ui'; ctx.fillText('(stairwell)', (House.UP_X + 15) * PX, 5 * PX);
   ctx.strokeStyle = '#e8b84a'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; line(House.STAIR_FOOT.x, House.STAIR_FOOT.y, 22, 1.3); line(22, 1.3, House.STAIR_HEAD.x, House.STAIR_HEAD.y); ctx.setLineDash([]);
+  // The furniture.
+  drawFurniture();
   // The benches, either side of the study door.
   ctx.fillStyle = '#8a5a3a'; for (const b of House.BENCHES) ctx.fillRect(b.x * PX, b.y * PX, b.w * PX, b.h * PX);
 }
 
+const FCOL = { bed: '#8a7a9a', locker: '#6a5a4a', table: '#7a5a3a', bench: '#6a4a30', desk: '#7a5a3a', chair: '#6a4a30', armchair: '#7a4a4a', shelves: '#5a3e2a',
+  rug: 'rgba(150,70,60,0.28)', wardrobe: '#5a4030', dresser: '#5a4030', range: '#3a3a3e', sink: '#8a9aa8', worktop: '#7a6a5a', larder: '#5a4030', basin: '#c8d0d8',
+  wc: '#d8dce0', shower: '#9ab8c8', bath: '#d8dce0', rail: '#8a8a8a', cabinet: '#4a2e22', stool: '#6a4a30', fire: '#a8503a', clock: '#5a3a2a', board: '#c8b890',
+  hooks: '#8a7a6a', stand: '#6a5a4a', serving: '#6a4a30', trough: '#7a8a8a', glass: 'rgba(170,210,200,0.35)', compost: '#4a3a2a', workbench: '#7a5a3a',
+  rack: '#5a4a3a', horse: '#7a5a3a', stack: '#8a6a4a', press: '#5a4030', tree: '#2e5a2a' };
+function drawFurniture() {
+  for (const items of Object.values(House.FURNITURE)) for (const f of items) {
+    ctx.fillStyle = FCOL[f.kind] || '#6a5a4a';
+    if (f.kind === 'tree') { ctx.beginPath(); ctx.arc(f.x * PX, f.y * PX, f.w / 2 * PX, 0, Math.PI * 2); ctx.fill(); continue; }
+    ctx.fillRect(f.x * PX, f.y * PX, f.w * PX, f.h * PX);
+    if (f.kind === 'bed') { ctx.fillStyle = '#e8e0d0'; const pw = Math.min(f.w, f.h) * 0.8; if (f.w > f.h) ctx.fillRect(f.x * PX + 1, f.y * PX + 2, 0.5 * PX, f.h * PX - 4); else ctx.fillRect(f.x * PX + 2, f.y * PX + 1, f.w * PX - 4, 0.5 * PX); }
+    if (f.label && f.w * PX > 26) { ctx.fillStyle = 'rgba(250,240,220,0.75)'; ctx.font = '8px system-ui'; ctx.fillText(f.label, f.x * PX + 2, f.y * PX + Math.min(f.h * PX - 2, 9)); }
+  }
+}
 const MOOD = { calm: '#8ab8d8', restless: '#d8c87a', mischievous: '#e8963a', defiant: '#e0505a', contrite: '#b89ae0' };
 const WAITC = { green: '#6aa05a', amber: '#e8b84a', red: '#c8443a' };
 const LINES = ['Whatever.', 'Oh, come on.', 'Not again…', 'Fine. FINE.', 'You\'re not my—', 'I was going to!', 'Seriously?'];
@@ -104,9 +120,9 @@ function draw() {
   drawPlan();
   const v = Sim.view(S), vs = Object.fromEntries(v.guests.map(x => [x.id, x]));
   const tod = S.t % 86400;
-  // The Night Steward, on the landing while you sleep.
-  if (S.player.asleep) drawFigure(NIGHT_STEWARD_LOOK, 'f', 70, 10, {});
-  else drawFigure(NIGHT_STEWARD_LOOK, 'f', 57, 5, {});   // off duty by day, in their room
+  // The Night Steward: about their night while you sleep; off duty by day, in their room.
+  { const St = S.steward, mv = St.path.length > 0; drawFigure(NIGHT_STEWARD_LOOK, 'f', St.x, St.y, { pose: mv ? 'walk' : 'stand', frame: mv ? Math.floor(frame / 6) % 4 : 0 });
+    if (St.on) { ctx.fillStyle = '#9ab0e8'; ctx.font = '9px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Night Steward', St.x * PX, St.y * PX + 11); ctx.textAlign = 'left'; } }
   const order = S.guests.filter(g => g.present && vs[g.id]).sort((a, z) => a.y - z.y);
   for (const g of order) drawGuest(vs[g.id], g);
   const P = S.player, moving = P.path.length > 0;
@@ -138,11 +154,13 @@ function panel() {
   const coming = v.guests.filter(g => g.report); if (coming.length) rows.push(`<div><i>On their way: ${coming.map(g => esc(g.name) + ` (${g.report.left > 0 ? Math.ceil(g.report.left) + 'm' : 'overdue'})`).join(', ')}</i></div>`);
   $('bench').innerHTML = rows.join('');
   $('ledger').innerHTML = v.ledger.length ? v.ledger.map(id => esc((v.guests.find(g => g.id === id) || {}).name || id)).join(', ') : '<i>Nobody.</i>';
-  $('phone').innerHTML = S.player.asleep ? '<i>Asleep. The Night Steward has the bracelets.</i>' : v.phone.length ? v.phone.map(p => `<div class="${p.still ? 'still' : 'gone'}">${Sim.hhmm(p.t)} ${esc(p.name)}: ${esc(p.where)}${p.still ? '' : ' (back now)'}</div>`).join('') : '<i>No pings.</i>';
+  const pings = v.phone.length ? v.phone.map(p => `<div class="${p.still ? 'still' : 'gone'}">${Sim.hhmm(p.t)} ${esc(p.name)}: ${esc(p.where)}${p.still ? '' : ' (back now)'}</div>`).join('') : '<i>No pings.</i>';
+  const live = v.track.map(t => `<span class="trk${t.ok ? '' : ' off'}" title="${t.log ? t.log + ' in the log' : ''}">${esc(t.name)}: ${esc(t.where)}${t.log ? ' •' + t.log : ''}</span>`).join(' ');
+  $('phone').innerHTML = (S.player.asleep ? `<i>Asleep. The Night Steward has the app: ${esc(v.steward.doing)}.</i>` : pings) + `<div class="live">${live}</div>`;
   const d = v.today;
   $('today').innerHTML = [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Found by evidence', d.evidence], ['Owned up', d.confessions],
     ['Passing smacks', d.smacks], ['…unwarranted', d.unwarranted], ['Dealt with there', d.here], ['Go and wait', d.sentWarden], ['See me tonight', d.writeUps],
-    ['Pings / answered', d.pings + ' / ' + d.pingsAnswered], ['Night Steward found', d.nightCaught], ['Deferred at 18:00', d.deferredAt18], ['Reckoning: queue / seen', d.reckoningQueue + ' / ' + d.reckoningServed], ['Undisciplined', d.undisciplined],
+    ['Pings / answered', d.pings + ' / ' + d.pingsAnswered], ['Night Steward found', d.nightCaught], ['From bracelet logs', d.checked], ['Deferred at 18:00', d.deferredAt18], ['Reckoning: queue / seen', d.reckoningQueue + ' / ' + d.reckoningServed], ['Undisciplined', d.undisciplined],
     ['Fair / under / over', `${d.fair} / ${d.under} / ${d.over}`], ['Slipped / didn\'t report', d.slipped + ' / ' + d.noReport],
     ['Standing (7-day)', S.standing.length ? Math.round(S.standing.slice(-7).reduce((a, x) => a + x, 0) / Math.min(7, S.standing.length)) : '—']].map(([k, x]) => `<div>${k}: <b>${x}</b></div>`).join('');
   const g = sel && S.guests.find(x => x.id === sel && x.present);
@@ -179,6 +197,7 @@ function radial(g, px, py) {
     ['Correct here', !busy && owed && g.state !== 'waiting', () => correct(g.id, 'here'), 'Nothing to answer for'],
     ['Go and wait', !busy && owed && g.state === 'routine', () => A.report(g.id), 'Nothing to answer for'],
     ['See me tonight', owed && g.state === 'routine' && !S.ledger.includes(g.id), () => A.writeUp(g.id), 'The bench at 19:00, after an hour\'s dinner'],
+    ['Check bracelet', g.log.some(br => !br.seen), () => A.check(g.id), 'Nothing in the log'],
     ['Praise', !busy && near <= 4 && !g.breach, () => A.praise(g.id)],
     ['Walk to them', !busy, () => A.goTo({ x: g.x, y: g.y, room: g.room })],
   ];
@@ -203,7 +222,8 @@ function correct(id, how) {
   Spank.open({ look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, profile: g.profile, rel: Guests.rel(g), marks: {},
     rng: Engine.Rng.create((S.t * 31 + 7) >>> 0), name: g.name, word: 'Red', scale: 1, hideMarks: false, still: false,
     clothes: { top: 'down', bottoms: g.accord.bare ? 'down' : 'up', under: g.accord.bare ? 'down' : 'up' },
-    voice: { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12] }).then(res => {
+    voice: { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12],
+    aim: Object.assign({}, Engine.BANDS[c.band]) }).then(res => {
     live = null;
     if (S.player.busy && S.player.busy.id === id) A.finish(id, { peak: res && res.peak || 0, word: res && res.outcome === 'word' });
     log(`${g.name}: needed ${Engine.BANDS[c.band].label}, reached ${res && res.peak != null ? (Engine.BANDS[Engine.bandOf(res.peak)] || { label: 'too harsh' }).label : '—'}.`);
@@ -241,7 +261,8 @@ function setCtl() { ctl = $('auto').checked ? Bot.make($('policy').value, { orde
 function tick(now) {
   const real = Math.min(0.25, (now - last) / 1000); last = now; frame++;
   if (!paused) {
-    let game = real * Sim.R * speed;
+    // (in a correction the clock slows to the scene's rate: CLOCK.scene)
+    let game = real * (S.player.busy ? C.CLOCK.scene : Sim.R) * speed;
     while (game > 0) { const dt = Math.min(10, game); steer(dt); Sim.step(S, dt, ctl); game -= dt; }
   }
   draw();

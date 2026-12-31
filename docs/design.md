@@ -51,14 +51,31 @@ measure.
 - **No one corrects but you.** By day every correction is yours, so the game is about your time: what you answer
   on the spot, who you send to wait, and who you tell to see you tonight.
 - **The Night Steward.** On duty from lights out to the morning muster, so you sleep through the night (exceptions
-  may come later, where they fit the world). They hear some of those up after lights out, answer every bracelet
-  ping in the night, and note what they find in the book for you to answer the next day. They never correct.
-  Knowing they're about, nobody's fear of being caught at night falls below 30%.
-- **Location bracelets.** Every guest wears one, under their Accord. A guest still somewhere the timetable doesn't
-  put them for 3 minutes (after the first 6 minutes of a block, while everyone moves) pings your phone with where
-  they are, once until they're back. A ping isn't proof of what they're doing, but the bracelet's log is: anything
-  they get away with while pinged turns up by the next morning. So you can go now and answer it on the spot, or
-  let the log bring it to you tomorrow, for less.
+  may come later, where they fit the world). They never correct. Their night:
+  - **22:05, locking up** the ground floor, the boot room's outer door included;
+  - **22:30, a look in** on anyone corrected at the Reckoning: a word, a glass of water, the last of the aftercare;
+  - **rounds** of the passage and both dorms at 23:30, 01:30, 03:30 and 05:30;
+  - between times, **in their room with the bracelet app**, going wherever a ping points, following the bracelet as
+    it moves;
+  - **06:30, waking the house** and putting breakfast on;
+  - at the muster, **the book**: what they heard or found, for you to answer.
+
+  They hear someone up after lights out well from the same room or next door (80%), less from the same floor (35%),
+  hardly from downstairs (8%). Guests feel safer with them downstairs or in their room, and less safe with them on
+  their floor.
+- **Location bracelets.** Every guest wears one, under their Accord. It registers them passing through a door, so
+  the app shows which room they're in, live, or just "outside": the grounds aren't tracked, except the barn, which
+  has a door. Straying from the kitchen garden to the orchard, or out of bounds into the woods, pings nobody.
+  - **Due:** the block's start plus their walk there. Up to 15 minutes past that is allowed; **15–25 minutes is
+    late**, and the bracelet logs it to the minute. If you're there to see them arrive you catch it yourself;
+    otherwise it's in the log, to check in the app at any time.
+  - **Past 25 minutes they're absent:** at a duty, they don't come at all, and stay away for the rest of the block.
+    A guest who walks off a duty does the same.
+  - **Pings:** after the 15-minute window, a guest indoors (or in the barn) somewhere the timetable doesn't put them
+    pings your phone, the Night Steward's at night, once until they're back.
+  - **The log is proof.** Called up on something you only saw, a guest may lie or minimise (how late, how long
+    gone), and may get away with it. Anything you answer from the bracelet log, or the Night Steward's book, they're
+    less likely to lie about, and the lie never works.
 - **Prefects** (from week 3, earned). Can note breaches and send someone to report. They never correct. A prefect
   who abuses this commits a breach.
 - **You, the Warden.** Anything within each Accord.
@@ -77,8 +94,17 @@ Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable 
   second. The study's door opens off the stairwell, centred in its wall, with **two benches of two** either side.
   When they're full, arrivals stand facing the stairwell's front wall, which counts as corner time. Below: the
   refectory, the hall and a long library.
-- **Upstairs:** the landing at the head of the stairs, over the stairwell; **your bedroom** over the study; the
-  **Night Steward's room** over the kitchen; a passage between the **West and East dorms** (six beds each). When the bench is full,
+- **The boot room** at the back of the library, in from the yard: boot bench, coat hooks and the downstairs WCs
+  (two, with basins), for the day and the outdoor duties.
+- **Upstairs:** the landing at the head of the stairs, over the stairwell; **your bedroom** with its en-suite over
+  the study; the **Night Steward's room** with its en-suite over the kitchen. A passage runs across the house, and
+  off it are the **West and East dorms** (six beds each) with **a bathroom for each dorm** between them (two
+  showers, two WCs, three basins and a bath, for six). Guests may use their own dorm's bathroom in quiet hours and
+  at night without the bracelet pinging.
+- **Furnished** throughout (`House.FURNITURE`): kitchen table and range, the refectory's long tables and top table,
+  the hall's timetable board and clock, the library's shelves, reading tables and fireplace, your desk, straight
+  chair and cabinet in the study, beds and lockers in the dorms, the barn's workbench, the garden's beds and
+  glasshouse, trees in the orchard and woods. When the bench is full,
   arrivals stand facing the wall, which counts as corner time.
 - **Outside:** kitchen garden, workshop barn, orchard edge.
 - **Unlocked later:** the boathouse, a village walk.
@@ -123,8 +149,9 @@ come out shorter than it did. Hearing and aftercare are added on top (2–5 minu
 
 **The clock:** first set at 10 game minutes per real minute, so that a fair Severe (about 170 s of play) took
 27.5 game minutes. It now runs at **one game minute every two real seconds** (30 game minutes per real minute), so
-the day from 07:00 to 22:00 is **30 real minutes** and a fair Severe takes about **85 game minutes** (Moderate
-about 20, Firm about 33, plus hearing and aftercare). Walking takes the same real time as before, so in game time
+the day from 07:00 to 22:00 is **30 real minutes**. **In a correction the clock slows back to 10 game minutes
+per real minute**, so a fair Severe still takes about 27.5 game minutes; the scenes themselves are unchanged. The
+correction scene's distress bar shades the band the breach calls for ("Fair: Firm"), per Birchwood's scale. Walking takes the same real time as before, so in game time
 it's slow: crossing the house takes about 15 game minutes.
 
 **What this means for the queue:** with hearing and aftercare, the two-hour Reckoning holds about 3 Severe cases,

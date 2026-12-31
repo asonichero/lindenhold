@@ -7,7 +7,8 @@
 // The day (07:00–22:00) is 30 real minutes. A fair Severe takes about 170 s of play (tools/calibrate.js, 600 guests), so about 85 game
 // minutes; at the first anchor (27.5 game minutes, docs/design.md §4) the rate was 10. ──
 const H = 3600, M = 60;
-const CLOCK = { rate: 30, dayStart: 7 * H, lightsOut: 22 * H };
+// In a correction the clock slows to scene (game seconds per real second): the rate a fair Severe takes 27.5 game minutes at.
+const CLOCK = { rate: 30, scene: 10, dayStart: 7 * H, lightsOut: 22 * H };
 
 // ── The day (docs/design.md §4). kind: where they're meant to be and what counts as a breach there. `work`: a duty block (their duty's
 // room); `meal`: the refectory; `free`: anywhere in bounds; `muster`: the hall; `quiet`: the common rooms or the dorms; `night`: in bed. ──
@@ -24,15 +25,18 @@ const DAY = [
   { from: 20 * H, to: 22 * H, kind: 'quiet', label: 'The Reckoning (quiet hours)', reckoning: true },
   { from: 22 * H, to: 24 * H + 7 * H, kind: 'night', label: 'Lights out' },
 ];
-// The Night Steward: on duty from lights out to the morning muster while you sleep. They hear some of those up after lights out (hears),
-// answer every bracelet ping in the night, and note what they find for you to answer in the morning. Knowing they're about, a guest's
-// fear of being caught at night never falls below fear.
-const NIGHT = { from: 22 * H, to: 7 * H, hears: { noise: 0.5 }, fear: 0.3 };
-// Location bracelets: a guest still for grace somewhere the timetable doesn't put them pings your phone (the Night Steward's at night),
-// once until they're back where they should be. None in the first settle of a block, while everyone's on the move. A ping isn't proof
-// of what they were doing, but the bracelet's log is: anything they got away with while pinged turns up by the morning.
-// (In real seconds, times the clock's rate: walking takes the same real time whatever the clock.)
-const BRACELET = { grace: 18 * CLOCK.rate, settle: 36 * CLOCK.rate, transit: ['hall', 'stairs', 'landing', 'passage', 'yard'] };
+// The Night Steward: on duty from lights out to the morning muster while you sleep. Their night: locking up the ground floor; a look in on
+// anyone corrected at the Reckoning (a word, a glass of water: aftercare's last check); rounds of the passage and dorms; the bracelet app
+// in their room between times, answering any ping; and at 06:30 waking the house and putting breakfast on. They note what they find in
+// the book for you at the muster; they never correct. How well they hear someone up after lights out depends on where they are (hears:
+// in the same room or next door, on the same floor, downstairs); fear: a guest's floor on fear of being caught at night, more with the
+// Steward on their floor.
+const NIGHT = { rounds: [23.5, 25.5, 27.5, 29.5], dwell: 2 * M, hears: { near: 0.8, floor: 0.35, far: 0.08 }, fear: 0.15, nearFear: 0.55, walk: 1.5 };
+// Location bracelets register a guest passing through a door (indoors, and the barn's): the app shows which room they're in, or just
+// "outside". Up to late after they're due (the block's start plus their walk) is allowed; past it they count as late, and past absent
+// they're absent. Arriving late is in the bracelet's log, to check any time. Not where they should be after the late window pings your
+// phone (the Night Steward's at night) once, until they're back. Outdoors isn't tracked, so straying out of bounds pings nobody.
+const BRACELET = { late: 15 * M, absent: 25 * M };
 const BENCH = { seats: 4 };
 
 // ── The house rules, each a habit every guest builds (0–1). ──
@@ -52,12 +56,12 @@ const RULES = {
 // modifier on top); marker: what shows over them while it's going on; mins: how long it goes on if nobody stops it; visible: whether it's
 // seen in the act (false: found only by evidence or a report); where: the kind of place it happens. ──
 const BREACHES = {
-  late: { label: 'Late', rule: 'punctual', band: 0, tier: 'minor', marker: 'late', mins: 0, visible: true },
+  late: { label: 'Late', rule: 'punctual', band: 0, tier: 'minor', marker: 'late', mins: 2, visible: true },
   idling: { label: 'Idling', rule: 'diligent', band: 0, tier: 'minor', marker: 'idle', mins: 20, visible: true, where: 'work' },
   untidy: { label: 'Untidy bed', rule: 'tidy', band: 0, tier: 'minor', marker: 'untidy', mins: 0, visible: false },
   cheek: { label: 'Cheek', rule: 'manners', band: 1, tier: 'minor', marker: 'defiant', mins: 1, visible: true },
   gloating: { label: 'Gloating', rule: 'manners', band: 0, tier: 'minor', marker: 'defiant', mins: 2, visible: true },
-  skipping: { label: 'Skipping a duty', rule: 'diligent', band: 2, tier: 'moderate', marker: 'skipping', mins: 45, visible: true, where: 'hide' },
+  skipping: { label: 'Absent from duty', rule: 'diligent', band: 2, tier: 'moderate', marker: 'skipping', mins: 45, visible: true, where: 'hide', block: true },
   kitchen: { label: 'Raiding the kitchen', rule: 'kitchen', band: 2, tier: 'moderate', marker: 'kitchen', mins: 10, visible: true, where: 'kitchen' },
   bounds: { label: 'Out of bounds', rule: 'bounds', band: 2, tier: 'moderate', marker: 'bounds', mins: 30, visible: true, where: 'out' },
   lying: { label: 'Lying', rule: 'honest', band: 2, tier: 'moderate', marker: null, mins: 0, visible: false },

@@ -78,7 +78,9 @@ function make(policy = 'balanced', o = {}) {
       if (g.accord.witnessed && S.queues.warden.length >= 3) { if (A.here(g.id)) return; continue; }
       if (!S.ledger.includes(g.id)) A.report(g.id);
     }
-    // Things found out (evidence, a confession): sent to report, or written up for the evening.
+    // The app: read anyone's bracelet log with something on it a few minutes old.
+    for (const g of S.guests) if (g.present && g.log.some(br => !br.seen && S.t - br.t > 5 * M)) A.check(g.id);
+    // Things found out (evidence, a confession, the bracelet log): sent to wait, or told to see you tonight.
     for (const g of S.guests) {
       if (!g.present || !g.owed.length || g.state !== 'routine' || S.ledger.includes(g.id)) continue;
       if (g.owed.every(e => e.how === 'act')) continue;

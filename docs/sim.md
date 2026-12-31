@@ -264,3 +264,41 @@ and 4.8 in week 8. About 3 a day turn resentful on the bench in weeks 2–3.
 - **What still counts in game minutes:** breach lengths, lateness, report deadlines (plus walking time) and
   patience. The patience scale *W* wasn't re-measured: balanced play's median wait is 71 minutes against the 86 that
   *W* gives for 12 guests.
+
+## Round 7: door-tracked bracelets, slow scenes, the Night Steward's night, bathrooms and furniture
+
+- **The clock slows in a correction** to 10 game minutes per real minute (`CLOCK.scene`), so a fair Severe is back to
+  about 27.5 game minutes (plus hearing and aftercare) while the rest of the day runs at 30.
+- **The correction scene** shades the fair band on the distress bar and names it (`aim` on Subbi's `Spank.open`; a
+  small change to the vendored scene, noted in `vendor/subbi/VENDOR.md`).
+- **Bracelets track doors.** The app shows each guest's room, or "outside" (the barn is tracked; the other grounds
+  aren't). Due = the block's start plus the walk. 15–25 minutes past due is late, logged to the minute; past 25 at a
+  duty they're absent for the block. Out of place indoors after the 15-minute window pings, once. `check(id)` reads
+  a guest's log: whatever's in it is owed, and lies about it never work. The bot checks logs a few minutes after
+  something lands in them.
+- **The Night Steward** moves about the house: locking up, looking in on anyone corrected that evening, four rounds,
+  answering pings (following the bracelet), waking the house. How well they hear depends on where they are.
+- **The house:** a boot room with two WCs downstairs; upstairs, a passage across the house with two dorms, a
+  bathroom for each dorm, and en-suites for you and the Night Steward. Furniture in every room (drawn only; nobody
+  walks round it yet).
+
+56 days × 4 seeds, per day (round 6 → now):
+
+| | balanced | sender | dealer | lax |
+|---|---|---|---|---|
+| Breaches | 18.1 → 13.0 | 18.8 → 13.5 | 16.6 → 12.7 | 52.5 → 22.9 |
+| Pings | 0.5 → 5.2 | 0.6 → 3.4 | 0.5 → 3.4 | 2.4 → 9.0 |
+| Night Steward found | 1.8 → 1.0 | 1.6 → 1.1 | 1.5 → 0.9 | 5.0 → 1.6 |
+| Deferred at 18:00 | 0.43 → 0.32 | 0.56 → 0.32 | 0 | 0 |
+| Reckoning: queue → seen | 0.6 → 0.4 | 1.5 → 1.0 | 0 | 9.9 / 4.5 → 8.2 / 6.8 |
+| Undisciplined | 0.29 → 0.04 | 0.38 → 0.04 | 0.17 → 0.04 | 5.4 → 1.4 |
+| Resentful on the bench | 1.1 → 0.09 | 1.2 → 0.10 | 0 | 0.08 → 0.16 |
+| Left (season) | 0 | 0 | 0 | 6 → 1.25 |
+| Standing, last week | 76 → 74 | 73 → 71 | 80 → 78 | 56 → 63 |
+
+- **Slowing the clock in scenes takes most of the time pressure away again.** Each correction now costs a third of
+  the game time it did. Leaving everything for tonight still fails, but less badly.
+- **Pings are back,** and they now mean something: almost all are a guest indoors where they shouldn't be after
+  the late window, mostly kitchen raids and wandering off a duty.
+- **Fewer breaches.** The Night Steward's rounds deter, and absence now lasts the whole block, so a guest who's
+  absent doesn't commit three breaches in it.

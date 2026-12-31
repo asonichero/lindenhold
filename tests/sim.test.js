@@ -160,15 +160,44 @@ test('the starting six always have at least two of each stream, and the mix vari
   assert.ok(mixes.size >= 2, 'the balance is random');
 });
 
-test('a bracelet pings your phone when a guest is still somewhere the timetable does not put them', () => {
+// (put them somewhere and keep them there: their goal is where they are)
+const place = (g, room) => { const p = House.spot(room, Engine.Rng.create(1)); Object.assign(g, p, { path: [], pending: null, goal: p, breach: null, state: 'routine', away: null }); };
+const offstage = S => Object.assign(S.player, House.BED, { path: [] });
+
+test('a bracelet pings your phone when a guest is indoors somewhere the timetable does not put them, after the late window', () => {
   const S = Sim.create({ seed: 11 });
-  at(S, 2);                                       // 09:00, morning duties
-  const g = S.guests.find(x => x.duty !== 'barn');
-  g.breach = null; g.state = 'routine'; g.path = []; g.pending = null; g.goal = { x: 30, y: 30, room: 'barn' };
-  Object.assign(g, House.spot('barn', Engine.Rng.create(1)));
-  for (let i = 0; i < 72; i++) { Object.assign(g, { path: [], pending: null }); Sim.step(S, 10); if (g.room !== 'barn') Object.assign(g, House.spot('barn', Engine.Rng.create(1))); }
-  assert.ok(S.phone.some(p => p.id === g.id && p.room === 'barn'), 'pinged within twelve game minutes (the grace is 18 real seconds)');
-  assert.strictEqual(S.phone.filter(p => p.id === g.id).length, 1, 'once, until they are back');
+  at(S, 2);                                       // 09:00: duties since 08:00, the late window long past
+  offstage(S);
+  const g = S.guests[0]; g.duty = 'garden'; place(g, 'library'); const t0 = S.t;
+  for (let i = 0; i < 12; i++) { Sim.step(S, 10); g.path = []; g.pending = null; }
+  const mine = S.phone.filter(p => p.id === g.id && p.t >= t0);
+  assert.ok(mine.some(p => p.where === 'Library'));
+  assert.strictEqual(mine.length, 1, 'once, until they are back');
+});
+
+test('outdoors is not tracked: straying from the garden to the orchard or the woods pings nobody (the barn has a door, and does)', () => {
+  const S = Sim.create({ seed: 11 });
+  at(S, 2); offstage(S);
+  const [a, b, c] = S.guests; for (const g of [a, b, c]) g.duty = 'garden';
+  place(a, 'orchard'); place(b, 'woods'); place(c, 'barn'); const t0 = S.t;
+  for (let i = 0; i < 12; i++) { Sim.step(S, 10); for (const g of [a, b, c]) { g.path = []; g.pending = null; } }
+  const after = S.phone.filter(p => p.t >= t0);
+  assert.ok(!after.some(p => p.id === a.id || p.id === b.id));
+  assert.ok(after.some(p => p.id === c.id && p.where === 'Workshop barn'));
+});
+
+test('arriving 15–25 minutes past due is late, in the bracelet log; checking it makes it owed, beyond lying about', () => {
+  const S = Sim.create({ seed: 9 });
+  at(S, 1);                                       // 08:00, duties begin
+  offstage(S);
+  const g = S.guests.find(x => x.pending && x.state === 'routine' && !x.breach);
+  g.setOff = S.t + 20 * 60;                       // sets off 20 minutes late
+  at(S, 2.2);
+  const late = g.log.find(br => br.key === 'late') || g.owed.find(o => o.key === 'late');
+  assert.ok(late, 'the bracelet logged it');
+  if (late.lateBy != null) assert.ok(late.lateBy >= 15 && late.lateBy <= 25, `late by ${late.lateBy}`);
+  assert.ok(Sim.api(S).check(g.id) >= 1 || g.owed.some(o => o.key === 'late'));
+  assert.ok(g.owed.some(o => o.key === 'late' && (o.how === 'bracelet' || o.how === 'act')));
 });
 
 test('at night you sleep, and the Night Steward hears and finds breaches for the morning', () => {

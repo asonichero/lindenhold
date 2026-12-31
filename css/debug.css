@@ -41,8 +41,12 @@ body.debug { overflow: auto; color: #f2e2c4; font-family: ui-sans-serif, system-
 #right select, #right input[type=number] { padding: 2px 4px; border-radius: 4px; border: 1px solid #6a4430; background: #fbf3e4; color: #3a2228; }
 #app { min-width: 1540px; }
 #app:not([hidden]) { display: grid !important; grid-template-columns: 1094px 410px; gap: 16px; }
-#phone { font-size: 12px; max-height: 110px; overflow: auto; }
+#phone { font-size: 12px; max-height: 190px; overflow: auto; }
 #phone div.still { color: #f0c46a; }
 #phone div.gone { color: #8a7a6a; }
 #log div.ping { color: #f0c46a; }
 #log div.night { color: #9ab0e8; }
+#phone .live { margin-top: 6px; line-height: 1.6; }
+#phone .trk { display: inline-block; padding: 0 5px; margin: 0 3px 2px 0; border-radius: 3px; background: #3a2e2a; color: #c8b8a0; font-size: 11px; }
+#phone .trk.off { background: #f0c46a; color: #1a1418; }
+#log div.check { color: #f0c46a; }

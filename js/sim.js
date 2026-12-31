@@ -42,7 +42,8 @@ function create(o = {}) {
   const seed = o.seed == null ? 1 : o.seed, rng = Engine.Rng.create(seed);
   const S = { seed, grow: o.grow !== false, rng: rng.state, t: CLOCK.dayStart, day: 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [],
     guests: [], player: { x: 20, y: 20, room: 'hall', path: [], busy: null, sightAt: 0, asleep: false },
-    queues: { warden: [] }, ledger: [], deferred: [], phone: [], phase: null, intake: 0 };
+    queues: { warden: [] }, ledger: [], deferred: [], phone: [], phase: null, intake: 0,
+    steward: { on: false, x: 55, y: 4, room: 'stewardRoom', path: [], plan: [], task: null, answer: null, doing: 'asleep (off duty by day)' } };
   const r = rngOf(S);
   S.guests = Guests.house(r, o.guests || INTAKE.start, INTAKE.minEach, INTAKE.referred).map(g => wrap(S, g, r));
   S.rng = r.state;
@@ -54,11 +55,11 @@ function wrap(S, g, r) {
   const home = r.chance(0.5) ? 'dormA' : 'dormB';
   return Object.assign(g, { home, duty: r.pick(House.DUTY_ROOMS), x: 0, y: 0, room: null, path: [], state: 'routine', goal: null,
     breach: null, owed: [], report: null, wait: null, risk: 0.5, certainty: 0.5, sawYouAt: -1e9, sawYou: null, defiantUntil: -1, defiantFade: -1,
-    smacked: {}, today: {}, present: true, arrived: S.day, lateFor: null, unseen: [], away: null }, House.spot(home, r));
+    smacked: {}, today: {}, present: true, arrived: S.day, unseen: [], away: null, due: null, track: null, log: [] }, House.spot(home, r));
 }
 function newDay(S) {
   return { day: S.day, breaches: { minor: 0, moderate: 0, serious: 0 }, caught: 0, smacks: 0, unwarranted: 0, here: 0, sentWarden: 0,
-    writeUps: 0, noReport: 0, slipped: 0, pings: 0, pingsAnswered: 0, nightCaught: 0, wardenServedDay: 0, deferredAt18: 0, reckoningQueue: 0, reckoningServed: 0,
+    writeUps: 0, noReport: 0, slipped: 0, pings: 0, pingsAnswered: 0, nightCaught: 0, checked: 0, wardenServedDay: 0, deferredAt18: 0, reckoningQueue: 0, reckoningServed: 0,
     undisciplined: 0, waits: [], reds: 0, words: 0, fair: 0, under: 0, over: 0, praise: 0, confessions: 0, evidence: 0 };
 }
 const log = (S, kind, text, x) => { S.log.push(Object.assign({ t: S.t, day: S.day, kind, text }, x || {})); if (S.log.length > 2000) S.log.splice(0, 500); };
@@ -95,7 +96,12 @@ const walkSecs = g => House.dist(g, House.route(g, House.BENCH_SPOT)) / WALK;
 // ── Fear: how likely a guest thinks they are to be caught, here and now. ──
 function riskFor(S, g) {
   const P = S.player;
-  if (P.asleep) return Math.max(NIGHT.fear, c01(g.certainty * NIGHT.fear * 1.5));
+  if (P.asleep) {
+    const St = S.steward;
+    if (St.on && House.sees(g, St)) return 0.93;
+    const near = St.on && House.room(St.room).floor === House.room(g.room).floor;
+    return c01((near ? NIGHT.nearFear : NIGHT.fear) * (0.6 + 0.8 * g.certainty));
+  }
   if (House.sees(g, P)) return TRAITS[g.trait].sneaky ? 0.99 : 0.93;
   const since = (S.t - g.sawYouAt) / M;               // game minutes since they last saw you
   const near = g.sawYou && House.rooms(g.room, g.sawYou.room);
@@ -132,7 +138,8 @@ function startBreach(S, g, key, r) {
   const B = BREACHES[key];
   if (B.where === 'kitchen') walkTo(g, House.spot('kitchen', r));
   else if (B.where === 'out') walkTo(g, House.spot('woods', r));
-  else if (B.where === 'hide') walkTo(g, House.spot(r.pick(House.HIDES), r));
+  else if (B.where === 'hide') walkTo(g, House.spot(r.pick(House.HIDES.filter(h => h !== g.duty)), r));
+  if (B.block) br.until = Math.max(br.until, blockEnd(S, block(S)));   // absent for the rest of the block
   // A ringleader brings a friend along (the friend's own breach, led).
   if (TRAITS[g.trait].leads && (key === 'kitchen' || key === 'bounds' || key === 'skipping') && r.chance(0.45)) {
     const f = g.friends.map(id => byId(S, id)).find(f => f && f.present && f.state === 'routine' && !f.breach);
@@ -157,7 +164,6 @@ function markers(S, g) {
   if (g.report && g.state === 'reporting') out.push(S.t > g.report.deadline ? 'overdue' : 'reporting');
   if (g.wait && g.state === 'waiting') out.push('wait:' + waitBand(S, g));
   if (g.owed.length && g.state !== 'waiting' && g.state !== 'reporting') out.push('owed');
-  if (g.lateFor) out.push('late');
   if (g.away && g.away.pinged) out.push('away');
   const sum = Object.values(urges(S, g, b)).reduce((a, x) => a + x, 0);
   if (!out.length) out.push(g.stats.guilt > 0.75 && g.owed.length ? 'contrite' : sum > 0.012 ? 'mischievous' : sum > 0.005 ? 'restless' : 'calm');
@@ -264,6 +270,14 @@ function api(S) {
       g.breach = null; S.cur.writeUps++; log(S, 'ledger', `${g.name}: see me tonight (the bench at 19:00).`, { id });
       const rr = r(); resume(S, g, rr); save(rr); return true;
     },
+    // The bracelet's log, in the app (any time, from anywhere): what they did that it recorded is now owed, and can't be lied about.
+    check(id) {
+      const g = byId(S, id); if (!g || !g.present || P.asleep) return 0;
+      let n = 0;
+      for (const br of g.log) if (!br.seen) { br.seen = true; owe(S, g, br, 'bracelet'); g.unseen = g.unseen.filter(x => x !== br); n++; }
+      g.log = []; if (n) { S.cur.checked += n; log(S, 'check', `${g.name}'s bracelet log: ${n} to answer for.`, { id }); }
+      return n;
+    },
     praise(id) {
       const g = byId(S, id); if (!g || P.busy || P.asleep || !g.present || g.breach || Math.hypot(g.x - P.x, g.y - P.y) > 4) return false;
       if ((g.praisedAt || -1e9) > S.t - 60 * M) return false;
@@ -287,13 +301,19 @@ function cheek(S, g, r, key = 'cheek') {
   g.defiantUntil = S.t + PASSING.markerSecs * R; g.defiantFade = g.defiantUntil + PASSING.lateSecs * R;
   const br = commit(S, g, key, r); br.until = g.defiantUntil; g.breach = br; br.seen = true; owe(S, g, br, 'act');
 }
-function resume(S, g, r) { g.state = 'routine'; g.goal = null; g.path = []; g.ledBy = null; }
+function resume(S, g, r) { g.state = 'routine'; g.goal = null; g.path = []; g.pending = null; g.ledBy = null; freshDue(S, g); }
+// Back to their day from the bench or your study: the bracelet allows them the walk (no lateness for it).
+function freshDue(S, g) {
+  const ok = allowed(S, g, block(S)), room = ok ? ok[0] : g.room, R0 = House.room(room);
+  const to = { x: R0.x + R0.w / 2, y: R0.y + R0.h / 2, room };
+  g.due = { at: S.t + 2 * M + House.dist(g, House.route(g, to)) / WALK, counts: false, arrived: null }; g.away = null;
+}
 // (off the bench: someone left waiting with nothing to answer for goes back to their day)
-function dropFromQueue(S, g) { S.queues.warden = S.queues.warden.filter(x => x !== g.id); g.wait = null; if (g.state === 'waiting') { g.state = 'routine'; g.goal = null; g.path = []; } }
+function dropFromQueue(S, g) { S.queues.warden = S.queues.warden.filter(x => x !== g.id); g.wait = null; if (g.state === 'waiting') { g.state = 'routine'; g.goal = null; g.path = []; freshDue(S, g); } }
 
 // A correction begins (P.busy). Its length comes from the engine, unless it's played live.
 function begin(S, g, c, by, x, r) {
-  const dur = x.live ? null : correctionSecs(g, c.band, r, by);
+  const dur = x.live ? null : correctionSecs(g, c.band, r, by, c);
   const walk = x.walk ? House.dist(S.player, S.player.path) / PLAYER_WALK : 0;
   const job = { id: g.id, c, by, x, start: S.t, until: dur == null ? null : S.t + walk + dur.secs, plan: dur };
   S.player.busy = job;
@@ -304,13 +324,16 @@ function begin(S, g, c, by, x, r) {
   log(S, 'correct', `You ${x.immediate ? 'deal with' : 'see'} ${g.name}: ${BREACHES[c.key].label.toLowerCase()} (${Engine.BANDS[c.band].label}).`, { id: g.id });
 }
 // How long, in game seconds, and where it ends: the hearing, the correction (the engine, at the clock's rate), and the aftercare.
-function correctionSecs(g, band, r, by) {
+// With the bracelet's log (or the Night Steward's book) behind every count, a lie is less likely and never gets past you; caught in person,
+// they may minimise (how late they were, how long they were gone).
+function correctionSecs(g, band, r, by, c) {
   let aim = band, need = band;
-  const lies = r.chance((1 - g.habits.honest) * (1 - g.stats.guilt) * g.stats.defiance);
-  if (lies && !r.chance(0.8)) aim = Math.max(0, band - 1);
+  const proof = !!(c && c.all.every(o => o.how === 'bracelet' || o.how === 'night'));
+  const lies = r.chance((1 - g.habits.honest) * (1 - g.stats.guilt) * g.stats.defiance * (proof ? 0.3 : 1));
+  if (lies && !proof && !r.chance(0.8)) aim = Math.max(0, band - 1);
   else if (lies) { aim = Math.min(4, band + 1); need = aim; }   // a lie caught is a lie answered for
   const p = Play.play(g, aim, r);
-  const secs = p.secs * R + HEARING[aim] + AFTERCARE[aim];
+  const secs = p.secs * CLOCK.scene + HEARING[aim] + AFTERCARE[aim];   // the clock slows in a scene
   return { secs, reached: p.word ? aim : p.band, word: p.word, aim, need, lied: lies };
 }
 function end(S, g, res) {
@@ -325,7 +348,7 @@ function end(S, g, res) {
   for (const o of job.c.all) if (o !== main && worst === 'fair') { const rl = BREACHES[o.key].rule; g.habits[rl] = c01(g.habits[rl] + HB(0.03)); }
   g.owed = g.owed.filter(o => !job.c.all.includes(o));
   P.busy = null; if (!job.x.immediate) S.cur[tod(S) >= 20 * H ? 'reckoningServed' : 'wardenServedDay']++;
-  g.state = 'routine'; g.path = []; g.goal = null;
+  g.state = 'routine'; g.path = []; g.goal = null; g.correctedAt = S.t; freshDue(S, g);
   log(S, 'answered', `${g.name}: ${worst === 'fair' ? 'a fair answer' : worst === 'under' ? 'let off lightly' : worst === 'over' ? 'too hard' : 'their word'}.`, { id: g.id, q: worst });
 }
 function onlookers(S, g, r) {
@@ -369,8 +392,9 @@ function step(S, dt, ctl) {
   }
   // The suites.
   if (P.busy && P.busy.until != null && S.t >= P.busy.until) end(S, byId(S, P.busy.id), null);
-  // The bracelets.
+  // The bracelets, and the Night Steward.
   for (const g of S.guests) if (g.present) bracelet(S, g, b, r);
+  stewardStep(S, dt, r);
   S.rng = r.state;
   if (ctl) ctl(S, api(S));
 }
@@ -402,7 +426,7 @@ function guestStep(S, g, b, dt, r, changed) {
     for (const [k, u] of Object.entries(urges(S, g, b))) {
       if (r.chance(u * (1 - fear) * dt / M)) {
         const br = startBreach(S, g, k, r);
-        if (P_asleep(S) && NIGHT.hears[k] && r.chance(NIGHT.hears[k])) nightFinds(S, g, br, 'heard');
+        if (P_asleep(S) && k === 'noise' && stewardHears(S, g, r)) nightFinds(S, g, br, 'heard');
         else if (br.hidden) g.unseen.push(br);
         break;
       }
@@ -427,16 +451,15 @@ function routine(S, g, b, r, changed) {
   if (changed || !g.goal) {
     const pt = placeFor(S, g, b, r);
     // Punctuality: some set off late, by how little the habit's set.
-    const late = b.kind !== 'free' && b.kind !== 'quiet' && b.kind !== 'night' && changed && r.chance(0.5 * (1 - g.habits.punctual) * (TRAITS[g.trait].tempt.late || 1));
-    g.setOff = S.t + (late ? r.range(6, 15) * M : r.range(0, 2) * M); g.pending = pt; g.goal = pt; g.lateFor = null;
-    if (late) g.lateTo = b.from;
+    const counts = b.kind === 'muster' || b.kind === 'meal' || b.kind === 'work';
+    const late = counts && changed && r.chance(0.5 * (1 - g.habits.punctual) * (TRAITS[g.trait].tempt.late || 1));
+    // How late: a few minutes (allowed) up to the absent mark; past it at a duty, they don't come at all, and are absent for the block.
+    const delay = late ? r.range(5, b.kind === 'work' ? 35 : 24) * M : r.range(0, 2) * M;
+    g.setOff = S.t + delay; g.pending = pt; g.goal = pt;
+    if (changed) g.due = { at: S.t + 2 * M + House.dist(g, House.route(g, pt)) / WALK, counts, arrived: null };
+    if (changed && late && b.kind === 'work' && delay > BRACELET.absent) { g.pending = null; startBreach(S, g, 'skipping', r); return; }
   }
   if (g.pending && S.t >= g.setOff) { walkTo(g, g.pending); g.pending = null; }
-  // Arriving after the block began, with you there to see, is late.
-  if (g.lateTo != null && arrived(g) && !g.pending) {
-    g.lateTo = null; g.lateFor = S.t + 2 * M; const br = commit(S, g, 'late', r); br.until = S.t + 2 * M; g.breach = br;
-  }
-  if (g.lateFor && S.t > g.lateFor) g.lateFor = null;
 }
 function toBench(S, g, to, r) {
   g.state = 'waiting';
@@ -461,43 +484,106 @@ function waiting(S, g, r) {
     }
   }
 }
-// ── The bracelets and the Night Steward ──
+// ── The bracelets ──
 const P_asleep = S => S.player.asleep;
-// Where the timetable lets a guest be now (null: anywhere but the kitchen and the woods).
+// What the bracelet can tell: the room, if it's indoors or the barn; else just outside.
+const zoneOf = room => { const R = House.room(room); return R && (R.kind === 'in' || room === 'barn') ? room : 'outside'; };
+const ZONE_LABEL = z => z === 'outside' ? 'Outside' : House.room(z).label;
+// Where the timetable lets a guest be now (null: anywhere but the kitchen).
 function allowed(S, g, b) {
   if (b.kind === 'muster') return ['hall'];
   if (b.kind === 'meal') return ['refectory'];
   if (b.kind === 'work') return [g.duty];
-  if (b.kind === 'quiet') return ['library', g.home];
-  if (b.kind === 'night') return [g.home];
+  if (b.kind === 'quiet') return ['library', g.home, House.BATH_OF[g.home]];
+  if (b.kind === 'night') return [g.home, House.BATH_OF[g.home]];
   return null;
 }
+const zoneOk = (S, g, b, z) => { const ok = allowed(S, g, b); return ok ? ok.map(zoneOf).includes(z) : z !== 'kitchen'; };
+// Out of place, as the bracelet sees it: in a zone the timetable doesn't allow, and not on the way to one.
 function outOfPlace(S, g, b) {
-  if (g.state !== 'routine') return false;
-  const ok = allowed(S, g, b);
-  if (ok ? ok.includes(g.room) : g.room !== 'kitchen' && g.room !== 'woods') return false;
-  if (g.path.length && BRACELET.transit.includes(g.room)) return false;   // passing through
+  if (g.state !== 'routine' || !g.goal) return false;   // (no goal: just back to their day, finding their way)
+  const z = zoneOf(g.room);
+  if (zoneOk(S, g, b, z)) return false;
+  if ((g.path.length || g.pending) && g.goal && zoneOk(S, g, b, zoneOf(g.goal.room)) && !g.breach) return false;
   return true;
 }
+const blockEnd = (S, b) => { const t = tod(S) < 7 * H ? tod(S) + 24 * H : tod(S); return S.t + (b.to - t); };
 function bracelet(S, g, b, r) {
-  const t = tod(S) < 7 * H ? tod(S) + 24 * H : tod(S);
-  if (t - b.from < BRACELET.settle || !outOfPlace(S, g, b)) { if (g.away && !outOfPlace(S, g, b)) g.away = null; return; }
-  if (!g.away) g.away = { since: S.t, pinged: false };
-  if (g.away.pinged || S.t - g.away.since < BRACELET.grace) return;
-  g.away.pinged = true; S.cur.pings++;
-  // The bracelet's log: whatever they're up to while away is on record.
-  if (g.breach) g.breach.pinged = true;
-  for (const br of g.unseen) if (br.t >= g.away.since - 30 * M) br.pinged = true;
-  const where = House.room(g.room).label;
-  if (P_asleep(S)) {
-    const br = g.breach || g.unseen[g.unseen.length - 1];
-    log(S, 'ping', `Night Steward: ${g.name}'s bracelet in ${where}.`, { id: g.id });
-    if (br && br.t >= g.away.since - 30 * M) nightFinds(S, g, br, 'found');
-    return;
+  // The app's live view: the zone, from the last door they came through.
+  const z = zoneOf(g.room);
+  if (!g.track || g.track.zone !== z) { g.track = { zone: z, since: S.t }; }
+  const due = g.due;
+  // Arrival: late past the window, in the log (and seen, if you're there).
+  if (due && !due.arrived && g.state === 'routine' && zoneOk(S, g, b, z)) {
+    due.arrived = S.t;
+    const by = S.t - due.at;
+    if (due.counts && by > BRACELET.late && !g.breach) {
+      const br = commit(S, g, 'late', r); br.lateBy = Math.round(by / M); br.until = S.t + 2 * M; br.pinged = true; g.breach = br;
+      g.log.push(br);
+    }
   }
-  S.phone.push({ t: S.t, id: g.id, name: g.name, room: g.room, where, x: g.x, y: g.y });
+  // Past the window and out of place: one ping.
+  const after = due ? due.at + BRACELET.late : -1;
+  if (S.t < after || !outOfPlace(S, g, b)) { if (g.away && !outOfPlace(S, g, b)) g.away = null; return; }
+  if (g.away) return;
+  g.away = { since: S.t, pinged: true }; S.cur.pings++;
+  // The bracelet's log: whatever they're up to while away is on record.
+  if (g.breach && !g.log.includes(g.breach)) { g.breach.pinged = true; g.log.push(g.breach); }
+  for (const br of g.unseen) if (br.t >= S.t - 30 * M && !g.log.includes(br)) { br.pinged = true; g.log.push(br); }
+  if (P_asleep(S)) { log(S, 'ping', `Night Steward's app: ${g.name} in ${ZONE_LABEL(z)}.`, { id: g.id }); S.steward.answer = g.id; return; }
+  S.phone.push({ t: S.t, id: g.id, name: g.name, room: g.room, where: ZONE_LABEL(z) });
   if (S.phone.length > 50) S.phone.splice(0, 10);
-  log(S, 'ping', `Your phone: ${g.name} is in ${where}.`, { id: g.id });
+  log(S, 'ping', `Your phone: ${g.name} is in ${ZONE_LABEL(z)}.`, { id: g.id });
+}
+
+// ── The Night Steward ──
+// Their night, built at lights out: lock up, look in on anyone corrected this evening, rounds, the app between times, and the morning.
+function nightPlan(S) {
+  const base = S.t - tod(S), at = h => base + h * H, stops = rs => rs.map(room => ({ room }));
+  const corrected = S.guests.filter(g => g.present && g.correctedAt >= base + 20 * H).map(g => g.home);
+  const plan = [{ at: at(22) + 5 * M, kind: 'lock up', stops: stops(['kitchen', 'refectory', 'bootroom', 'library', 'hall', 'stairs']) }];
+  if (corrected.length) plan.push({ at: at(22) + 30 * M, kind: 'aftercare check', stops: stops([...new Set(corrected)]) });
+  for (const h of NIGHT.rounds) plan.push({ at: at(h), kind: 'round', stops: stops(['passage', 'dormB', 'passage', 'dormA']) });
+  plan.push({ at: at(30.5), kind: 'waking the house', stops: stops(['dormB', 'dormA', 'kitchen']) });
+  return plan;
+}
+const ST_WALK = () => NIGHT.walk / R;
+function stewardStep(S, dt, r) {
+  const St = S.steward;
+  if (!St.on) return;
+  moveAlong(St, ST_WALK(), dt);
+  // A ping: go to where the bracelet last put them, following it as it moves.
+  if (St.answer) {
+    const g = byId(S, St.answer);
+    if (!g || !g.present || !g.away) { St.answer = null; St.path = []; St.task = null; }
+    else {
+      const z = g.track.zone;
+      if (z !== 'outside' && (!St.goal || St.goal.room !== z)) { St.goal = House.spot(z, r); St.path = House.route(St, St.goal); St.doing = 'answering a ping'; }
+      if (St.room === g.room && Math.hypot(St.x - g.x, St.y - g.y) < 6) {
+        const br = g.breach || g.unseen.slice().reverse().find(x => x.t >= g.away.since - 30 * M);
+        if (br && !br.seen) nightFinds(S, g, br, 'found');
+        g.away = null; St.answer = null; St.path = []; St.goal = null; St.task = null;
+      }
+      return;
+    }
+  }
+  // The plan: the next task that's due, stop by stop, then back to the app in their room.
+  if (!St.task) { const i = St.plan.findIndex(p => p.at <= S.t); if (i >= 0) { St.task = St.plan.splice(i, 1)[0]; St.stop = -1; St.dwellUntil = 0; St.doing = St.task.kind; } }
+  if (St.task) {
+    if (St.path.length || S.t < St.dwellUntil) return;
+    St.stop++;
+    if (St.stop >= St.task.stops.length) { St.task = null; St.doing = 'in their room, with the app'; St.goal = { x: 55, y: 4, room: 'stewardRoom' }; St.path = House.route(St, St.goal); return; }
+    const p = House.spot(St.task.stops[St.stop].room, r); St.goal = p; St.path = House.route(St, p); St.dwellUntil = S.t + House.dist(St, St.path) / ST_WALK() + NIGHT.dwell;
+  }
+  // Anyone they see in the act.
+  for (const g of S.guests) if (g.present && g.breach && !g.breach.hidden && !g.breach.seen && House.sees(St, g)) nightFinds(S, g, g.breach, 'found');
+}
+// Whether they hear someone up after lights out: well from the same room or next door, less from the same floor, hardly from downstairs.
+function stewardHears(S, g, r) {
+  const St = S.steward; if (!St.on) return false;
+  const hops = House.rooms(St.room, g.room), floorOf = room => House.room(room).floor;
+  const p = hops && hops.length <= 2 ? NIGHT.hears.near : floorOf(St.room) === floorOf(g.room) ? NIGHT.hears.floor : NIGHT.hears.far;
+  return r.chance(p);
 }
 // The Night Steward notes it for you to answer in the morning.
 function nightFinds(S, g, br, how) {
@@ -560,10 +646,14 @@ function lightsOut(S, r) {
   // You go to bed; the Night Steward comes on.
   P.busy = null; P.path = []; Object.assign(P, House.BED); P.asleep = true;
   for (const g of S.guests) g.away = null;
+  Object.assign(S.steward, { on: true, plan: nightPlan(S), task: null, answer: null, path: [], doing: 'in their room, with the app' });
 }
 // 07:00: last night found out, the day's figures kept, departures, and the morning muster.
 function morning(S, r) {
   S.player.asleep = false;
+  const book = S.cur.nightCaught;
+  Object.assign(S.steward, { on: false, task: null, answer: null, path: [], x: 55, y: 4, room: 'stewardRoom', doing: 'asleep (off duty by day)' });
+  log(S, 'night', `The Night Steward's book: ${book ? book + ' noted overnight' : 'a quiet night'}.`);
   // Night breaches, found as evidence (or owned up to).
   for (const g of S.guests) {
     if (!g.present) continue;
@@ -576,7 +666,7 @@ function morning(S, r) {
   }
   endDay(S, r);
   S.day++; S.cur = newDay(S);
-  for (const g of S.guests) { g.today = {}; g.smacked = {}; }
+  for (const g of S.guests) { g.today = {}; g.smacked = {}; g.log = g.log.filter(br => !br.seen && S.t - br.t < 24 * H); }
 }
 function standingToday(S) {
   const gs = S.guests.filter(g => g.present);
@@ -635,6 +725,8 @@ function view(S) {
   return {
     clock: clock(S), block: block(S).label, t: S.t,
     player: { x: S.player.x, y: S.player.y, room: S.player.room, busy: S.player.busy ? S.player.busy.id : null, asleep: S.player.asleep },
+    steward: { on: S.steward.on, x: S.steward.x, y: S.steward.y, room: S.steward.room, doing: S.steward.doing },
+    track: S.guests.filter(g => g.present && g.track).map(g => ({ id: g.id, name: g.name, where: ZONE_LABEL(g.track.zone), ok: !(g.away && g.away.pinged), log: g.log.filter(x => !x.seen).length })),
     phone: S.phone.slice(-8).reverse().map(p => Object.assign({}, p, { mins: (S.t - p.t) / M, still: !!(byId(S, p.id) && byId(S, p.id).away && byId(S, p.id).away.pinged) })),
     guests: S.guests.filter(g => g.present).map(g => ({ id: g.id, name: g.name, x: g.x, y: g.y, room: g.room, state: g.state, markers: markers(S, g),
       wait: g.wait && g.state === 'waiting' ? { queue: g.wait.queue, mins: (S.t - g.wait.since) / M, of: patience(g, S) / M, band: waitBand(S, g) } : null,
@@ -644,7 +736,7 @@ function view(S) {
   };
 }
 
-const api_ = { setTempt, medianWait, allowed, outOfPlace, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
+const api_ = { setTempt, medianWait, allowed, outOfPlace, zoneOf, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
 if (typeof module !== 'undefined' && module.exports) module.exports = api_;
 root.Sim = api_;
 })(typeof window !== 'undefined' ? window : globalThis);

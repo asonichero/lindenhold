@@ -2,3 +2,6 @@ Copied unchanged from https://github.com/asonichero/subbi at 9e6cba8: js/{rng,pa
 js/ui/{pix,avatar,figure,scene,icons,dialogue,sound,spank}.js, css/app.css and fonts/subbi-pixel.otf.
 A stand-in for the debug view (sprites, the correction scene) and the correction engine until Linden Hold has its own.
 Linden Hold's settings for it (Birchwood's bar) are made in js/engine.js, not here.
+
+Changed here (Linden Hold): `ui/spank.js` takes `aim: { lo, hi, label }` and shades that span of peak distress on the
+distress bar, naming it under the bar ("Fair: Firm"); `css/app.css` styles it (`.bar u.aim`, `.aimlab`).
