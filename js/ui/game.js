@@ -7,6 +7,8 @@
 'use strict';
 const { Sim, Bot, House, Content: C, Engine, Avatar, Pix, Spank, Guests, Figure, Icons, Sound } = window;
 const $ = id => document.getElementById(id);
+// (map.html: the house and grounds to walk round, and nobody in them: no sim, no clock, no tablet)
+const WALK = document.body.classList.contains('walk');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // ── The view: 40 px a metre, 16 m by 10 m (the study's depth), drawn at 1:1 and scaled up whole ──
 const MP = 40, VW = 16, VH = 10, CW = VW * MP, CH = VH * MP, WALL = 0.3;
@@ -155,6 +157,8 @@ function groundsCanvas() {
   paintFloor(g, 'woods', 0, 0, c.width, c.height, 99);
   for (const r of OUT) paintFloor(g, floorOf(r.id), (r.x - ox) * MP, (r.y - oy) * MP, r.w * MP, r.h * MP, r.id.length * 13);
   for (const r of OUT) for (const f of House.FURNITURE[r.id] || []) if (f.kind !== 'tree') paintThing(g, f, r.id, ox, oy);
+  // (the trees last, their crowns over the rest)
+  for (const r of OUT) for (const f of House.FURNITURE[r.id] || []) if (f.kind === 'tree') paintThing(g, f, r.id, ox, oy);
   // (the boundaries: stone walls, the picket fence, the high wooden fence)
   for (const b of House.BOUNDS) {
     const x1 = (b.x1 - ox) * MP, y1 = (b.y1 - oy) * MP, x2 = (b.x2 - ox) * MP, y2 = (b.y2 - oy) * MP, t = b.kind === 'stone' ? 10 : b.kind === 'fence' ? 6 : 3;
@@ -238,7 +242,7 @@ function drawStaff(look, body, e, name, col, pose) {
 
 // ── A frame ──
 function draw() {
-  const P = S.player, v = Sim.view(S), vs = Object.fromEntries(v.guests.map(x => [x.id, x]));
+  const P = S.player, v = WALK ? { guests: [], player: { pose: { pose: 'stand' } } } : Sim.view(S), vs = Object.fromEntries(v.guests.map(x => [x.id, x]));
   const c = camFor(P); cam = c;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, CH);
   const inside = indoor(P.room);
@@ -499,6 +503,7 @@ cv.addEventListener('click', e => {
 addEventListener('keydown', e => {
   if (live || !S) return;
   const k = e.key.toLowerCase();
+  if (WALK) { keys[k] = true; return; }
   if (k === 't' || k === 'escape' && tabOpen) { tabOpen ? closeTablet() : openTablet(); e.preventDefault(); return; }
   if (k === 'p') { openTablet('pages'); return; }
   if (tabOpen) return;
@@ -522,7 +527,10 @@ const deputyBot = Bot.make('balanced');
 const ctl = (S2, A2) => S2.player.who === 'deputy' ? deputyBot(S2, A2) : undefined;
 function tick(now) {
   const real = Math.min(0.25, (now - last) / 1000); last = now; frame++;
-  if (S) {
+  if (S && WALK) {
+    steer(real * Sim.R); walkAlong(real); draw();
+    if (frame % 6 === 0) $('where').textContent = indoor(S.player.room) ? House.room(S.player.room).label : 'The grounds · ' + House.room(S.player.room).label;
+  } else if (S) {
     if (!jumping && away() && !live) startJump();
     if (jumping) {
       // (nine game minutes a frame: a night in about a second)
@@ -545,10 +553,28 @@ function fit() {
   cv.style.width = CW * zoom + 'px'; cv.style.height = CH * zoom + 'px'; st.style.width = CW * zoom + 'px';
 }
 addEventListener('resize', fit);
+if (WALK) {
+  S = { t: 12 * 3600, player: Object.assign({ who: 'warden', path: [] }, House.SUITE, { pose: 'stand' }), guests: [], cook: { away: true }, steward: {}, deputy: { on: false } };
+  A = { goTo(pt) { S.player.path = House.route(S.player, pt) || []; return true; } };
+  fit(); addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) e.preventDefault(); });
+  window.__S = () => S; requestAnimationFrame(tick);
+  return;
+}
 for (const s of [1, 2, 4]) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (s === 1 ? ' on' : ''); b.textContent = s + '×';
   b.onclick = () => { speed = s; held = false; for (const x of $('speeds').children) x.classList.toggle('on', x === b); };
   $('speeds').appendChild(b);
+}
+// Walking the map: along the route at 3.2 m a second; up or down the stairs in a step.
+function walkAlong(real) {
+  const P = S.player; let left = 3.2 * real;
+  while (left > 0 && P.path.length) {
+    const n = P.path[0], fa = House.room(P.room), fb = House.room(n.room);
+    if (fa && fb && fa.floor !== fb.floor) { P.x = n.x; P.y = n.y; P.room = n.room; P.path.shift(); continue; }
+    const d = Math.hypot(n.x - P.x, n.y - P.y);
+    if (d <= left) { P.x = n.x; P.y = n.y; P.room = n.room || House.at(n.x, n.y) || P.room; P.path.shift(); left -= d; }
+    else { P.x += (n.x - P.x) / d * left; P.y += (n.y - P.y) / d * left; const r = House.at(P.x, P.y); if (r && (r === n.room || r === P.room)) P.room = r; left = 0; }
+  }
 }
 $('pager').querySelector('img').src = Icons.url('pager', 2);
 $('pager').onclick = () => openTablet('pages');

@@ -30,5 +30,5 @@ npm run sim -- 28 3 all
 ```
 
 ```bash
-npm run serve    # then open http://localhost:8126/play.html (the game) or debug.html (the sim's debug view)
+npm run serve    # then open http://localhost:8126/play.html (the game), map.html (walk the house and grounds, nobody home) or debug.html (the sim's debug view)
 ```

@@ -41,6 +41,7 @@ there first), and `?adult` (skips the 18+ notice). `node tools/shot.js "<page>" 
 | `js/sim.js` | The simulation: temptation, breaches, catching, markers, your commands, the bracelets, the Night Steward, the bench, lunch, 18:00, 19:00, the Reckoning, lights out, evidence and confession by morning, leaving and moving on |
 | `js/bot.js` | A Warden played by a bot: balanced, sender, dealer, smacker, lax |
 | `play.html`, `js/ui/game.js`, `css/play.css` | The game: the room you're in at Subbi's scale (40 px a metre, the view 16 × 10 m, a bigger room scrolling, a smaller one in black; outdoors one view, the house and barn under their roofs); your tablet (pages, bracelets, the bench, today, the rota, guests' files, standing), which pauses the clock; conversations at the correction speed; Subbi's scene in the room's setting; asleep or away, the clock jumps and the tablet has the summary. `?seed=`, `?off=skip\|roam`, `?adult` |
+| `map.html` | The same view with nobody in it, no clock and no tablet: the house and grounds to walk round (click or WASD, doorways' signs, the stairs) |
 | `debug.html`, `js/ui/debug.js` | The top-down view, with Subbi's room sprites and, for your own corrections, Subbi's correction scene |
 
 `vendor/subbi/` is copied unchanged from [subbi](https://github.com/asonichero/subbi) at `9e6cba8` (its engine,
