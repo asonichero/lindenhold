@@ -1,6 +1,6 @@
 // Linden Hold: guests, made procedurally. Every guest is an adult (18 or over): their stream sets the age range, and Subbi's Sub.create,
 // which builds the profile the correction engine reads, refuses anyone under 18 as well. Each has an Accord: what may be used, whether it may
-// be witnessed, whether the Steward may correct them, and their word (Red), which stops anything at once.
+// be witnessed, their location bracelet, and their word (Red), which stops anything at once.
 //
 //   Guests.generate(rng, { id, stream?, trait? }) → guest · Guests.rel(guest) → the engine's relationship input · Guests.house(rng, n) → n guests,
 //   half of each stream, with friendships among them · Guests.temper(guest) → their patience factor (0.6–1.5)
@@ -40,12 +40,12 @@ function generate(rng, o = {}) {
   const habits = {}; for (const k in RULES) habits[k] = clamp(range(rng, S.habit) + rng.range(-0.1, 0.1), 0, 1);
   const stats = { trust: range(rng, S.trust), defiance: range(rng, S.defiance), guilt: range(rng, S.guilt), resentment: range(rng, S.resentment), fatigue: rng.range(0.05, 0.2) };
   if (TRAITS[trait].guilty) stats.guilt = clamp(stats.guilt + 0.2, 0, 1);
-  // The Accord. Most allow witnessed correction (docs/design.md §7); most let the Steward correct them; implements beyond the hand vary.
+  // The Accord. Most allow witnessed correction (docs/design.md §7); all wear a location bracelet; implements beyond the hand vary.
   const implements_ = ['hand'];
   if (rng.chance(0.85)) implements_.push('hairbrush');
   if (rng.chance(0.55)) implements_.push('paddle');
   if (rng.chance(0.35)) implements_.push('belt');
-  const accord = { witnessed: rng.chance(0.85), steward: rng.chance(0.75), implements: implements_, bare: rng.chance(0.6), word: 'Red' };
+  const accord = { witnessed: rng.chance(0.85), bracelet: true, implements: implements_, bare: rng.chance(0.6), word: 'Red' };
   const style = { sloucher: 'repetition', restless: 'overt', overachiever: 'control', ringleader: 'overt', sneak: 'charm', mouthy: 'overt', eager: 'control' }[trait];
   const name = rng.pick(FIRST[body]);
   const look = { skin: rng.pick(SKIN), hair: rng.pick(HAIR), eyes: rng.pick(EYES), hairStyle: rng.pick(body === 'f' ? ['long', 'bob', 'ponytail', 'short'] : ['short', 'short', 'bob']),
@@ -63,11 +63,14 @@ function generate(rng, o = {}) {
 const rel = g => ({ submission: clamp(0.2 + 0.6 * g.stats.trust, 0, 1), comfort: clamp(g.stats.trust, 0, 1), desire: 0,
   defiance: clamp(g.stats.defiance, 0, 1), resentment: clamp(g.stats.resentment, 0, 1) });
 
-// A household: n guests, half from each stream, distinct names, each with one or two friends (a ringleader with more).
-function house(rng, n = 8) {
+// A household: n guests, at least minEach from each stream and the rest at random (referred with chance pRef), shuffled; distinct names, each with one or two friends (a ringleader with more).
+function house(rng, n = 6, minEach = 2, pRef = 0.5) {
   const out = [], used = new Set();
+  const streams = [];
+  for (let i = 0; i < n; i++) streams.push(i < minEach ? 'referred' : i < 2 * minEach ? 'elective' : rng.chance(pRef) ? 'referred' : 'elective');
+  for (let i = streams.length - 1; i > 0; i--) { const j = rng.int(0, i); [streams[i], streams[j]] = [streams[j], streams[i]]; }
   for (let i = 0; i < n; i++) {
-    let g; do { g = generate(rng, { id: 'g' + i, stream: i % 2 ? 'referred' : 'elective' }); } while (used.has(g.name));
+    let g; do { g = generate(rng, { id: 'g' + i, stream: streams[i] }); } while (used.has(g.name));
     used.add(g.name); out.push(g);
   }
   for (const g of out) {

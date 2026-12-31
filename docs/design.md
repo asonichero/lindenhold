@@ -13,8 +13,7 @@ No graphics decisions here beyond the camera: setting, mechanics and loop only.
 
 Linden Hold is a country house that takes adults for an eight-week season of structure: a timetable, duties,
 house rules, and correction when the rules are broken. Each guest signs an **Accord** before arrival. It sets
-what may be used, by whom (the Warden alone, or the Steward too), whether correction may be witnessed, and their
-word.
+what may be used, whether correction may be witnessed, that they wear a location bracelet, and their word.
 
 ### Why guests come: two streams
 
@@ -43,15 +42,23 @@ measure.
 
 - **6 to 12 residents**, half elective and half referred, **generated procedurally** (`js/guests.js`): name, age within their stream's range
   (never under 18), trait, starting stats, habits, pain tolerance, friendships and Accord.
-- **The house starts thin and fills in pairs:** 6 guests (3 of each stream) at the start, then a pair on each of days
-  7, 11 and 15 (one referred, one elective, who arrive as friends), making 12 by the start of week 3. Arrivals after
+- **The house starts thin and fills in pairs:** 6 guests at the start (at least 2 of each stream, the rest at
+  random), then a pair on each of days 7, 11 and 15 (each stream a coin toss; the two arrive as friends), making 12 by the start of week 3. Arrivals after
   the first cohort come in much hotter: a new referred guest's temptation starts at 6×, a new elective guest's at
   2.5×, cooling over about a fortnight. So week 3, not week 1, is the busiest. The median wait *W* (§8) grows with
   the house, by 5 minutes a guest past 8, so patience grows with it. When one moves on or leaves, a new arrival takes the
   bed, so the cast never grows.
-- **The Steward.** Never wanders: always in the Steward's Suite, except at lunch. Corrects only where a
-  resident's Accord names the Steward. Slower than you (about 1.5–2× per case), fair for the breach, but weaker
-  at spotting lies and weaker aftercare.
+- **No one corrects but you.** By day every correction is yours, so the game is about your time: what you answer
+  on the spot, who you send to wait, and who you tell to see you tonight.
+- **The Night Steward.** On duty from lights out to the morning muster, so you sleep through the night (exceptions
+  may come later, where they fit the world). They hear some of those up after lights out, answer every bracelet
+  ping in the night, and note what they find in the book for you to answer the next day. They never correct.
+  Knowing they're about, nobody's fear of being caught at night falls below 30%.
+- **Location bracelets.** Every guest wears one, under their Accord. A guest still somewhere the timetable doesn't
+  put them for 3 minutes (after the first 6 minutes of a block, while everyone moves) pings your phone with where
+  they are, once until they're back. A ping isn't proof of what they're doing, but the bracelet's log is: anything
+  they get away with while pinged turns up by the next morning. So you can go now and answer it on the spot, or
+  let the log bring it to you tomorrow, for less.
 - **Prefects** (from week 3, earned). Can note breaches and send someone to report. They never correct. A prefect
   who abuses this commits a breach.
 - **You, the Warden.** Anything within each Accord.
@@ -65,8 +72,8 @@ per trip. Figures off screen don't animate.
 
 Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable question.
 
-- **Ground floor:** hall, refectory, kitchen, library, your study, and the **discipline corridor**: the Steward's
-  Suite and the Warden's Suite facing each other, with a 4-seat bench between them. When the bench is full,
+- **Ground floor:** hall, refectory, kitchen, library, your study, and the **discipline corridor**: your suite,
+  with a 4-seat bench outside it, and the Night Steward's room opposite. When the bench is full,
   arrivals stand facing the wall, which counts as corner time.
 - **Upstairs:** two dorms of four beds.
 - **Outside:** kitchen garden, workshop barn, orchard edge.
@@ -78,14 +85,15 @@ Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable 
 
 | Time | Block | Notes |
 |---|---|---|
-| 07:00 | Muster | Overnight evidence; you post the day's focus rule |
-| 08:00–12:30 | Morning blocks and free periods | Steward in the suite, working the queue |
-| 12:30–13:30 | **Lunch** | Steward eats; **the bench empties and everyone waiting eats too**. Waits reset after lunch; arrival order is kept |
-| 13:30–18:00 | Afternoon blocks and free periods | Steward stops at 18:00 |
-| 18:00–20:00 | **Dinner** and free time | **Everyone still waiting, in either queue, is deferred to 20:00 with their wait reset** |
+| 07:00 | Muster | You wake; the Night Steward's book and overnight evidence; you post the day's focus rule |
+| 08:00–12:30 | Morning blocks and free periods | Your bench takes those told to go and wait |
+| 12:30–13:30 | **Lunch** | **The bench empties and everyone waiting eats too**. Waits reset after lunch; arrival order is kept |
+| 13:30–18:00 | Afternoon blocks and free periods | |
+| 18:00–19:00 | **Dinner** | **Everyone still waiting is deferred.** Anyone owed a correction gets only this hour for dinner |
+| 19:00–20:00 | Dinner ends for the rest | **The deferred and everyone told "see me tonight" go to the bench at 19:00** and wait. Nobody is seen yet |
 | 20:00–22:00 | **The Reckoning** | Your suite, your order, full hearings and aftercare |
 | 22:00 | Lights out | Anyone not yet seen goes **undisciplined** (§8) |
-| Night | | Dorm breaches; found as evidence at the next muster |
+| 22:00–07:00 | Night | You sleep. The Night Steward hears noise and answers bracelet pings, and notes it for the morning |
 
 ### How long things take
 
@@ -107,8 +115,7 @@ a typical player's rhythm, clothing as their Accord has it):
 
 Past the edge of resistance the engine's distress follows the pain's logarithm, so Severe takes far longer than
 Firm: the curve is steeper at the top than the starting model (17.5 × distress^1.5) guessed, and Moderate and Firm
-come out shorter than it did. Hearing and aftercare are added on top (2–5 minutes each, by band). The Steward takes
-1.5–2 times as long.
+come out shorter than it did. Hearing and aftercare are added on top (2–5 minutes each, by band).
 
 **The clock:** a fair Severe takes about 170 s of play, so the clock runs at **10 game minutes per real minute**,
 and the day from 07:00 to 22:00 is about **90 real minutes**.
@@ -182,14 +189,18 @@ real cost is **your time**. Onlookers in range are deterred, and they react by t
 minor breach), or, if a friend of the person corrected, gain Defiance. The few who want privacy have to be walked
 to a suite or sent there.
 
-### Report to the Steward / Report to me
+### Go and wait
 
-Almost no time for you. They may go late or not at all, depending on Trust, Defiance and fear. A report
-countdown shows above them.
+To your bench now. Almost no time for you, but you'll have to come back to the suite to see them before 18:00,
+and every case you take by day leaves the grounds unwatched. They may go late or not at all, depending on Trust,
+Defiance and fear. A report countdown shows above them. Told between 18:00 and 19:00, it's the same as "see me
+tonight".
 
-### Write it up
+### See me tonight
 
-Goes in the ledger for the Reckoning. Nobody waits.
+They go to the bench at **19:00**, whenever they were told, after only an hour of dinner, and wait there for the
+Reckoning at 20:00. So by the time it opens they've waited an hour, near their best moment (§8). Told after
+19:00, it means now.
 
 ### Praise / reward
 
@@ -199,17 +210,11 @@ You catch someone being good. Good conduct is what progress is measured on, so t
 
 ## 8. Suites, the bench and the Reckoning
 
-| | Steward's Suite | Warden's Suite |
-|---|---|---|
-| Hours | 08:00–18:00, except lunch | Whenever you step in by day, and the Reckoning |
-| Order | Strictly by arrival | Your choice |
-| Speed | 1.5–2× slower | Normal |
+One suite, yours, with the bench outside. You see people whenever you step in by day, in your order, and at the
+Reckoning. Not over dinner (18:00–20:00): you eat too.
 
-- **On a busy day the Steward's queue overflows.**
-- **You can take over a case.** During the day you can move someone from the Steward's queue to yours. Every case
-  you take by day leaves the grounds unwatched.
-- **At 18:00 both queues are deferred to 20:00** (see §4) and become the Reckoning's starting queue, together with
-  the ledger.
+- **At 18:00 the bench is deferred** (see §4). They eat for an hour and come back at 19:00 with their wait started
+  afresh, along with everyone told "see me tonight". At 20:00 anyone else still owing is called in at the back.
 
 ### The wait curve
 
@@ -293,8 +298,8 @@ resentment is the loss.
 **How it goes wrong:**
 
 - **Smacking too much:** Resentment and Defiance across the house.
-- **Sending too many people away:** the Steward's queue overflows, cases are deferred, and the Reckoning runs past
-  22:00 with people undisciplined.
+- **Sending too many people away, or leaving it all for tonight:** the bench overflows, cases are deferred, and the
+  Reckoning runs past 22:00 with people undisciplined.
 - **Too many scenes:** the grounds go unwatched.
 
 ---
@@ -317,7 +322,7 @@ resentment is the loss.
 1. *W*, the median wait, as a fixed constant (the default) or a rolling median of the last week's waits? Rolling
    lets residents get used to your pace, but a slow player would then be rewarded with more patient residents.
 2. Should undisciplined cases carry over to the next day? Currently they don't.
-3. Do prefects send people only to the Steward, or to either suite?
+3. Do prefects only tell people to go and wait, or also to see you tonight?
 4. Can a resident ask to be sent to report: Guilt acting on its own?
 5. What does the Warden do at dinner: free to patrol, or seated at the head of the table (watching the
    refectory only)?

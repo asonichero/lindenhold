@@ -11,7 +11,7 @@ const ROOMS = [
   { id: 'kitchen', label: 'Kitchen', x: 0, y: 0, w: 14, h: 8, kind: 'in', floor: 0, duty: true },
   { id: 'stairs', label: 'Stairs', x: 14, y: 0, w: 6, h: 8, kind: 'in', floor: 0 },
   { id: 'corridor', label: 'Discipline corridor', x: 20, y: 0, w: 20, h: 3, kind: 'in', floor: 0 },
-  { id: 'stewardSuite', label: 'Steward\'s Suite', x: 20, y: 3, w: 10, h: 5, kind: 'in', floor: 0 },
+  { id: 'stewardSuite', label: 'Night Steward\'s room', x: 20, y: 3, w: 10, h: 5, kind: 'in', floor: 0 },
   { id: 'wardenSuite', label: 'Warden\'s Suite', x: 30, y: 3, w: 10, h: 5, kind: 'in', floor: 0 },
   { id: 'refectory', label: 'Refectory', x: 0, y: 8, w: 14, h: 16, kind: 'in', floor: 0 },
   { id: 'hall', label: 'Hall', x: 14, y: 8, w: 12, h: 16, kind: 'in', floor: 0 },

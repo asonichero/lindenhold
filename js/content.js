@@ -25,7 +25,14 @@ const DAY = [
   { from: 20 * H, to: 22 * H, kind: 'quiet', label: 'The Reckoning (quiet hours)', reckoning: true },
   { from: 22 * H, to: 24 * H + 7 * H, kind: 'night', label: 'Lights out' },
 ];
-const STEWARD = { from: 8 * H, to: 18 * H, slower: [2.0, 2.6], misjudge: 0.3 };
+// The Night Steward: on duty from lights out to the morning muster while you sleep. They hear some of those up after lights out (hears),
+// answer every bracelet ping in the night, and note what they find for you to answer in the morning. Knowing they're about, a guest's
+// fear of being caught at night never falls below fear.
+const NIGHT = { from: 22 * H, to: 7 * H, hears: { noise: 0.5 }, fear: 0.3 };
+// Location bracelets: a guest still for grace somewhere the timetable doesn't put them pings your phone (the Night Steward's at night),
+// once until they're back where they should be. None in the first settle of a block, while everyone's on the move. A ping isn't proof
+// of what they were doing, but the bracelet's log is: anything they got away with while pinged turns up by the morning.
+const BRACELET = { grace: 3 * M, settle: 6 * M, transit: ['hall', 'corridor', 'stairs', 'landing', 'yard'] };
 const BENCH = { seats: 4 };
 
 // ── The house rules, each a habit every guest builds (0–1). ──
@@ -84,9 +91,10 @@ const STREAMS = {
 // W measured by tools/simulate.js (balanced play, 14 days × 3 seeds): a median of 64 minutes on the bench.
 // W grows with the house: more guests, longer queues (tools/simulate.js, balanced play: 67, 77 and 87 minutes at 8, 10 and 12 guests).
 const WAIT = { K: 1.75, W: 66 * M, perGuest: 5 * M, at: 8, green: 0.4, temperLo: 0.6, temperHi: 1.5 };
-// The house starts thin, 6 guests, and fills to 12 in pairs (one referred, one elective, who arrive as friends) on days 7, 11 and 15,
-// at the morning muster. Arrivals after the first cohort come in hotter (TUNING.settle.intake).
-const INTAKE = { start: 6, cap: 12, arrivals: [{ day: 7, streams: ['referred', 'elective'] }, { day: 11, streams: ['referred', 'elective'] }, { day: 15, streams: ['referred', 'elective'] }] };
+// The house starts thin, 6 guests (at least minEach from each stream, the rest at random), and fills to 12 in pairs, who arrive as
+// friends, on days 7, 11 and 15 at the morning muster; each arrival's stream is a coin toss (referred with chance referred), and so is a
+// replacement's. Arrivals after the first cohort come in hotter (TUNING.settle.intake).
+const INTAKE = { start: 6, minEach: 2, cap: 12, referred: 0.5, arrivals: [{ day: 7, n: 2 }, { day: 11, n: 2 }, { day: 15, n: 2 }] };
 
 // ── Your responses. secs: game seconds of your time; the passing smack is one real second. ──
 // A defiance marker shows for markerSecs of play; a smack up to lateSecs after it fades counts half (docs/design.md §7).
@@ -103,7 +111,7 @@ const TUNING = {
   answer: { immediate: 1.6, day: 1.0, evening: 0.65 },
 };
 
-const api = { TUNING, INTAKE, H, M, CLOCK, DAY, STEWARD, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
+const api = { TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Content = api;
 })(typeof window !== 'undefined' ? window : globalThis);

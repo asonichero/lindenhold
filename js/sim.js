@@ -2,14 +2,14 @@
 // the same in Node (tools/simulate.js, the tests) and the browser (debug.html). docs/design.md is the reasoning; js/content.js the numbers.
 //
 // What it runs: eight guests on the timetable, tempted where you aren't; you (the Warden), moved by a controller (a bot, or the debug view's
-// input); the Steward in their suite; the bench outside the two suites; and the day's turning points (lunch, 18:00, the Reckoning, lights
-// out, the night). Your corrections take as long as the engine says a fair one does (js/play.js), unless the controller plays them live and
+// input); the bench outside your suite; location bracelets that ping your phone; the Night Steward, on duty while you sleep; and the
+// day's turning points (lunch, 18:00, the Reckoning, lights out, the night). Your corrections take as long as the engine says a fair one does (js/play.js), unless the controller plays them live and
 // calls finish() itself.
 //
-//   const S = Sim.create({ seed, guests? (n, default 8) })
+//   const S = Sim.create({ seed, guests? (n, default 6), grow? (default true) })
 //   Sim.step(S, dt, ctl?) (ctl(S, api) is asked what you do, every step) · Sim.api(S) → the commands: goTo(pt) · smack(id) · here(id, {live})
-//   · report(id, 'steward'|'warden') · writeUp(id) · praise(id) · serve(id, {live}) · finish(id, result) · word(id)
-//   Sim.view(S) → what's on screen: guests with markers, queues, the clock · Sim.clock(S) → 'Day 1, 09:30' · S.log · S.days (daily metrics)
+//   · report(id) (go and wait: the bench now) · writeUp(id) (see me tonight: the bench at 19:00, after an hour's dinner) · praise(id) · serve(id, {live}) · finish(id, result) · word(id)
+//   Sim.view(S) → what's on screen: guests with markers, the queue, the phone, the clock · Sim.clock(S) → 'Day 1, 09:30' · S.log · S.days (daily metrics)
 (function (root) {
 'use strict';
 const req = (name, file) => root[name] || require(file);
@@ -18,7 +18,7 @@ const House = req('House', './house.js');
 const Guests = req('Guests', './guests.js');
 const Engine = req('Engine', './engine.js');
 const Play = req('Play', './play.js');
-const { TUNING, INTAKE, H, M, CLOCK, DAY, STEWARD, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
+const { TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, RULES } = C;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1);
 // Habit gains all go through here, at the balance's rate.
 const HB = x => x * TUNING.habit;
@@ -41,10 +41,10 @@ const EVIDENCE = { kitchen: 0.5, bounds: 0.35, skipping: 0.6, noise: 0.5, idling
 function create(o = {}) {
   const seed = o.seed == null ? 1 : o.seed, rng = Engine.Rng.create(seed);
   const S = { seed, grow: o.grow !== false, rng: rng.state, t: CLOCK.dayStart, day: 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [],
-    guests: [], player: { x: 20, y: 20, room: 'hall', path: [], busy: null, sightAt: 0 },
-    steward: { busy: null }, queues: { steward: [], warden: [] }, ledger: [], deferred: [], phase: null, intake: 0 };
+    guests: [], player: { x: 20, y: 20, room: 'hall', path: [], busy: null, sightAt: 0, asleep: false },
+    queues: { warden: [] }, ledger: [], deferred: [], phone: [], phase: null, intake: 0 };
   const r = rngOf(S);
-  S.guests = Guests.house(r, o.guests || INTAKE.start).map(g => wrap(S, g, r));
+  S.guests = Guests.house(r, o.guests || INTAKE.start, INTAKE.minEach, INTAKE.referred).map(g => wrap(S, g, r));
   S.rng = r.state;
   S.cur = newDay(S);
   return S;
@@ -54,11 +54,11 @@ function wrap(S, g, r) {
   const home = r.chance(0.5) ? 'dormA' : 'dormB';
   return Object.assign(g, { home, duty: r.pick(House.DUTY_ROOMS), x: 0, y: 0, room: null, path: [], state: 'routine', goal: null,
     breach: null, owed: [], report: null, wait: null, risk: 0.5, certainty: 0.5, sawYouAt: -1e9, sawYou: null, defiantUntil: -1, defiantFade: -1,
-    smacked: {}, today: {}, present: true, arrived: S.day, lateFor: null, unseen: [] }, House.spot(home, r));
+    smacked: {}, today: {}, present: true, arrived: S.day, lateFor: null, unseen: [], away: null }, House.spot(home, r));
 }
 function newDay(S) {
-  return { day: S.day, breaches: { minor: 0, moderate: 0, serious: 0 }, caught: 0, smacks: 0, unwarranted: 0, here: 0, sentSteward: 0, sentWarden: 0,
-    writeUps: 0, noReport: 0, slipped: 0, stewardServed: 0, wardenServedDay: 0, deferredAt18: 0, reckoningQueue: 0, reckoningServed: 0,
+  return { day: S.day, breaches: { minor: 0, moderate: 0, serious: 0 }, caught: 0, smacks: 0, unwarranted: 0, here: 0, sentWarden: 0,
+    writeUps: 0, noReport: 0, slipped: 0, pings: 0, pingsAnswered: 0, nightCaught: 0, wardenServedDay: 0, deferredAt18: 0, reckoningQueue: 0, reckoningServed: 0,
     undisciplined: 0, waits: [], reds: 0, words: 0, fair: 0, under: 0, over: 0, praise: 0, confessions: 0, evidence: 0 };
 }
 const log = (S, kind, text, x) => { S.log.push(Object.assign({ t: S.t, day: S.day, kind, text }, x || {})); if (S.log.length > 2000) S.log.splice(0, 500); };
@@ -93,6 +93,7 @@ const arrived = e => !e.path.length;
 // ── Fear: how likely a guest thinks they are to be caught, here and now. ──
 function riskFor(S, g) {
   const P = S.player;
+  if (P.asleep) return Math.max(NIGHT.fear, c01(g.certainty * NIGHT.fear * 1.5));
   if (House.sees(g, P)) return TRAITS[g.trait].sneaky ? 0.99 : 0.93;
   const since = (S.t - g.sawYouAt) / M;               // game minutes since they last saw you
   const near = g.sawYou && House.rooms(g.room, g.sawYou.room);
@@ -155,6 +156,7 @@ function markers(S, g) {
   if (g.wait && g.state === 'waiting') out.push('wait:' + waitBand(S, g));
   if (g.owed.length && g.state !== 'waiting' && g.state !== 'reporting') out.push('owed');
   if (g.lateFor) out.push('late');
+  if (g.away && g.away.pinged) out.push('away');
   const sum = Object.values(urges(S, g, b)).reduce((a, x) => a + x, 0);
   if (!out.length) out.push(g.stats.guilt > 0.75 && g.owed.length ? 'contrite' : sum > 0.012 ? 'mischievous' : sum > 0.005 ? 'restless' : 'calm');
   return out.filter(Boolean);
@@ -171,8 +173,7 @@ function judge(S, g, o, reached, x = {}) {
   if (x.word) q = 'word';
   const recv = x.wait === 'amber' ? 1.3 : x.wait === 'red' ? 0.6 : 1;
   const now = x.immediate ? TUNING.answer.immediate : x.evening ? TUNING.answer.evening : TUNING.answer.day;
-  const care = x.by === 'steward' ? 0.6 : 1;
-  if (q === 'fair') { hab[rule] = c01(hab[rule] + HB(0.07) * recv * now); g.stats.defiance = c01(g.stats.defiance - 0.04 * recv); g.stats.trust = c01(g.stats.trust + 0.03 * care * (1 - g.stats.trust)); g.stats.resentment = c01(g.stats.resentment - 0.02); S.cur.fair++; }
+  if (q === 'fair') { hab[rule] = c01(hab[rule] + HB(0.07) * recv * now); g.stats.defiance = c01(g.stats.defiance - 0.04 * recv); g.stats.trust = c01(g.stats.trust + 0.03 * (1 - g.stats.trust)); g.stats.resentment = c01(g.stats.resentment - 0.02); S.cur.fair++; }
   else if (q === 'under') { hab[rule] = c01(hab[rule] + HB(0.02) * recv * now); g.stats.defiance = c01(g.stats.defiance + 0.02); g.certainty = c01(g.certainty - 0.04); S.cur.under++; }
   else if (q === 'over') { hab[rule] = c01(hab[rule] + HB(0.03) * now); g.stats.resentment = c01(g.stats.resentment + 0.06 * Math.abs(d)); g.stats.trust = c01(g.stats.trust - 0.04 * Math.abs(d)); S.cur.over++; }
   else { g.stats.trust = c01(g.stats.trust - 0.01); S.cur.words++; log(S, 'word', `${g.name} said their word. It stopped at once; it's never held against them.`, { id: g.id }); }
@@ -194,10 +195,10 @@ function api(S) {
   const r = () => rngOf(S), save = rr => { S.rng = rr.state; };
   const P = S.player;
   const A = {
-    goTo(pt) { if (P.busy) return false; P.path = House.route(P, pt); return true; },
+    goTo(pt) { if (P.busy || P.asleep) return false; P.path = House.route(P, pt); return true; },
     // A passing smack: warranted if a marker's up (or just faded), or a minor breach is going on. One real second, no stop.
     smack(id) {
-      const g = byId(S, id); if (!g || P.busy || !g.present || Math.hypot(g.x - P.x, g.y - P.y) > 2.5) return false;
+      const g = byId(S, id); if (!g || P.busy || P.asleep || !g.present || Math.hypot(g.x - P.x, g.y - P.y) > 2.5) return false;
       const rr = r(); S.cur.smacks++;
       const live = S.t < g.defiantUntil, fade = !live && S.t < g.defiantFade, br = g.breach && !g.breach.hidden && S.t <= g.breach.until ? g.breach : null;
       let w = live || (br && BREACHES[br.key].tier === 'minor') ? 1 : fade ? PASSING.lateFactor : 0;
@@ -232,42 +233,46 @@ function api(S) {
     },
     // A correction where you are: witnessed, if their Accord allows it; else walked to your suite. live: the controller plays it and calls finish().
     here(id, o = {}) {
-      const g = byId(S, id); if (!g || P.busy || !g.present) return false;
+      const g = byId(S, id); if (!g || P.busy || P.asleep || !g.present) return false;
       const rr = r(); const c = caseOf(g); if (!c) return false;
       const witnessed = g.accord.witnessed;
       if (!witnessed) { P.path = House.route(P, { x: 35, y: 5.5, room: 'wardenSuite' }); g.path = House.route(g, { x: 34, y: 5.5, room: 'wardenSuite' }); }
       begin(S, g, c, 'warden', { immediate: true, witnessed, live: o.live, walk: !witnessed }, rr);
       S.cur.here++; save(rr); return true;
     },
-    report(id, to) {
-      const g = byId(S, id); if (!g || P.busy || !g.present || !g.owed.length || g.state === 'waiting' || g.state === 'reporting') return false;
-      if (to === 'steward' && !g.accord.steward) return false;
-      const rr = r(), t = tod(S);
-      if (to === 'steward' && (t >= STEWARD.to)) to = 'warden';
+    // Go and wait: to your bench at once. (Between 18:00 and 19:00 that's dinner first, so it's see me tonight.)
+    report(id) {
+      const g = byId(S, id); if (!g || P.busy || P.asleep || !g.present || !g.owed.length || g.state === 'waiting' || g.state === 'reporting') return false;
+      if (tod(S) >= 18 * H && tod(S) < 19 * H) return A.writeUp(id);
+      const rr = r(), to = 'warden';
       const go = c01(0.55 + 0.4 * g.stats.trust - 0.45 * g.stats.defiance + 0.3 * g.certainty - 0.3 * g.stats.resentment);
       g.report = { to, sentAt: S.t, deadline: S.t + 8 * M + House.dist(g, House.route(g, { x: 30, y: 1.5, room: 'corridor' })) / WALK, goes: rr.chance(Math.max(0.15, go)) };
       g.state = 'reporting'; g.breach = null;
       if (g.report.goes) walkTo(g, { x: 30, y: 1.5, room: 'corridor' }); else resume(S, g, rr);
-      S.cur[to === 'steward' ? 'sentSteward' : 'sentWarden']++;
-      log(S, 'report', `${g.name} sent to report to ${to === 'steward' ? 'the Steward' : 'you'}.`, { id });
+      S.cur.sentWarden++;
+      log(S, 'report', `${g.name} sent to report to you.`, { id });
       save(rr); return true;
     },
+    // See me tonight: to the bench at 19:00, whenever they were told, after an hour's dinner, to wait for the Reckoning. (From 19:00 on, tonight is now.)
     writeUp(id) {
-      const g = byId(S, id); if (!g || !g.owed.length) return false;
-      if (!S.ledger.includes(id)) S.ledger.push(id);
-      g.breach = null; S.cur.writeUps++; log(S, 'ledger', `${g.name} is in the ledger for the Reckoning.`, { id });
+      const g = byId(S, id); if (!g || !g.owed.length || P.asleep || g.state === 'waiting' || g.state === 'reporting') return false;
+      if (tod(S) >= 19 * H) return A.report(id);
+      if (S.ledger.includes(id)) return false;
+      S.ledger.push(id);
+      g.breach = null; S.cur.writeUps++; log(S, 'ledger', `${g.name}: see me tonight (the bench at 19:00).`, { id });
       const rr = r(); resume(S, g, rr); save(rr); return true;
     },
     praise(id) {
-      const g = byId(S, id); if (!g || P.busy || !g.present || g.breach || Math.hypot(g.x - P.x, g.y - P.y) > 4) return false;
+      const g = byId(S, id); if (!g || P.busy || P.asleep || !g.present || g.breach || Math.hypot(g.x - P.x, g.y - P.y) > 4) return false;
       if ((g.praisedAt || -1e9) > S.t - 60 * M) return false;
       g.praisedAt = S.t; g.stats.trust = c01(g.stats.trust + 0.02 * (1 - g.stats.trust));
       const b = block(S), rule = b.kind === 'work' ? 'diligent' : b.kind === 'muster' || b.kind === 'meal' ? 'punctual' : 'manners';
       g.habits[rule] = c01(g.habits[rule] + HB(0.015)); S.cur.praise++; return true;
     },
-    // In your suite: see someone from your queue now.
+    // In your suite: see someone from your queue now. Not over dinner (18:00–20:00): you eat too, and the evening bench waits for the Reckoning.
     serve(id, o = {}) {
-      const g = byId(S, id); if (!g || P.busy || g.state !== 'waiting' || g.wait.queue !== 'warden' || P.room !== 'wardenSuite' && P.room !== 'corridor') return false;
+      if (tod(S) >= 18 * H && tod(S) < 20 * H) return false;
+      const g = byId(S, id); if (!g || P.busy || P.asleep || g.state !== 'waiting' || g.wait.queue !== 'warden' || P.room !== 'wardenSuite' && P.room !== 'corridor') return false;
       const c = caseOf(g); if (!c) { dropFromQueue(S, g); return false; }
       const rr = r(); begin(S, g, c, 'warden', { wait: waitBand(S, g), live: o.live, waited: S.t - g.wait.since, evening: tod(S) >= 20 * H }, rr); save(rr); return true;
     },
@@ -282,35 +287,32 @@ function cheek(S, g, r, key = 'cheek') {
 }
 function resume(S, g, r) { g.state = 'routine'; g.goal = null; g.path = []; g.ledBy = null; }
 // (off the bench: someone left waiting with nothing to answer for goes back to their day)
-function dropFromQueue(S, g) { for (const q of ['steward', 'warden']) S.queues[q] = S.queues[q].filter(x => x !== g.id); g.wait = null; if (g.state === 'waiting') { g.state = 'routine'; g.goal = null; g.path = []; } }
+function dropFromQueue(S, g) { S.queues.warden = S.queues.warden.filter(x => x !== g.id); g.wait = null; if (g.state === 'waiting') { g.state = 'routine'; g.goal = null; g.path = []; } }
 
-// A correction begins: the Warden's (P.busy) or the Steward's (S.steward.busy). Its length comes from the engine, unless it's played live.
+// A correction begins (P.busy). Its length comes from the engine, unless it's played live.
 function begin(S, g, c, by, x, r) {
   const dur = x.live ? null : correctionSecs(g, c.band, r, by);
   const walk = x.walk ? House.dist(S.player, S.player.path) / PLAYER_WALK : 0;
   const job = { id: g.id, c, by, x, start: S.t, until: dur == null ? null : S.t + walk + dur.secs, plan: dur };
-  if (by === 'warden') { S.player.busy = job; } else S.steward.busy = job;
+  S.player.busy = job;
   if (g.wait) { S.cur.waits.push((S.t - g.wait.since) / M); if (waitBand(S, g) === 'red') S.cur.reds++; }
   dropFromQueue(S, g); S.ledger = S.ledger.filter(id => id !== g.id);
   g.state = 'correcting'; g.breach = null; g.report = null;
   if (x.immediate && x.witnessed) onlookers(S, g, r);
-  log(S, 'correct', `${by === 'warden' ? 'You' : 'The Steward'} ${x.immediate ? 'deal with' : 'see'} ${g.name}: ${BREACHES[c.key].label.toLowerCase()} (${Engine.BANDS[c.band].label}).`, { id: g.id });
+  log(S, 'correct', `You ${x.immediate ? 'deal with' : 'see'} ${g.name}: ${BREACHES[c.key].label.toLowerCase()} (${Engine.BANDS[c.band].label}).`, { id: g.id });
 }
-// How long, in game seconds, and where it ends: the hearing, the correction (the engine, at the clock's rate), and the aftercare. The
-// Steward is slower, hears less (a lie gets past them more often) and misjudges the band more.
+// How long, in game seconds, and where it ends: the hearing, the correction (the engine, at the clock's rate), and the aftercare.
 function correctionSecs(g, band, r, by) {
   let aim = band, need = band;
   const lies = r.chance((1 - g.habits.honest) * (1 - g.stats.guilt) * g.stats.defiance);
-  if (lies && !r.chance(by === 'warden' ? 0.8 : 0.45)) aim = Math.max(0, band - 1);
+  if (lies && !r.chance(0.8)) aim = Math.max(0, band - 1);
   else if (lies) { aim = Math.min(4, band + 1); need = aim; }   // a lie caught is a lie answered for
-  if (by === 'steward' && r.chance(STEWARD.misjudge)) aim = clamp(aim + (r.chance(0.5) ? 1 : -1), 0, 4);
   const p = Play.play(g, aim, r);
-  const slow = by === 'steward' ? STEWARD.slower[0] + r.next() * (STEWARD.slower[1] - STEWARD.slower[0]) : 1;
-  const secs = (p.secs * R + HEARING[aim] + AFTERCARE[aim]) * slow;
+  const secs = p.secs * R + HEARING[aim] + AFTERCARE[aim];
   return { secs, reached: p.word ? aim : p.band, word: p.word, aim, need, lied: lies };
 }
 function end(S, g, res) {
-  const P = S.player, job = P.busy && P.busy.id === g.id ? P.busy : S.steward.busy && S.steward.busy.id === g.id ? S.steward.busy : null;
+  const P = S.player, job = P.busy && P.busy.id === g.id ? P.busy : null;
   if (!job) return;
   // (played live and cut off before it ended, at lights out: as far as it got, which the scene alone knows, so counted as nothing reached)
   const reached = res && res.peak != null ? Engine.bandOf(res.peak) : job.plan ? job.plan.reached : 0;
@@ -320,7 +322,7 @@ function end(S, g, res) {
   const worst = judge(S, g, Object.assign({}, main, { band: job.plan && job.plan.need != null ? job.plan.need : job.c.band }), reached, Object.assign({}, job.x, { by: job.by, word }));
   for (const o of job.c.all) if (o !== main && worst === 'fair') { const rl = BREACHES[o.key].rule; g.habits[rl] = c01(g.habits[rl] + HB(0.03)); }
   g.owed = g.owed.filter(o => !job.c.all.includes(o));
-  if (job.by === 'warden') { P.busy = null; if (!job.x.immediate) S.cur[tod(S) >= 20 * H ? 'reckoningServed' : 'wardenServedDay']++; } else { S.steward.busy = null; S.cur.stewardServed++; }
+  P.busy = null; if (!job.x.immediate) S.cur[tod(S) >= 20 * H ? 'reckoningServed' : 'wardenServedDay']++;
   g.state = 'routine'; g.path = []; g.goal = null;
   log(S, 'answered', `${g.name}: ${worst === 'fair' ? 'a fair answer' : worst === 'under' ? 'let off lightly' : worst === 'over' ? 'too hard' : 'their word'}.`, { id: g.id, q: worst });
 }
@@ -346,6 +348,7 @@ function step(S, dt, ctl) {
   if (crossed(12 * H + 30 * M)) lunch(S, r, true);
   if (crossed(13 * H + 30 * M)) lunch(S, r, false);
   if (crossed(18 * H)) defer(S, r);
+  if (crossed(19 * H)) eveningBench(S, r);
   if (crossed(20 * H)) reckoning(S, r);
   if (crossed(22 * H)) lightsOut(S, r);
   if (before > now) { /* midnight */ }
@@ -359,11 +362,13 @@ function step(S, dt, ctl) {
   // You see breaches.
   for (const g of S.guests) if (g.present && g.breach && !g.breach.hidden && !g.breach.seen && House.sees(P, g) && S.t <= Math.max(g.breach.until, g.breach.t + 2 * M)) {
     g.breach.seen = true; owe(S, g, g.breach, 'act'); S.cur.caught++; g.certainty = c01(g.certainty + 0.03);
+    if (g.away && g.away.pinged) S.cur.pingsAnswered++;
     log(S, 'caught', `You catch ${g.name}: ${BREACHES[g.breach.key].label.toLowerCase()}.`, { id: g.id });
   }
   // The suites.
   if (P.busy && P.busy.until != null && S.t >= P.busy.until) end(S, byId(S, P.busy.id), null);
-  stewardStep(S, r);
+  // The bracelets.
+  for (const g of S.guests) if (g.present) bracelet(S, g, b, r);
   S.rng = r.state;
   if (ctl) ctl(S, api(S));
 }
@@ -393,7 +398,12 @@ function guestStep(S, g, b, dt, r, changed) {
   if (!g.breach && b.kind !== 'muster') {
     const fear = riskFor(S, g); g.risk = fear;
     for (const [k, u] of Object.entries(urges(S, g, b))) {
-      if (r.chance(u * (1 - fear) * dt / M)) { const br = startBreach(S, g, k, r); if (br.hidden) g.unseen.push(br); break; }
+      if (r.chance(u * (1 - fear) * dt / M)) {
+        const br = startBreach(S, g, k, r);
+        if (P_asleep(S) && NIGHT.hears[k] && r.chance(NIGHT.hears[k])) nightFinds(S, g, br, 'heard');
+        else if (br.hidden) g.unseen.push(br);
+        break;
+      }
     }
   }
   // Cheek, near you.
@@ -449,14 +459,49 @@ function waiting(S, g, r) {
     }
   }
 }
-function stewardStep(S, r) {
-  const St = S.steward, t = tod(S);
-  if (St.busy && S.t >= St.busy.until) end(S, byId(S, St.busy.id), null);
-  if (St.busy || t < STEWARD.from || t >= STEWARD.to || (t >= 12 * H + 30 * M && t < 13 * H + 30 * M)) return;
-  const next = S.queues.steward.map(id => byId(S, id)).find(g => g && g.state === 'waiting' && g.room === 'corridor' && !g.path.length);
-  if (!next) return;
-  const c = caseOf(next); if (!c) { dropFromQueue(S, next); return; }
-  begin(S, next, c, 'steward', { wait: waitBand(S, next), waited: S.t - next.wait.since }, r);
+// ── The bracelets and the Night Steward ──
+const P_asleep = S => S.player.asleep;
+// Where the timetable lets a guest be now (null: anywhere but the kitchen and the woods).
+function allowed(S, g, b) {
+  if (b.kind === 'muster') return ['hall'];
+  if (b.kind === 'meal') return ['refectory'];
+  if (b.kind === 'work') return [g.duty];
+  if (b.kind === 'quiet') return ['library', g.home];
+  if (b.kind === 'night') return [g.home];
+  return null;
+}
+function outOfPlace(S, g, b) {
+  if (g.state !== 'routine') return false;
+  const ok = allowed(S, g, b);
+  if (ok ? ok.includes(g.room) : g.room !== 'kitchen' && g.room !== 'woods') return false;
+  if (g.path.length && BRACELET.transit.includes(g.room)) return false;   // passing through
+  return true;
+}
+function bracelet(S, g, b, r) {
+  const t = tod(S) < 7 * H ? tod(S) + 24 * H : tod(S);
+  if (t - b.from < BRACELET.settle || !outOfPlace(S, g, b)) { if (g.away && !outOfPlace(S, g, b)) g.away = null; return; }
+  if (!g.away) g.away = { since: S.t, pinged: false };
+  if (g.away.pinged || S.t - g.away.since < BRACELET.grace) return;
+  g.away.pinged = true; S.cur.pings++;
+  // The bracelet's log: whatever they're up to while away is on record.
+  if (g.breach) g.breach.pinged = true;
+  for (const br of g.unseen) if (br.t >= g.away.since - 30 * M) br.pinged = true;
+  const where = House.room(g.room).label;
+  if (P_asleep(S)) {
+    const br = g.breach || g.unseen[g.unseen.length - 1];
+    log(S, 'ping', `Night Steward: ${g.name}'s bracelet in ${where}.`, { id: g.id });
+    if (br && br.t >= g.away.since - 30 * M) nightFinds(S, g, br, 'found');
+    return;
+  }
+  S.phone.push({ t: S.t, id: g.id, name: g.name, room: g.room, where, x: g.x, y: g.y });
+  if (S.phone.length > 50) S.phone.splice(0, 10);
+  log(S, 'ping', `Your phone: ${g.name} is in ${where}.`, { id: g.id });
+}
+// The Night Steward notes it for you to answer in the morning.
+function nightFinds(S, g, br, how) {
+  br.seen = true; owe(S, g, br, 'night'); g.unseen = g.unseen.filter(x => x !== br); S.cur.nightCaught++;
+  if (g.breach === br) { g.breach = null; walkTo(g, House.spot(g.home, rngOf(S))); }
+  log(S, 'night', `The Night Steward ${how === 'heard' ? 'heard' : 'found'} ${g.name}: ${BREACHES[br.key].label.toLowerCase()}. In the book for the morning.`, { id: g.id });
 }
 
 // ── The day's turning points ──
@@ -467,23 +512,29 @@ function lunch(S, r, start) {
     else if (!start && g.state === 'eating') { const q = g.held; g.state = 'reporting'; g.report = g.report || { to: q, sentAt: g.wait ? g.wait.order : S.t }; g.report.goes = true; g.report.deadline = S.t + 30 * M; g.wait = null; walkTo(g, { x: 30, y: 1.5, room: 'corridor' }); }
   }
 }
-// 18:00: everyone waiting, in either queue (or on their way), is deferred to 20:00 with their wait reset. The Steward's go in after yours,
-// by when they were sent.
+// 18:00: everyone waiting (or on their way) is deferred: an hour's dinner, then the bench again from 19:00, their wait started afresh.
 function defer(S, r) {
-  const ids = [...S.queues.warden, ...S.queues.steward];
+  const ids = [...S.queues.warden];
   for (const g of S.guests) if (g.present && g.state === 'reporting' && g.report && g.report.goes && !ids.includes(g.id)) ids.push(g.id);
   S.deferred = ids.map(id => byId(S, id)).filter(g => g && g.owed.length);
   S.cur.deferredAt18 = S.deferred.length;
   for (const g of S.deferred) { g.state = 'dinner'; g.wait = null; g.report = null; walkTo(g, House.spot('refectory', r)); }
-  S.queues.steward = []; S.queues.warden = [];
-  if (S.deferred.length) log(S, 'defer', `${S.deferred.length} deferred to the Reckoning.`);
+  S.queues.warden = [];
+  if (S.deferred.length) log(S, 'defer', `${S.deferred.length} deferred: dinner, then the bench from 19:00.`);
 }
-function reckoning(S, r) {
+const callIn = (S, g, mins) => { g.state = 'reporting'; g.report = { to: 'warden', sentAt: S.t, deadline: S.t + mins * M, goes: true }; walkTo(g, { x: 30, y: 1.5, room: 'corridor' }); };
+// 19:00: those owed a correction get only an hour for dinner. The deferred and the wait-laters go to the bench, to wait until the Reckoning.
+function eveningBench(S, r) {
   const q = S.deferred.slice();
   for (const id of S.ledger) { const g = byId(S, id); if (g && g.present && g.owed.length && !q.includes(g)) q.push(g); }
-  for (const g of S.guests) if (g.present && g.owed.length && !q.includes(g) && g.state !== 'correcting') q.push(g);   // anyone else owing: called in
-  for (const g of q) { g.state = 'reporting'; g.report = { to: 'warden', sentAt: S.t, deadline: S.t + 15 * M, goes: true }; walkTo(g, { x: 30, y: 1.5, room: 'corridor' }); }
+  for (const g of q) callIn(S, g, 15);
   S.deferred = []; S.ledger = [];
+  if (q.length) log(S, 'evening', `19:00: ${q.length} to the bench to wait for the Reckoning.`);
+}
+// 20:00: the Reckoning. Anyone else still owing is called in, at the back.
+function reckoning(S, r) {
+  for (const g of S.guests) if (g.present && g.owed.length && !['waiting', 'reporting', 'correcting'].includes(g.state)) callIn(S, g, 15);
+  const q = S.guests.filter(g => g.present && (g.state === 'waiting' || g.state === 'reporting'));
   S.cur.reckoningQueue = q.length;
   log(S, 'reckoning', `The Reckoning: ${q.length} to see.`);
 }
@@ -503,16 +554,19 @@ function lightsOut(S, r) {
     if (g.wait || g.state === 'reporting' || g.state === 'waiting') dropFromQueue(S, g);
     g.state = 'routine'; g.report = null; g.breach = null; g.goal = null;
   }
-  S.queues.steward = []; S.queues.warden = []; S.ledger = []; S.deferred = [];
-  P.path = House.route(P, { x: 33, y: 20, room: 'study' });
+  S.queues.warden = []; S.ledger = []; S.deferred = [];
+  // You go to bed; the Night Steward comes on.
+  P.busy = null; P.path = []; P.x = 33; P.y = 20; P.room = 'study'; P.asleep = true;
+  for (const g of S.guests) g.away = null;
 }
 // 07:00: last night found out, the day's figures kept, departures, and the morning muster.
 function morning(S, r) {
+  S.player.asleep = false;
   // Night breaches, found as evidence (or owned up to).
   for (const g of S.guests) {
     if (!g.present) continue;
     // What they got away with yesterday may turn up: crumbs, muddy boots, a duty not done, a creak on the stairs.
-    for (const br of g.unseen) if (r.chance(EVIDENCE[br.key] || 0)) owe(S, g, br, 'evidence');
+    for (const br of g.unseen) if (br.pinged ? true : r.chance(EVIDENCE[br.key] || 0)) owe(S, g, br, br.pinged ? 'bracelet' : 'evidence');
     g.unseen = [];
     if (r.chance(0.5 * (1 - g.habits.tidy) * (TRAITS[g.trait].tempt.untidy || 1))) { const br = commit(S, g, 'untidy', r); owe(S, g, br, 'evidence'); g.breach = null; }
     g.fatigue = 0; g.stats.fatigue = c01(g.stats.fatigue * 0.3 + 0.05);
@@ -545,13 +599,14 @@ function endDay(S, r) {
   }
   // New arrivals take the empty beds.
   for (const g of S.guests.filter(g => !g.present)) {
-    const i = S.guests.indexOf(g), n = arrive(S, r, g.stream);
+    const i = S.guests.indexOf(g), n = arrive(S, r, r.chance(INTAKE.referred) ? 'referred' : 'elective');
     S.guests[i] = n;
   }
-  // The house grows (INTAKE): the next morning's arrivals, in pairs who come as friends.
+  // The house grows (INTAKE): the next morning's arrivals, in pairs who come as friends, each stream a coin toss.
   if (S.grow) for (const a of INTAKE.arrivals) if (a.day === S.day + 1) {
     const pair = [];
-    for (const st of a.streams) {
+    for (let k = 0; k < a.n; k++) {
+      const st = r.chance(INTAKE.referred) ? 'referred' : 'elective';
       if (S.guests.filter(g => g.present).length >= INTAKE.cap) break;
       const n = arrive(S, r, st); S.guests.push(n); pair.push(n);
       log(S, 'arrived', `${n.name} arrives: ${n.stream}, ${TRAITS[n.trait].label.toLowerCase()}.`, { id: n.id });
@@ -577,17 +632,17 @@ function arrive(S, r, stream) {
 function view(S) {
   return {
     clock: clock(S), block: block(S).label, t: S.t,
-    player: { x: S.player.x, y: S.player.y, room: S.player.room, busy: S.player.busy ? S.player.busy.id : null },
-    steward: S.steward.busy ? S.steward.busy.id : null,
+    player: { x: S.player.x, y: S.player.y, room: S.player.room, busy: S.player.busy ? S.player.busy.id : null, asleep: S.player.asleep },
+    phone: S.phone.slice(-8).reverse().map(p => Object.assign({}, p, { mins: (S.t - p.t) / M, still: !!(byId(S, p.id) && byId(S, p.id).away && byId(S, p.id).away.pinged) })),
     guests: S.guests.filter(g => g.present).map(g => ({ id: g.id, name: g.name, x: g.x, y: g.y, room: g.room, state: g.state, markers: markers(S, g),
       wait: g.wait && g.state === 'waiting' ? { queue: g.wait.queue, mins: (S.t - g.wait.since) / M, of: patience(g, S) / M, band: waitBand(S, g) } : null,
       report: g.report && g.state === 'reporting' ? { to: g.report.to, left: (g.report.deadline - S.t) / M } : null,
       owed: g.owed.map(o => ({ key: o.key, band: o.band })), breach: g.breach && !g.breach.hidden ? g.breach.key : null })),
-    queues: { steward: S.queues.steward.slice(), warden: S.queues.warden.slice() }, ledger: S.ledger.slice(), today: S.cur,
+    queues: { warden: S.queues.warden.slice() }, ledger: S.ledger.slice(), today: S.cur,
   };
 }
 
-const api_ = { setTempt, medianWait, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
+const api_ = { setTempt, medianWait, allowed, outOfPlace, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
 if (typeof module !== 'undefined' && module.exports) module.exports = api_;
 root.Sim = api_;
 })(typeof window !== 'undefined' ? window : globalThis);

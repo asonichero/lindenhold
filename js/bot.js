@@ -2,7 +2,7 @@
 // playing; comparing them is how the balance is tuned (docs/design.md §10: smacking too much, sending too many away, too many scenes).
 //
 //   Bot.make(policy, { order? }) → ctl(S, A), for Sim.step · Bot.POLICIES
-//   policy: balanced · sender (sends everything to report) · dealer (deals with everything where it happens) · smacker (smacks anything in
+//   policy: balanced · sender (sends everything to your bench) · dealer (deals with everything where it happens) · smacker (smacks anything in
 //   reach, fair or not) · lax (writes it up for the evening and no more)
 //   order (who's seen first at the Reckoning): amber (whoever's nearest the end of their best moment, then the reds) · fifo · defiant (the
 //   least patient first)
@@ -13,7 +13,7 @@ const C = req('Content', './content.js');
 const House = req('House', './house.js');
 const Sim = req('Sim', './sim.js');
 const Engine = req('Engine', './engine.js');
-const { H, M, BREACHES, STEWARD } = C;
+const { H, M, BREACHES } = C;
 const POLICIES = ['balanced', 'sender', 'dealer', 'smacker', 'lax'];
 
 // Where to look, by the kind of block: the duty rooms and the hiding places by day, the kitchen and the edge of the woods in free time.
@@ -25,10 +25,10 @@ const DWELL = 90;   // game seconds in a room before moving on
 
 function make(policy = 'balanced', o = {}) {
   const order = o.order || 'amber';
-  const st = { dwellUntil: 0, chase: null, smackedAt: {} };
+  const st = { dwellUntil: 0, chase: null, smackedAt: {}, pingSeen: 0 };
   return function ctl(S, A) {
     const P = S.player, t = Sim.block(S), tod = S.t % (24 * H), rng = Engine.Rng.create((S.t * 7919 + S.seed) >>> 0);
-    if (P.busy) return;
+    if (P.busy || P.asleep) return;
     const reck = tod >= 20 * H && tod < 22 * H;
     // The Reckoning: in your suite, seeing the queue in your order.
     if (reck) {
@@ -71,22 +71,19 @@ function make(policy = 'balanced', o = {}) {
       if (g.state === 'reporting') continue;
       const band = owed.band;
       if (policy === 'dealer') { if (A.here(g.id)) return; continue; }
-      const stewardOpen = g.accord.steward && tod < STEWARD.to - 20 * M;
-      if (policy === 'sender') { A.report(g.id, stewardOpen ? 'steward' : 'warden'); continue; }
-      // Balanced: small things settled there and then; middling ones there if it's allowed to be seen and the house is quiet enough,
-      // else sent; serious ones there.
-      if (band <= 1) { if (A.here(g.id)) return; continue; }
-      const busyQ = S.queues.steward.length;
-      if (band >= 3 || (g.accord.witnessed && (busyQ >= 3 || !stewardOpen))) { if (A.here(g.id)) return; continue; }
-      A.report(g.id, stewardOpen ? 'steward' : 'warden');
+      if (policy === 'sender') { if (!S.ledger.includes(g.id)) A.report(g.id); continue; }
+      // Balanced: small and serious things settled there and then; middling ones there if it's allowed to be seen and the bench is
+      // already full, else sent to the bench.
+      if (band <= 1 || band >= 3) { if (A.here(g.id)) return; continue; }
+      if (g.accord.witnessed && S.queues.warden.length >= 3) { if (A.here(g.id)) return; continue; }
+      if (!S.ledger.includes(g.id)) A.report(g.id);
     }
     // Things found out (evidence, a confession): sent to report, or written up for the evening.
     for (const g of S.guests) {
       if (!g.present || !g.owed.length || g.state !== 'routine' || S.ledger.includes(g.id)) continue;
       if (g.owed.every(e => e.how === 'act')) continue;
       if (policy === 'lax' || policy === 'smacker' || policy === 'dealer') { A.writeUp(g.id); continue; }
-      const stewardOpen = g.accord.steward && tod < STEWARD.to - 20 * M;
-      if (policy === 'sender' || stewardOpen) A.report(g.id, stewardOpen ? 'steward' : 'warden'); else A.writeUp(g.id);
+      if (tod < 17 * H + 30 * M) A.report(g.id); else A.writeUp(g.id);
     }
     // Your own queue by day: step in when someone's at their best moment and you're near.
     if (policy !== 'lax' && S.queues.warden.length && tod < 18 * H) {
@@ -96,6 +93,11 @@ function make(policy = 'balanced', o = {}) {
         if (P.room === 'wardenSuite' || P.room === 'corridor') { A.serve(ripe.id); return; }
         if (!P.path.length || P.path[P.path.length - 1].room !== 'wardenSuite') { A.goTo({ x: 35, y: 5.5, room: 'wardenSuite' }); return; }
       }
+    }
+    // The phone: go and see who's not where they should be (not the lax: they let the log speak for them in the morning).
+    if (policy !== 'lax') {
+      const ping = S.phone.filter(p => p.t > st.pingSeen && S.t - p.t < 15 * M).find(p => { const g = Sim.byId(S, p.id); return g && g.present && g.away && g.away.pinged; });
+      if (ping) { const g = Sim.byId(S, ping.id); st.pingSeen = ping.t; A.goTo({ x: g.x, y: g.y, room: g.room }); st.dwellUntil = S.t + DWELL + 300; return; }
     }
     // Walk the beat.
     if (!P.path.length && S.t >= st.dwellUntil) {

@@ -1,6 +1,6 @@
 # The headless sim: what it runs, and what it found
 
-The sim is the game without its 3D: the house as a plan, the guests on the timetable, the Steward, the bench, the
+The sim is the game without its 3D: the house as a plan, the guests on the timetable, location bracelets, the Night Steward, the bench, the
 two queues and the Reckoning, stepped in game seconds. It runs the same in Node (the tools and the tests) and in the
 browser (`debug.html`). The design it follows is [`design.md`](design.md).
 
@@ -38,7 +38,7 @@ there first), and `?adult` (skips the 18+ notice). `node tools/shot.js "<page>" 
 | `js/engine.js` | Subbi's correction engine (`vendor/subbi/`) set to Birchwood's fairness scale: too harsh at 1.5 |
 | `js/play.js` | A correction played headless by a typical player: used to time the bands and for every correction nobody plays live |
 | `js/house.js` | The plan: rooms, doors, routes, who can see whom, the bench |
-| `js/sim.js` | The simulation: temptation, breaches, catching, markers, your commands, the Steward, the bench, lunch, 18:00, the Reckoning, lights out, evidence and confession by morning, leaving and moving on |
+| `js/sim.js` | The simulation: temptation, breaches, catching, markers, your commands, the bracelets, the Night Steward, the bench, lunch, 18:00, 19:00, the Reckoning, lights out, evidence and confession by morning, leaving and moving on |
 | `js/bot.js` | A Warden played by a bot: balanced, sender, dealer, smacker, lax |
 | `debug.html`, `js/ui/debug.js` | The top-down view, with Subbi's room sprites and, for your own corrections, Subbi's correction scene |
 
@@ -187,3 +187,44 @@ Standing):
 - Two other versions were tried: pairs on days 6, 10 and 14, at k = 3 / 1 and at k = 5 / 1.5. Both peak in week 2
   instead. Arriving a day later is what moves the peak to week 3.
 - **After week 3 the house settles quickly** under balanced play: Standing goes from 48 to 63 in a week.
+
+## Round 5: no day Steward; bracelets and a Night Steward; go and wait, or see me tonight
+
+- **Random streams.** The starting 6 always have at least 2 of each stream; the rest, each arriving pair and each
+  replacement are coin tosses.
+- **No day Steward.** Every correction is yours. Three ways to answer something owed: **correct here**, **go and
+  wait** (your bench, now), or **see me tonight** (the bench at 19:00, whenever they were told).
+- **The evening.** At 18:00 anyone still waiting is deferred. Those owed a correction get one hour of dinner, then
+  the deferred and everyone told "see me tonight" go to the bench at 19:00 and wait. Nobody is seen until the
+  Reckoning at 20:00, so they come in having waited an hour, close to their best moment.
+- **The Night Steward** (22:00–07:00): you sleep. They hear half of those up after lights out, answer every bracelet
+  ping, and note what they find for the morning. Guests' fear of being caught at night never drops below 30%.
+- **Location bracelets.** Still for 3 minutes somewhere the timetable doesn't put them (after the first 6 minutes
+  of a block) pings your phone, once until they're back. Whatever they get away with while pinged turns up the next
+  morning. The pings include late arrivals: anyone still elsewhere about 9 minutes into a block.
+
+56 days × 4 seeds, per day:
+
+| | balanced | sender | dealer | lax |
+|---|---|---|---|---|
+| Breaches | 15.4 | 15.1 | 14.3 | 25.8 |
+| Corrected on the spot | 2.0 | 0 | 9.3 | 0 |
+| Go and wait | 6.4 | 10.1 | 0 | 0 |
+| See me tonight | 0.4 | 1.0 | 4.6 | 8.0 |
+| Pings (answered in time) | 4.8 (0.5) | 4.7 (0.4) | 4.5 (0.4) | 9.3 (0.3) |
+| Night Steward found | 2.8 | 2.5 | 2.3 | 3.6 |
+| Deferred at 18:00 | 0.32 | 0.33 | 0 | 0 |
+| Reckoning queue | 0.4 | 1.1 | 0 | 8.0 |
+| Undisciplined | 0.18 | 0.13 | 0.15 | 0.78 |
+| Median wait (min) | 64 | 60 | 22 | 92 |
+| Standing, last week | 76 | 75 | 81 | 69 |
+
+Week by week, balanced: about 30, 25 and 28 breaches a day in weeks 1–3, then 13 in week 4 and 5 in week 8. Week 3
+is still a peak, but no longer clearly the top one, because the stream mix now varies from run to run.
+
+- **Even with nobody else correcting, time hardly bites.** The bot that sends everyone to wait still gets only 0.3
+  deferred a day. At 10 game minutes per real minute, the day has room for everything.
+- **Leaving it all for tonight is still the one way to fall behind:** 6–11 on the evening bench through week 4, and
+  about 2–3 a night unanswered in weeks 2–3.
+- **Pings are mostly late arrivals or short trips.** Only about 1 in 10 is still going on when the bot gets there.
+  The rest come back in the morning through the bracelet's log.

@@ -6,6 +6,7 @@ const C = require('../js/content.js');
 const Engine = require('../js/engine.js');
 const Guests = require('../js/guests.js');
 const Sim = require('../js/sim.js');
+const House = require('../js/house.js');
 const Bot = require('../js/bot.js');
 const { H, M } = C;
 
@@ -44,7 +45,6 @@ test('the house starts at 6 and fills to 12 in pairs by day 15, and patience gro
   at(S, 24 * 14 + 1, ctl);                         // day 15, 08:00
   const here = S.guests.filter(g => g.present);
   assert.strictEqual(here.length, 12);
-  assert.strictEqual(here.filter(g => g.stream === 'referred').length, 6);
   assert.ok(here.every(g => g.age >= 18 && g.friends.length >= 1));
   assert.ok(Math.abs(Sim.patience(S.guests[0], S) / p6 - (C.WAIT.W + 4 * C.WAIT.perGuest) / (C.WAIT.W - 2 * C.WAIT.perGuest)) < 1e-9);
 });
@@ -72,29 +72,38 @@ test('a day runs from muster to lights out with nobody lost in the walls', () =>
   for (const g of S.guests) assert.ok(Number.isFinite(g.x) && Number.isFinite(g.y) && g.room, `${g.name} at ${g.x},${g.y}`);
 });
 
-test('at 18:00 everyone waiting is deferred, and their waits start again at the Reckoning', () => {
+test('at 18:00 everyone waiting is deferred; after an hour of dinner they wait again from 19:00 until the Reckoning', () => {
   const S = Sim.create({ seed: 4 });
   at(S, 10.5);                                    // 17:30
-  const A = Sim.api(S), g = S.guests.find(x => x.accord.steward);
-  owe(g, 'skipping', 4);                          // a Severe one, so the Steward can't be done by 18:00 with a queue
-  for (const x of S.guests.filter(x => x !== g).slice(0, 3)) { owe(x, 'skipping', 4); x.report = { to: 'steward', sentAt: S.t, deadline: S.t + 1e5, goes: true }; x.state = 'reporting'; x.path = []; x.x = 30; x.y = 1.5; x.room = 'corridor'; }
-  g.report = { to: 'steward', sentAt: S.t, deadline: S.t + 1e5, goes: true }; g.state = 'reporting'; g.path = []; g.x = 30; g.y = 1.5; g.room = 'corridor';
+  const gs = S.guests.slice(0, 3);
+  for (const x of gs) { owe(x, 'skipping', 4); x.report = { to: 'warden', sentAt: S.t, deadline: S.t + 1e5, goes: true }; x.state = 'reporting'; x.path = []; x.x = 30; x.y = 1.5; x.room = 'corridor'; }
   Sim.step(S, 10);
   at(S, 11.05);                                   // 18:03
-  assert.ok(S.queues.steward.length === 0 && S.queues.warden.length === 0, 'the queues are emptied at 18:00');
-  const deferred = S.guests.filter(x => x.state === 'dinner');
-  assert.ok(deferred.length >= 1, 'someone was deferred');
-  assert.ok(deferred.every(x => !x.wait));
-  at(S, 13.4);                                    // 20:24
-  const back = S.guests.filter(x => x.state === 'waiting');
-  assert.ok(back.length >= 1, 'they come back to the bench for the Reckoning');
-  for (const x of back) assert.ok(x.wait.since >= C.CLOCK.dayStart + 13 * H, 'their wait started again at 20:00 or later');
+  assert.strictEqual(S.queues.warden.length, 0, 'the bench is emptied at 18:00');
+  assert.ok(gs.every(x => x.state === 'dinner' && !x.wait), 'all three deferred to dinner');
+  assert.strictEqual(Sim.api(S).serve(gs[0].id), false);
+  at(S, 12.4);                                    // 19:24
+  assert.ok(gs.every(x => x.state === 'waiting'), 'back on the bench from 19:00');
+  for (const x of gs) assert.ok(x.wait.since >= C.CLOCK.dayStart + 12 * H, 'their wait started again at 19:00 or later');
+  assert.strictEqual(Sim.api(S).serve(gs[0].id), false, 'nobody is seen before the Reckoning');
+});
+
+test('see me tonight: the bench at 19:00, not an hour after being told', () => {
+  const S = Sim.create({ seed: 5 });
+  at(S, 4);                                       // 11:00
+  const A = Sim.api(S), g = S.guests[0]; owe(g, 'skipping', 2);
+  assert.ok(A.writeUp(g.id));
+  assert.strictEqual(g.state, 'routine');
+  at(S, 11.5);                                    // 18:30: still at dinner
+  assert.ok(g.state !== 'waiting' && g.state !== 'reporting');
+  at(S, 12.5);                                    // 19:30
+  assert.strictEqual(g.state, 'waiting');
 });
 
 test('lunch empties the bench, and the wait starts again after it', () => {
   const S = Sim.create({ seed: 6 });
   at(S, 5.3);                                     // 12:18
-  const g = S.guests[0]; owe(g, 'skipping', 4); g.accord.steward = false;
+  const g = S.guests[0]; owe(g, 'skipping', 4);
   g.report = { to: 'warden', sentAt: S.t, deadline: S.t + 1e5, goes: true }; g.state = 'reporting'; g.path = []; g.x = 30; g.y = 1.5; g.room = 'corridor';
   Sim.step(S, 10);
   assert.strictEqual(g.state, 'waiting'); const first = g.wait.since;
@@ -139,13 +148,38 @@ test('a warranted passing smack (a defiance marker up) builds the habit and clea
   assert.ok(S.t >= g.defiantUntil);
 });
 
-test('the Steward sees their queue strictly by arrival, and only 08:00–18:00 outside lunch', () => {
-  const S = Sim.create({ seed: 10 });
-  at(S, 2.5);                                     // 09:30
-  const gs = S.guests.filter(g => g.accord.steward).slice(0, 2);
-  gs.forEach((g, i) => { owe(g, 'idling', 0); g.report = { to: 'steward', sentAt: S.t + i, deadline: S.t + 1e5, goes: true }; g.state = 'reporting'; g.path = []; g.x = 30; g.y = 1.5; g.room = 'corridor'; Sim.step(S, 10); });
-  for (let i = 0; i < 6; i++) Sim.step(S, 10);     // a minute: seated, and called in
-  assert.strictEqual(S.steward.busy && S.steward.busy.id, gs[0].id, 'the first to arrive is seen first');
-  at(S, 5.6);                                      // 12:36, lunch
-  assert.strictEqual(S.steward.busy, null);
+test('the starting six always have at least two of each stream, and the mix varies by seed', () => {
+  const mixes = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const S = Sim.create({ seed, grow: false });
+    const ref = S.guests.filter(g => g.stream === 'referred').length;
+    assert.strictEqual(S.guests.length, 6);
+    assert.ok(ref >= 2 && ref <= 4, `seed ${seed}: ${ref} referred`);
+    mixes.add(ref);
+  }
+  assert.ok(mixes.size >= 2, 'the balance is random');
 });
+
+test('a bracelet pings your phone when a guest is still somewhere the timetable does not put them', () => {
+  const S = Sim.create({ seed: 11 });
+  at(S, 2);                                       // 09:00, morning duties
+  const g = S.guests.find(x => x.duty !== 'barn');
+  g.breach = null; g.state = 'routine'; g.path = []; g.pending = null; g.goal = { x: 30, y: 30, room: 'barn' };
+  Object.assign(g, House.spot('barn', Engine.Rng.create(1)));
+  for (let i = 0; i < 24; i++) { Object.assign(g, { path: [], pending: null }); Sim.step(S, 10); if (g.room !== 'barn') Object.assign(g, House.spot('barn', Engine.Rng.create(1))); }
+  assert.ok(S.phone.some(p => p.id === g.id && p.room === 'barn'), 'pinged within four minutes');
+  assert.strictEqual(S.phone.filter(p => p.id === g.id).length, 1, 'once, until they are back');
+});
+
+test('at night you sleep, and the Night Steward hears and finds breaches for the morning', () => {
+  const S = Sim.create({ seed: 13 });
+  Sim.setTempt(6);
+  at(S, 15.5, Bot.make('balanced'));              // 22:30
+  assert.ok(S.player.asleep);
+  assert.strictEqual(Sim.api(S).goTo({ x: 20, y: 20, room: 'hall' }), false);
+  at(S, 15.5 + 24 * 3 + 9, Bot.make('balanced'));  // four nights on, 07:30
+  Sim.setTempt(1);
+  assert.ok(!S.player.asleep, 'awake for the muster');
+  assert.ok(S.log.some(l => l.kind === 'night'), 'the Night Steward caught someone');
+});
+

@@ -27,8 +27,8 @@ function summary(runs) {
     days: D.length,
     breaches: f(d => d.breaches.minor + d.breaches.moderate + d.breaches.serious), moderate: f(d => d.breaches.moderate), serious: f(d => d.breaches.serious),
     caught: f('caught'), evidence: f('evidence'), confessions: f('confessions'),
-    smacks: f('smacks'), unwarranted: f('unwarranted'), here: f('here'), sentSteward: f('sentSteward'), sentWarden: f('sentWarden'), writeUps: f('writeUps'),
-    stewardServed: f('stewardServed'), wardenServedDay: f('wardenServedDay'), deferredAt18: f('deferredAt18'),
+    smacks: f('smacks'), unwarranted: f('unwarranted'), here: f('here'), sentToBench: f('sentWarden'), writeUps: f('writeUps'),
+    pings: f('pings'), pingsAnswered: f('pingsAnswered'), nightCaught: f('nightCaught'), servedByDay: f('wardenServedDay'), deferredAt18: f('deferredAt18'),
     reckoningQueue: f('reckoningQueue'), reckoningServed: f('reckoningServed'), undisciplined: f('undisciplined'),
     noReport: f('noReport'), slipped: f('slipped'), reds: f('reds'), words: f('words'),
     fair: f('fair'), under: f('under'), over: f('over'),
@@ -54,7 +54,7 @@ if (require.main === module) {
   }
   if (flags.includes('--json')) { console.log(JSON.stringify(out, null, 2)); return; }
   const keys = Object.keys(out[policies[0]]);
-  console.log(`${grow ? 'From 6 guests, filling to 12 in pairs by day 15' : (guests || 6) + ' guests, fixed'}, ${days} days × ${seeds} seeds, Reckoning order: ${order}. Per day unless marked.\n`);
+  console.log(`${grow ? 'From 6 guests, filling to 12 in pairs by day 15, streams at random' : (guests || 6) + ' guests, fixed'}, ${days} days × ${seeds} seeds, Reckoning order: ${order}. Per day unless marked.\n`);
   console.log('measure'.padEnd(20) + policies.map(p => p.padStart(10)).join(''));
   for (const k of keys) console.log(k.padEnd(20) + policies.map(p => String(out[p][k]).padStart(10)).join(''));
 }

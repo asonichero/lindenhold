@@ -1,6 +1,6 @@
 // Linden Hold: the sim's debug view (debug.html). A top-down plan of the house drawn from js/house.js, the guests and you as Subbi's room
 // sprites (vendor/subbi/ui/avatar.js) with the markers over them (docs/design.md §9), the bench with its wait rings, and a panel with the
-// clock, the queues, the ledger, the selected guest and the log. Click the floor to walk; click a guest for what you can do. With "Play my
+// clock, the bench, who waits later, the phone, the selected guest and the log. Click the floor to walk; click a guest for what you can do. With "Play my
 // corrections" on, your corrections open Subbi's own scene (vendor/subbi/ui/spank.js) and the sim keeps running while you're in it;
 // otherwise they're played headless and take as long as the engine says (js/play.js).
 (function () {
@@ -12,7 +12,7 @@ const cv = $('plan'), ctx = cv.getContext('2d');
 cv.width = W; cv.height = H;
 let S, A, speed = 1, paused = false, sel = null, keys = {}, live = null, last = performance.now(), frame = 0;
 const WARDEN_LOOK = { skin: '#c98d68', hair: '#3a3a3e', hairStyle: 'short', eyes: '#4a3020', top: '#3a3a3e', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
-const STEWARD_LOOK = { skin: '#eec1a0', hair: '#8a8a92', hairStyle: 'bob', eyes: '#3a5a8a', top: '#4a5a3a', bottoms: '#3a3a3e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'skirt' };
+const NIGHT_STEWARD_LOOK = { skin: '#eec1a0', hair: '#8a8a92', hairStyle: 'bob', eyes: '#3a5a8a', top: '#4a5a3a', bottoms: '#3a3a3e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'skirt' };
 
 function start() {
   const seed = +$('seed').value || 1;
@@ -78,6 +78,7 @@ function drawGuest(v, g) {
     if (v.report) tags.push('⏱ ' + (v.report.left > 0 ? Math.ceil(v.report.left) + 'm' : 'overdue'));
     if (v.markers.includes('owed') && !v.report) tags.push('!');
     if (v.markers.includes('late')) tags.push('late');
+    if (v.markers.includes('away')) tags.push('📍');
     if (tags.length) { ctx.font = '10px system-ui'; const t = tags.join(' · '), w = ctx.measureText(t).width + 6; ctx.fillStyle = v.report && v.report.left <= 0 ? '#c8443a' : '#fbf3e4'; ctx.fillRect(x - w / 2, y - 22, w, 13); ctx.fillStyle = '#3a2228'; ctx.fillText(t, x - w / 2 + 3, y - 12); }
     if (v.markers.includes('defiant')) {
       const line = LINES[(g.name.length + Math.floor(g.defiantUntil / 7)) % LINES.length]; ctx.font = 'italic 11px system-ui';
@@ -91,15 +92,15 @@ function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1a1418'; ctx.fillRect(0, 0, W, H); ctx.translate(0, OY * PX);
   drawPlan();
   const v = Sim.view(S), vs = Object.fromEntries(v.guests.map(x => [x.id, x]));
-  // The Steward, in their suite (not at lunch).
-  const tod = S.t % 86400, lunch = tod >= 12.5 * 3600 && tod < 13.5 * 3600;
-  if (tod >= C.STEWARD.from && tod < C.STEWARD.to) drawFigure(STEWARD_LOOK, 'f', lunch ? 6 : 24, lunch ? 10 : 5.2, {});
+  const tod = S.t % 86400;
+  // The Night Steward, on the landing while you sleep.
+  if (S.player.asleep) { const L = House.room('landing'); drawFigure(NIGHT_STEWARD_LOOK, 'f', L.x + L.w / 2, L.y + L.h / 2, {}); }
   const order = S.guests.filter(g => g.present && vs[g.id]).sort((a, z) => a.y - z.y);
   for (const g of order) drawGuest(vs[g.id], g);
   const P = S.player, moving = P.path.length > 0;
   drawFigure(WARDEN_LOOK, 'm', P.x, P.y, { pose: moving ? 'walk' : 'stand', frame: moving ? Math.floor(frame / 6) % 4 : 0, facing: moving && P.path[0].y < P.y ? 'back' : 'front', flip: moving && P.path[0].x < P.x });
   ctx.strokeStyle = '#e8b84a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(P.x * PX, P.y * PX, 12, 5, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#e8b84a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(P.busy ? 'You (busy)' : 'You', P.x * PX, P.y * PX + 12); ctx.textAlign = 'left';
+  ctx.fillStyle = '#e8b84a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(P.asleep ? 'You (asleep)' : P.busy ? 'You (busy)' : 'You', P.x * PX, P.y * PX + 12); ctx.textAlign = 'left';
   // Your sight: the room you're in.
   const r = House.room(P.room); if (r) { ctx.strokeStyle = 'rgba(232,184,74,0.35)'; ctx.lineWidth = 4; ctx.strokeRect(r.x * PX + 3, r.y * PX + 3, r.w * PX - 6, r.h * PX - 6); }
   if (live) { ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(0, -OY * PX, W, H); }
@@ -112,8 +113,8 @@ function panel() {
   $('when').textContent = v.clock; $('block').textContent = v.block + (paused ? ' · paused' : speed !== 1 ? ` · ${speed}×` : '');
   const inSuite = S.player.room === 'wardenSuite' || S.player.room === 'corridor';
   const rows = [];
-  for (const q of ['warden', 'steward']) {
-    const ids = v.queues[q]; rows.push(`<div><b>${q === 'warden' ? 'Yours' : 'The Steward\'s'}</b> (${ids.length})</div>`);
+  for (const q of ['warden']) {
+    const ids = v.queues[q]; rows.push(`<div><b>Waiting for you</b> (${ids.length})</div>`);
     for (const id of ids) {
       const g = v.guests.find(x => x.id === id); if (!g) continue;
       const w = g.wait;
@@ -124,11 +125,12 @@ function panel() {
   }
   const coming = v.guests.filter(g => g.report); if (coming.length) rows.push(`<div><i>On their way: ${coming.map(g => esc(g.name) + ` (${g.report.left > 0 ? Math.ceil(g.report.left) + 'm' : 'overdue'})`).join(', ')}</i></div>`);
   $('bench').innerHTML = rows.join('');
-  $('ledger').innerHTML = v.ledger.length ? v.ledger.map(id => esc((v.guests.find(g => g.id === id) || {}).name || id)).join(', ') : '<i>Nothing written up.</i>';
+  $('ledger').innerHTML = v.ledger.length ? v.ledger.map(id => esc((v.guests.find(g => g.id === id) || {}).name || id)).join(', ') : '<i>Nobody.</i>';
+  $('phone').innerHTML = S.player.asleep ? '<i>Asleep. The Night Steward has the bracelets.</i>' : v.phone.length ? v.phone.map(p => `<div class="${p.still ? 'still' : 'gone'}">${Sim.hhmm(p.t)} ${esc(p.name)}: ${esc(p.where)}${p.still ? '' : ' (back now)'}</div>`).join('') : '<i>No pings.</i>';
   const d = v.today;
   $('today').innerHTML = [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Found by evidence', d.evidence], ['Owned up', d.confessions],
-    ['Passing smacks', d.smacks], ['…unwarranted', d.unwarranted], ['Dealt with there', d.here], ['Sent: Steward / you', d.sentSteward + ' / ' + d.sentWarden],
-    ['Steward saw', d.stewardServed], ['Deferred at 18:00', d.deferredAt18], ['Reckoning: queue / seen', d.reckoningQueue + ' / ' + d.reckoningServed], ['Undisciplined', d.undisciplined],
+    ['Passing smacks', d.smacks], ['…unwarranted', d.unwarranted], ['Dealt with there', d.here], ['Go and wait', d.sentWarden], ['See me tonight', d.writeUps],
+    ['Pings / answered', d.pings + ' / ' + d.pingsAnswered], ['Night Steward found', d.nightCaught], ['Deferred at 18:00', d.deferredAt18], ['Reckoning: queue / seen', d.reckoningQueue + ' / ' + d.reckoningServed], ['Undisciplined', d.undisciplined],
     ['Fair / under / over', `${d.fair} / ${d.under} / ${d.over}`], ['Slipped / didn\'t report', d.slipped + ' / ' + d.noReport],
     ['Standing (7-day)', S.standing.length ? Math.round(S.standing.slice(-7).reduce((a, x) => a + x, 0) / Math.min(7, S.standing.length)) : '—']].map(([k, x]) => `<div>${k}: <b>${x}</b></div>`).join('');
   const g = sel && S.guests.find(x => x.id === sel && x.present);
@@ -145,7 +147,7 @@ function panel() {
       <tr><td>Thinks they'll be caught</td><td>${pct(g.risk)}% (catch rate learned: ${pct(g.certainty)}%)</td></tr>
       <tr><td>Patience</td><td>${Math.round(Sim.patience(g, S) / 60)} min (temper ${g.temper.toFixed(2)})</td></tr>
       <tr><td>Habits</td><td>${Object.entries(g.habits).map(([k, x]) => `${k} ${pct(x)}`).join(', ')}</td></tr>
-      <tr><td>Accord</td><td>${g.accord.witnessed ? 'witnessed' : 'private only'}; ${g.accord.steward ? 'the Steward may' : 'you alone'}; ${g.accord.implements.join(', ')}; ${g.accord.bare ? 'bare' : 'not bare'}; word: ${g.accord.word}</td></tr></table>`;
+      <tr><td>Accord</td><td>${g.accord.witnessed ? 'witnessed' : 'private only'}; bracelet; ${g.accord.implements.join(', ')}; ${g.accord.bare ? 'bare' : 'not bare'}; word: ${g.accord.word}</td></tr></table>`;
   } else { $('selh').textContent = 'Guest'; $('sel').innerHTML = '<i>Click a guest.</i>'; }
   $('log').innerHTML = S.log.slice(-40).reverse().map(l => `<div class="${l.kind}">${Sim.hhmm(l.t)} ${esc(l.text)}</div>`).join('');
   for (const b of document.querySelectorAll('[data-serve]')) b.onclick = () => serve(b.dataset.serve);
@@ -163,9 +165,8 @@ function radial(g, px, py) {
   const items = [
     ['Passing smack', !busy && near <= 2.5, () => A.smack(g.id), 'Walk up to them first (2.5 m)'],
     ['Correct here', !busy && owed && g.state !== 'waiting', () => correct(g.id, 'here'), 'Nothing to answer for'],
-    ['Report to Steward', !busy && owed && g.accord.steward && g.state === 'routine', () => A.report(g.id, 'steward'), g.accord.steward ? '' : 'Their Accord: you alone'],
-    ['Report to me', !busy && owed && g.state === 'routine', () => A.report(g.id, 'warden')],
-    ['Write it up', owed && !S.ledger.includes(g.id), () => A.writeUp(g.id)],
+    ['Go and wait', !busy && owed && g.state === 'routine', () => A.report(g.id), 'Nothing to answer for'],
+    ['See me tonight', owed && g.state === 'routine' && !S.ledger.includes(g.id), () => A.writeUp(g.id), 'The bench at 19:00, after an hour\'s dinner'],
     ['Praise', !busy && near <= 4 && !g.breach, () => A.praise(g.id)],
     ['Walk to them', !busy, () => A.goTo({ x: g.x, y: g.y, room: g.room })],
   ];
