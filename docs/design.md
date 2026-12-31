@@ -54,11 +54,17 @@ measure.
   may come later, where they fit the world). They never correct. Their night:
   - **22:05, locking up** the ground floor, the boot room's outer door included;
   - **22:30, a look in** on anyone corrected at the Reckoning: a word, a glass of water, the last of the aftercare;
-  - **rounds** of the passage and both dorms at 23:30, 01:30, 03:30 and 05:30;
+  - **rounds** of the passage and both dorms at 23:30, 01:30, 03:30 and 05:00;
   - between times, **in their room with the bracelet app**, going wherever a ping points, following the bracelet as
     it moves;
-  - **06:30, waking the house** and putting breakfast on;
-  - at the muster, **the book**: what they heard or found, for you to answer.
+  - **06:00, the report** in your study: **the book**, what they heard or found, for you to answer. You rise at
+    06:00 for it (in bed at 22:00, you can afford to), which leaves you **an hour to plan the day's discipline**
+    before the muster. If you're not in the study by 06:20 they leave the book on your desk; it's owed either way,
+    but only from when it's handed over;
+  - **06:20, the breakfast rota** (two guests, in turn) woken, and in the kitchen from 06:30: a timed duty, so the
+    bracelet counts them late like any other;
+  - **06:30, waking the house** (washing and dressing until the 07:00 muster), then **cooking breakfast** with the
+    rota until 07:30, when they go off duty.
 
   They hear someone up after lights out well from the same room or next door (80%), less from the same floor (35%),
   hardly from downstairs (8%). Guests feel safer with them downstairs or in their room, and less safe with them on
@@ -93,9 +99,11 @@ Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable 
 
 - **Ground floor:** along the back wall, the kitchen, the **stairwell** and **your study**, where you correct
   people. The stairs rise along the back wall: a wide first flight from the hall door, turning into a narrower
-  second. The study's door opens off the stairwell, centred in its wall, with **two benches of two** either side.
-  When they're full, arrivals stand facing the stairwell's front wall, which counts as corner time. Below: the
-  refectory, the hall and a long library.
+  second. These three are **10 m deep**. The study's door opens off the stairwell, centred in its wall, with
+  **two benches of three** either side: **six on the bench at most**, by day and at the Reckoning. Nobody queues
+  standing. The places facing the stairwell's walls are for **corner time straight after a spanking**, outside the
+  study, so the next can come in at once. Below: the refectory, the hall and a long library. No door from the
+  refectory to the yard: the way out is through the hall, or the boot room.
 - **The boot room** at the back of the library, in from the yard: boot bench, coat hooks and the downstairs WCs
   (two, with basins), for the day and the outdoor duties.
 - **Upstairs:** the landing at the head of the stairs, over the stairwell; **your bedroom** with its en-suite over
@@ -103,12 +111,37 @@ Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable 
   off it are the **West and East dorms** (six beds each) with **a bathroom for each dorm** between them (two
   showers, two WCs, three basins and a bath, for six). Guests may use their own dorm's bathroom in quiet hours and
   at night without the bracelet pinging.
-- **Furnished** throughout (`House.FURNITURE`): kitchen table and range, the refectory's long tables and top table,
-  the hall's timetable board and clock, the library's shelves, reading tables and fireplace, your desk, straight
-  chair and cabinet in the study, beds and lockers in the dorms, the barn's workbench, the garden's beds and
-  glasshouse, trees in the orchard and woods. When the bench is full,
-  arrivals stand facing the wall, which counts as corner time.
+- **Furnished** throughout (`House.FURNITURE`), and **the furniture is solid**: everyone walks round it, through
+  doorways only (a 0.5 m walking grid, `House.route`). **And it's used** (`House.USES`): guests sit on the benches
+  at the long tables for meals, lie in their own bed at night or resting, kneel at the garden's beds or work in the
+  glasshouse, tend the orchard's trees, work at the range, sink, worktop or kitchen table on kitchen duty, at the
+  barn's workbench and trestles, shelve books or sit at the catalogue in the library, and sit at a reading table
+  for lines or in quiet hours.
+  - **Your study:** your desk, **your chair** behind it (where you work, and address a guest or the Night Steward),
+    and **a chair opposite**.
+  - **The top table** in the refectory: chairs on its south side for **you and the Night Steward** (and prefects,
+    one day), and a chair at one end.
+- **Where a spanking happens** (`House.STATIONS`), in each room, as Subbi's two positions: **across your knee**
+  (you sit) and **bent over** something (the scene's "over the arm", relabelled for the room).
+  - The study: the chair opposite your desk, turned out to the room; over the desk.
+  - The refectory: the top table's end chair, turned out; over the top table.
+  - The kitchen: the kitchen chair; over the kitchen table.
+  - The library: a reading chair, turned out; over a reading table.
+  - The hall: the hall chair; over the hall table.
+  - The barn: the stool; over the workbench.
+  - The dorms: the edge of a bed; over the dorm table.
+  - **Across the knee only:** the garden's and the orchard's seating benches, the yard's, the boot room's, the
+    stairwell's bench and the landing chair.
+  - Anywhere else (the passage, the bathrooms, the bedrooms, the woods): the nearest room that has one.
 - **Outside:** kitchen garden, workshop barn, orchard edge.
+  - **The garden** is walled in stone on its west and south, the wall joining **the barn**, which is stone too, with
+    a packed-earth floor. Its north side is a **picket fence with a gate**, which you can see over.
+  - **The orchard** has no north wall: it's open to the yard along its length. A **high wooden fence** runs along
+    its south side and the edge of the grounds by the woods.
+  - **The one gate to the woods** is at the fence's north end, off the yard, **bolted from the inside** (no lock, to
+    begin with).
+  - Outdoors you can see across the yard, over the picket fence and into the orchard; not through stone, or the
+    fence.
 - **Unlocked later:** the boathouse, a village walk.
 
 ---
@@ -225,18 +258,49 @@ real cost is **your time**. Onlookers in range are deterred, and they react by t
 minor breach), or, if a friend of the person corrected, gain Defiance. The few who want privacy have to be walked
 to a suite or sent there.
 
+### Other consequences (`SANCTIONS`)
+
+Not everything needs a spanking, and not everything needs your time. These answer **up to a Moderate** (anything Firm
+or worse wants the bench), and build a little less habit than a spanking (0.8 of it):
+
+- **A firm word:** there and then, a minute. Fair for a Minimal.
+- **Corner time:** now, **in a corner of the hall**, 10 minutes for a Minimal, 20 for a Light.
+- **Lines:** 100 or 200 at a reading table in the library, in **their next free time** (the break at 10:30, or
+  free time at 16:00), 30 or 60 minutes. Fair for a Minimal or a Light.
+- **Extra chores:** scrubbing the kitchen floor, sweeping the yard or polishing the hall, in their free time, 30 or
+  60 minutes. Fair for a Light or a Moderate.
+- **Early to bed:** in bed at 20:30. Fair for a Light.
+
+What they owe goes to it, and it's judged when it's done. They may not go: the bracelet expects them there, pings
+if they're elsewhere, and once it's over it logs **Dodged a punishment** (a Moderate), and what they owed is owed
+again. Other ideas for later: loss of a privilege (free time spent in the library), a letter of apology, an
+early-morning duty, gated (confined to the house), a report to their sponsor.
+
+### See me at…
+
+An appointment: to the bench at a time today, two to a slot (**10:30, the break; 16:00, 16:20, 16:40, 17:00,
+17:20**, free time), or tonight. With the 06:00 report this is how a day is planned, rather than everyone sent to
+the bench at the muster.
+
 ### Go and wait
 
-To your bench now. Almost no time for you, but you'll have to come back to the suite to see them before 18:00,
+To your bench now, if there's a seat (six). Almost no time for you, but you'll have to come back to the suite to see them before 18:00,
 and every case you take by day leaves the grounds unwatched. They may go late or not at all, depending on Trust,
 Defiance and fear. A report countdown shows above them. Told between 18:00 and 19:00, it's the same as "see me
 tonight".
 
 ### See me tonight
 
-They go to the bench at **19:00**, whenever they were told, after only an hour of dinner, and wait there for the
+**Six at most** (the bench's seats, with anyone deferred at 18:00). They go to the bench at **19:00**, whenever they were told, after only an hour of dinner, and wait there for the
 Reckoning at 20:00. So by the time it opens they've waited an hour, near their best moment (§8). Told after
 19:00, it means now.
+
+### After a spanking (`AFTER`)
+
+Any of: **corner time** (outside the study, facing the stairwell's walls, or the nearest corner of the room it
+happened in: 10 minutes, and it doesn't take your time, so you can see the next), **a kind word** (trust, less
+resentment), **a firm word** (the lesson, less defiance), and **held after**, if their Accord allows it (trust, the
+most resentment eased, guilt let go: 4 minutes). No aftercare at all costs a little trust and adds resentment.
 
 ### Praise / reward
 

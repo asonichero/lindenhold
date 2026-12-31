@@ -5,3 +5,5 @@ Linden Hold's settings for it (Birchwood's bar) are made in js/engine.js, not he
 
 Changed here (Linden Hold): `ui/spank.js` takes `aim: { lo, hi, label }` and shades that span of peak distress on the
 distress bar, naming it under the bar ("Fair: Firm"); `css/app.css` styles it (`.bar u.aim`, `.aimlab`).
+
+- `ui/spank.js`: `overLabel` (the position button names what's in the room to bend them over) and `otkOnly` (no bent-over position: the garden's and orchard's benches, and the like).

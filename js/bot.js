@@ -13,7 +13,7 @@ const C = req('Content', './content.js');
 const House = req('House', './house.js');
 const Sim = req('Sim', './sim.js');
 const Engine = req('Engine', './engine.js');
-const { H, M, BREACHES } = C;
+const { H, M, BREACHES, SLOTS, MORNING } = C;
 const POLICIES = ['balanced', 'sender', 'dealer', 'smacker', 'lax'];
 
 // Where to look, by the kind of block: the duty rooms and the hiding places by day, the kitchen and the edge of the woods in free time.
@@ -28,7 +28,21 @@ function make(policy = 'balanced', o = {}) {
   const st = { dwellUntil: 0, chase: null, smackedAt: {}, pingSeen: 0 };
   return function ctl(S, A) {
     const P = S.player, t = Sim.block(S), tod = S.t % (24 * H), rng = Engine.Rng.create((S.t * 7919 + S.seed) >>> 0);
+    // Aftercare, after a spanking: corner time always (balanced), a kind word, a firm one for the defiant, held after a Moderate or more if
+    // their Accord allows it. Other policies: a kind word.
+    if (P.busy && P.busy.kind === 'after' && !P.busy.chosen) {
+      const g = Sim.byId(S, P.busy.id), band = st.lastBand || 0;
+      const k = policy === 'balanced' ? ['corner', 'kind'].concat(g.stats.defiance > 0.5 ? ['firm'] : [], band >= 2 && g.accord.held ? ['held'] : []) : ['kind'];
+      A.after(g.id, k); return;
+    }
     if (P.busy || P.asleep) return;
+    // 06:00: the Night Steward's report in your study, then the day planned from the book; at the muster by 07:00.
+    if (tod >= MORNING.rise && tod < 7 * H) {
+      if (!S.reported && tod < MORNING.rota) { if (P.room !== 'study' && !P.path.length) A.goTo(House.SUITE); return; }
+      for (const g of S.guests) if (g.present && g.owed.length && g.state === 'routine' && !g.sanction && !S.ledger.includes(g.id) && !S.appts.some(a => a.id === g.id)) plan(S, A, g, false);
+      if (tod > 6 * H + 45 * M && P.room !== 'hall' && !P.path.length) A.goTo({ x: 20, y: 13, room: 'hall' });
+      return;
+    }
     const reck = tod >= 20 * H && tod < 22 * H;
     // The Reckoning: in your suite, seeing the queue in your order.
     if (reck) {
@@ -68,15 +82,18 @@ function make(policy = 'balanced', o = {}) {
         if (policy === 'balanced' && close(g) && !g.breach && rng.chance(0.02)) A.praise(g.id);
         continue;
       }
-      if (g.state === 'reporting') continue;
-      const band = owed.band;
+      if (g.state === 'reporting' || g.sanction || S.appts.some(a => a.id === g.id)) continue;
+      const band = owed.band; st.lastBand = band;
       if (policy === 'dealer') { if (A.here(g.id)) return; continue; }
       if (policy === 'sender') { if (!S.ledger.includes(g.id)) A.report(g.id); continue; }
-      // Balanced: small and serious things settled there and then; middling ones there if it's allowed to be seen and the bench is
-      // already full, else sent to the bench.
-      if (band <= 1 || band >= 3) { if (A.here(g.id)) return; continue; }
-      if (g.accord.witnessed && S.queues.warden.length >= 3) { if (A.here(g.id)) return; continue; }
-      if (!S.ledger.includes(g.id)) A.report(g.id);
+      // Balanced: a firm word for the smallest, corner time in the hall for a Light one, there and then; a Moderate to the bench (or there,
+      // if it may be seen and the bench is filling), or an appointment if it's full; anything Firm or worse there and then.
+      const near = Math.hypot(g.x - P.x, g.y - P.y) <= 6;
+      if (band <= 1 && !near) { A.goTo({ x: g.x, y: g.y, room: g.room }); return; }   // (go to them: it's said to their face)
+      if (band === 0) { if (A.sanction(g.id, 'word')) return; }
+      if (band === 1) { if (A.sanction(g.id, 'corner')) continue; }
+      if (band >= 3 || (band === 2 && g.accord.witnessed && Sim.benchCount(S) >= 3)) { if (A.here(g.id)) return; continue; }
+      if (!S.ledger.includes(g.id) && !A.report(g.id)) plan(S, A, g, true);
     }
     // The app: read anyone's bracelet log with something on it a few minutes old.
     for (const g of S.guests) if (g.present && g.log.some(br => !br.seen && S.t - br.t > 5 * M)) A.check(g.id);
@@ -84,8 +101,10 @@ function make(policy = 'balanced', o = {}) {
     for (const g of S.guests) {
       if (!g.present || !g.owed.length || g.state !== 'routine' || S.ledger.includes(g.id)) continue;
       if (g.owed.every(e => e.how === 'act')) continue;
+      if (g.sanction || S.appts.some(a => a.id === g.id)) continue;
       if (policy === 'lax' || policy === 'smacker' || policy === 'dealer') { A.writeUp(g.id); continue; }
-      if (tod < 17 * H + 30 * M) A.report(g.id); else A.writeUp(g.id);
+      if (policy === 'sender') { if (tod < 17 * H + 30 * M) A.report(g.id); else A.writeUp(g.id); continue; }
+      plan(S, A, g, false);
     }
     // Your own queue by day: step in when someone's at their best moment and you're near.
     if (policy !== 'lax' && S.queues.warden.length && tod < 18 * H) {
@@ -109,6 +128,17 @@ function make(policy = 'balanced', o = {}) {
     }
     if (!P.path.length && st.dwellUntil > S.t + DWELL) st.dwellUntil = S.t + DWELL;
   };
+}
+
+// Planning someone's answer for later (balanced): lines for the smallest things, an appointment at the next slot with room (the break, or
+// free time) for anything bigger, extra chores for a Moderate if the slots are full, and tonight for the rest.
+function plan(S, A, g, inPerson) {
+  const c = Sim.caseOf(g); if (!c) return;
+  const tod = S.t % (24 * H);
+  if (c.band <= 1) { if (A.sanction(g.id, 'lines')) return; }
+  for (const at of SLOTS) if (at > tod + 10 * M && A.appoint(g.id, at)) return;
+  if (c.band === 2 && A.sanction(g.id, 'chore')) return;
+  A.writeUp(g.id);
 }
 
 const api = { make, POLICIES };

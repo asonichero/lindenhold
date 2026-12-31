@@ -23,21 +23,51 @@ const DAY = [
   { from: 16 * H, to: 18 * H, kind: 'free', label: 'Free time' },
   { from: 18 * H, to: 20 * H, kind: 'meal', label: 'Dinner', dinner: true },
   { from: 20 * H, to: 22 * H, kind: 'quiet', label: 'The Reckoning (quiet hours)', reckoning: true },
-  { from: 22 * H, to: 24 * H + 7 * H, kind: 'night', label: 'Lights out' },
+  { from: 22 * H, to: 24 * H + 6 * H + 30 * M, kind: 'night', label: 'Lights out' },
+  // Woken at 06:30 by the Night Steward: washing and dressing (the dorm and its bathroom), but for the day's breakfast rota, in the kitchen.
+  { from: 24 * H + 6 * H + 30 * M, to: 24 * H + 7 * H, kind: 'wake', label: 'Rising' },
 ];
+// The morning: you rise at 06:00 for the Night Steward's report in your study (the book: what they heard and found), which leaves you the
+// hour to plan the day's discipline before the muster. At 06:20 they wake the day's breakfast rota (ROTA guests, in turn), at 06:30 the
+// house, and cook breakfast with the rota until 07:30, when they go off duty.
+const MORNING = { rise: 6 * H, report: 6 * H, rota: 6 * H + 20 * M, wake: 6 * H + 30 * M, offDuty: 7 * H + 30 * M, reportMins: 12 };
+const ROTA = 2;
 // The Night Steward: on duty from lights out to the morning muster while you sleep. Their night: locking up the ground floor; a look in on
 // anyone corrected at the Reckoning (a word, a glass of water: aftercare's last check); rounds of the passage and dorms; the bracelet app
 // in their room between times, answering any ping; and at 06:30 waking the house and putting breakfast on. They note what they find in
 // the book for you at the muster; they never correct. How well they hear someone up after lights out depends on where they are (hears:
 // in the same room or next door, on the same floor, downstairs); fear: a guest's floor on fear of being caught at night, more with the
 // Steward on their floor.
-const NIGHT = { rounds: [23.5, 25.5, 27.5, 29.5], dwell: 2 * M, hears: { near: 0.8, floor: 0.35, far: 0.08 }, fear: 0.15, nearFear: 0.55, walk: 1.5 };
+const NIGHT = { rounds: [23.5, 25.5, 27.5, 29], dwell: 2 * M, hears: { near: 0.8, floor: 0.35, far: 0.08 }, fear: 0.15, nearFear: 0.55, walk: 1.5 };
 // Location bracelets register a guest passing through a door (indoors, and the barn's): the app shows which room they're in, or just
 // "outside". Up to late after they're due (the block's start plus their walk) is allowed; past it they count as late, and past absent
 // they're absent. Arriving late is in the bracelet's log, to check any time. Not where they should be after the late window pings your
 // phone (the Night Steward's at night) once, until they're back. Outdoors isn't tracked, so straying out of bounds pings nobody.
 const BRACELET = { late: 15 * M, absent: 25 * M };
 const BENCH = { seats: 4 };
+
+// ── Other consequences than a spanking (docs/design.md §7). covers: the bands it's a fair answer to, smallest first, with its size for each
+// (mins: how long it takes; for lines, mins at a reading table in the library). when: now (corner time in the hall, a firm word where you
+// are) · free (the next free time: the break at 10:30 or free time at 16:00, or now if it's free time) · evening (early to bed, 20:30).
+// A spanking answers anything; these only up to their largest band (a Moderate at most), so anything Firm or worse wants the bench. They
+// cost you little time, and build a little less habit than a spanking (TUNING.answer.sanction). ──
+const SANCTIONS = {
+  word: { label: 'A firm word', covers: [0], mins: [1], when: 'now', blurb: 'There and then: a minute of your time.' },
+  corner: { label: 'Corner time', covers: [0, 1], mins: [10, 20], when: 'now', room: 'hall', use: 'corner', blurb: 'Now, in a corner of the hall.' },
+  lines: { label: 'Lines', covers: [0, 1], mins: [30, 60], when: 'free', room: 'library', use: 'desk', blurb: '100 or 200, at a reading table, in their free time.' },
+  chore: { label: 'Extra chores', covers: [1, 2], mins: [30, 60], when: 'free', rooms: ['kitchen', 'yard', 'hall'], use: 'chore', blurb: 'Scrubbing, sweeping or polishing, in their free time.' },
+  early: { label: 'Early to bed', covers: [1], mins: [90], when: 'evening', blurb: 'In bed at 20:30.' },
+};
+// After a spanking (docs/design.md §7): any of these. Words and holding take your time; corner time doesn't (they stand in the study's
+// corner, or the nearest corner of the room it happened in, while you get on). Held after: only if their Accord allows it.
+const AFTER = {
+  corner: { label: 'Corner time', mins: 10, habit: 0.02, defiance: -0.02, guilt: 0.5 },
+  kind: { label: 'A kind word', mins: 1, trust: 0.03, resentment: -0.03 },
+  firm: { label: 'A firm word', mins: 1, certainty: 0.04, defiance: -0.03, trust: -0.005 },
+  held: { label: 'Held after', mins: 4, trust: 0.05, resentment: -0.05, guilt: 0, accord: 'held' },
+};
+// Appointments: "see me at" a time, to the bench then (a slot by day: the break, or free time; or tonight).
+const SLOTS = [10 * H + 30 * M, 16 * H, 16 * H + 20 * M, 16 * H + 40 * M, 17 * H, 17 * H + 20 * M];
 
 // ── The house rules, each a habit every guest builds (0–1). ──
 const RULES = {
@@ -69,6 +99,7 @@ const BREACHES = {
   noReport: { label: 'Didn\'t report', rule: 'report', band: 3, tier: 'serious', marker: 'overdue', mins: 0, visible: true },
   slipped: { label: 'Slipped off the bench', rule: 'report', band: 3, tier: 'serious', marker: 'overdue', mins: 0, visible: true },
   defied: { label: 'Defied an order', rule: 'manners', band: 3, tier: 'serious', marker: 'defiant', mins: 0, visible: true },
+  dodged: { label: 'Dodged a punishment', rule: 'report', band: 2, tier: 'moderate', marker: null, mins: 0, visible: false },
 };
 // What makes a breach worse (each +1 band, Severe at most): another of the same today, leading others into it, defying you to your face.
 const AGGRAVATE = { repeat: 1, led: 1, defied: 1 };
@@ -104,7 +135,7 @@ const INTAKE = { start: 6, minEach: 2, cap: 12, referred: 0.5, arrivals: [{ day:
 // A defiance marker shows for markerSecs of play; a smack up to lateSecs after it fades counts half (docs/design.md §7).
 const PASSING = { realSecs: 1, markerSecs: 4, lateSecs: 3, lateFactor: 0.5 };
 const HEARING = [2, 2.5, 3, 4, 5].map(x => x * M);    // hearing and aftercare, each, by band
-const AFTERCARE = [0.5, 2, 3, 4, 5].map(x => x * M);
+const AFTERCARE = [0.5, 1, 1, 1.5, 2].map(x => x * M);     // (getting up and dressed; the aftercare proper is chosen: AFTER)
 
 // ── Balance (docs/sim.md). habit: every habit gain is multiplied by this. settle: new arrivals' temptation, ×(1 + k·e^(−days/tau)),
 // so referred guests come in hot and cool over their first fortnight. answer: how much habit an answer builds, by when it comes: there
@@ -112,10 +143,10 @@ const AFTERCARE = [0.5, 2, 3, 4, 5].map(x => x * M);
 const TUNING = {
   habit: 0.6,
   settle: { referred: 1.5, elective: 0.3, tau: 6, intake: { referred: 5.0, elective: 1.5, tau: 7 } },
-  answer: { immediate: 1.6, day: 1.0, evening: 0.65 },
+  answer: { immediate: 1.6, day: 1.0, evening: 0.65, sanction: 0.8 },
 };
 
-const api = { TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
+const api = { MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Content = api;
 })(typeof window !== 'undefined' ? window : globalThis);

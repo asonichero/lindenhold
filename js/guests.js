@@ -45,7 +45,7 @@ function generate(rng, o = {}) {
   if (rng.chance(0.85)) implements_.push('hairbrush');
   if (rng.chance(0.55)) implements_.push('paddle');
   if (rng.chance(0.35)) implements_.push('belt');
-  const accord = { witnessed: rng.chance(0.85), bracelet: true, implements: implements_, bare: rng.chance(0.6), word: 'Red' };
+  const accord = { witnessed: rng.chance(0.85), bracelet: true, implements: implements_, bare: rng.chance(0.6), held: rng.chance(0.7), word: 'Red' };
   const style = { sloucher: 'repetition', restless: 'overt', overachiever: 'control', ringleader: 'overt', sneak: 'charm', mouthy: 'overt', eager: 'control' }[trait];
   const name = rng.pick(FIRST[body]);
   const look = { skin: rng.pick(SKIN), hair: rng.pick(HAIR), eyes: rng.pick(EYES), hairStyle: rng.pick(body === 'f' ? ['long', 'bob', 'ponytail', 'short'] : ['short', 'short', 'bob']),

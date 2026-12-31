@@ -50,3 +50,7 @@ body.debug { overflow: auto; color: #f2e2c4; font-family: ui-sans-serif, system-
 #phone .trk { display: inline-block; padding: 0 5px; margin: 0 3px 2px 0; border-radius: 3px; background: #3a2e2a; color: #c8b8a0; font-size: 11px; }
 #phone .trk.off { background: #f0c46a; color: #1a1418; }
 #log div.check { color: #f0c46a; }
+#after { background: #fbf3e4; color: #3a2228; border-radius: 6px; padding: 6px 8px; margin: 6px 0; font-size: 12px; }
+#after label { margin-right: 6px; white-space: nowrap; }
+#dayplan { font-size: 12px; }
+.dim { opacity: 0.6; }

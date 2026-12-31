@@ -188,12 +188,13 @@ test('outdoors is not tracked: straying from the garden to the orchard or the wo
 
 test('guests set off in time to arrive on time; one who means to be 20 minutes late is late, in the bracelet log, owed once checked', () => {
   const S = Sim.create({ seed: 9 });
+  for (const x of S.guests) x.duty = 'kitchen';   // (an indoor duty: outdoors isn't tracked)
   at(S, 0.6);                                     // 07:36, breakfast: duties at 08:00 are planned
   offstage(S);
   const gs = S.guests.filter(x => x.next && !x.next.absent && x.state === 'routine' && !x.breach);
-  const g = gs[0], on = gs.slice(1);
-  g.next.setOff += 22 * 60;                                                          // one sets off 22 minutes late
-  for (const x of on) x.next.setOff = Math.min(x.next.setOff, x.next.at - 25 * 60);   // the rest in good time
+  const g = gs.find(x => Sim.zoneOf(x.duty) !== 'outside'), on = gs.filter(x => x !== g);   // (an indoor duty: outdoors isn't tracked)
+  g.next.delay = 24 * 60; g.next.setOff += 24 * 60;                                  // one means to be 24 minutes late
+  for (const x of on) { x.next.delay = 0; x.next.setOff = Math.min(x.next.setOff, x.next.at - 25 * 60); }   // the rest on time
   at(S, 1.0);                                     // 08:00
   for (const x of on) assert.ok(x.due.arrived && x.due.arrived <= x.due.at, `${x.name} there by 08:00`);
   at(S, 2.2);
@@ -216,3 +217,84 @@ test('at night you sleep, and the Night Steward hears and finds breaches for the
   assert.ok(S.log.some(l => l.kind === 'night'), 'the Night Steward caught someone');
 });
 
+
+test('everyone walks round the furniture and through doors only: no route crosses a solid piece or a wall', () => {
+  const r = Engine.Rng.create(4), rooms = House.ROOMS.filter(x => x.kind !== 'oob').map(x => x.id);
+  for (let k = 0; k < 150; k++) {
+    const a = House.spot(r.pick(rooms), r), b = k % 3 ? House.spot(r.pick(rooms), r) : r.pick(House.USES);
+    let p = a; const rt = House.route(a, b);
+    for (const [j, q] of rt.entries()) {
+      if (!q.stair && !(b.id && j === rt.length - 1)) {   // (but the last step onto a seat or a bed)
+        const n = Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 0.2);
+        for (let i = 1; i < n; i++) { const x = p.x + (q.x - p.x) * i / n, y = p.y + (q.y - p.y) * i / n; assert.ok(House.isOpen(x, y), `${a.room}→${b.room} through (${x.toFixed(1)}, ${y.toFixed(1)})`); }
+      }
+      p = q;
+    }
+  }
+  assert.ok(!House.DOORS.some(d => d[0] === 'refectory' && d[1] === 'yard'), 'no door from the refectory to the yard');
+});
+
+test('you rise at 06:00 for the Night Steward\'s report in your study; what they found is owed only once it is given', () => {
+  const S = Sim.create({ seed: 13 }), ctl = Bot.make('balanced');
+  Sim.setTempt(6);
+  at(S, 47.5, ctl);                               // 06:30 the third morning, two nights on
+  Sim.setTempt(1);
+  assert.ok(!S.player.asleep, 'up at 06:00');
+  const rep = S.log.filter(l => l.kind === 'night' && /report|book/.test(l.text));
+  assert.ok(rep.some(l => /report/.test(l.text) && Sim.hhmm(l.t) < '06:30'), 'the report, given in the study before 06:30');
+  assert.ok(S.rota.length === 2, 'a breakfast rota of two');
+});
+
+test('lines: what they owe goes to them, served at a reading table in their next free time, and judged when done', () => {
+  const S = Sim.create({ seed: 21 }), A = Sim.api(S);
+  at(S, 2);                                       // 09:00, duties
+  offstage(S);
+  const g = S.guests.find(x => x.state === 'routine' && !x.breach); g.owed = []; owe(g, 'idling', 0);
+  g.stats.trust = 1; g.stats.defiance = 0; g.stats.resentment = 0;
+  assert.ok(A.sanction(g.id, 'lines'));
+  assert.strictEqual(g.owed.length, 0);
+  assert.strictEqual(Sim.hhmm(g.sanction.at), '10:30');
+  at(S, 3.95);                                    // 10:57 (a walk from their duty)
+  assert.strictEqual(g.state, 'sanction'); assert.strictEqual(g.room, 'library');
+  assert.strictEqual(Sim.poseOf(g).pose, 'sit');
+  at(S, 4.5);
+  assert.ok(!g.sanction && S.log.some(l => l.id === g.id && /lines done, a fair answer/.test(l.text)));
+});
+
+test('the bench seats six: a seventh is not sent to wait, and tonight takes six at most', () => {
+  const S = Sim.create({ seed: 12 }), A = Sim.api(S);
+  at(S, 24 * 15 + 2);                             // day 16, 09:00: twelve guests
+  const gs = S.guests.filter(g => g.present && g.state === 'routine').slice(0, 8);
+  assert.ok(gs.length >= 8);
+  for (const g of gs) { g.owed = []; owe(g, 'kitchen', 2); g.sanction = null; }
+  S.player.busy = null;
+  for (const [i, g] of gs.slice(0, 6).entries()) { g.state = 'waiting'; g.wait = { queue: 'warden', since: S.t, arrivedAt: S.t + i }; S.queues.warden.push(g.id); }
+  assert.strictEqual(Sim.benchCount(S), 6);
+  assert.strictEqual(A.report(gs[6].id), false, 'the bench is full');
+  for (const g of gs.slice(0, 6)) S.ledger.push(g.id);
+  assert.strictEqual(A.writeUp(gs[7].id), false, 'tonight is full');
+});
+
+test('after a spanking in your study: aftercare, then corner time facing the stairwell wall, so the next can come in', () => {
+  const S = Sim.create({ seed: 5 }), A = Sim.api(S);
+  at(S, 2);
+  const g = S.guests.find(x => x.state === 'routine'); g.owed = []; owe(g, 'kitchen', 2);
+  Object.assign(S.player, House.SUITE, { path: [] });
+  g.state = 'waiting'; g.wait = { queue: 'warden', since: S.t - 30 * M, arrivedAt: S.t }; S.queues.warden.push(g.id);
+  Object.assign(g, House.BENCH[0], { room: 'stairs', path: [] });
+  assert.ok(A.serve(g.id));
+  assert.strictEqual(S.player.busy.station, 'study');
+  while (!(S.player.busy && S.player.busy.kind === 'after')) Sim.step(S, 10);
+  assert.strictEqual(g.state, 'after');
+  assert.ok(A.after(g.id, ['corner', 'kind']));
+  for (let i = 0; i < 30; i++) Sim.step(S, 10);
+  assert.ok(!S.player.busy, 'free once the kind word is said');
+  assert.strictEqual(g.state, 'sanction');
+  assert.strictEqual(g.goal.room, 'stairs'); assert.ok(House.WALL.some(w => w.x === g.goal.x && w.y === g.goal.y));
+});
+
+test('every room either has its places for a spanking or leads to one; the garden and orchard benches are across the knee only', () => {
+  for (const r of House.ROOMS) assert.ok(House.stationFor(r.id), r.id);
+  assert.strictEqual(House.STATIONS.garden.over, null); assert.strictEqual(House.STATIONS.orchard.over, null);
+  assert.ok(/desk/.test(House.STATIONS.study.over.label)); assert.ok(/top table/.test(House.STATIONS.refectory.over.label));
+});

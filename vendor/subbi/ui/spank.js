@@ -177,7 +177,7 @@ function open(o) {
       sync();
     }
     function flip() {
-      if (c.st.act) return;
+      if (c.st.act || o.otkOnly) return;   // (Linden Hold: o.otkOnly, where there's nothing to bend them over)
       const to = c.st.position === 'arm' ? 'otk' : 'arm';
       want = [to, to === 'otk' && c.st.implement === 'belt' ? 'hand' : c.st.implement]; goWant(); sync();
     }
@@ -509,7 +509,8 @@ function open(o) {
         toolB[k].classList.toggle('on', c.st.implement === k); toolB[k].classList.toggle('locked', lk); toolB[k].disabled = off || lk;
         const tt = pn(IMPL[k] + (askable(k) && !cold(k) ? ': new, ask first' : locked(k) ? ': not yet' : cold(k) ? ': once {theyre} warm' : '')); if (toolB[k].title !== tt) { toolB[k].title = tt; toolB[k].setAttribute('aria-label', tt); }
       }
-      posB.textContent = c.st.position === 'arm' ? 'Over your lap' : 'Over the sofa'; posB.disabled = moreB.disabled = off;
+      // (Linden Hold: o.overLabel, what's in this room to bend them over: 'Over the desk', 'Over the top table')
+      posB.textContent = c.st.position === 'arm' ? 'Over your lap' : o.otkOnly ? 'Across your knee only' : (o.overLabel || 'Over the sofa'); posB.disabled = moreB.disabled = off; if (o.otkOnly) posB.disabled = true;
       fitTools();
       if (setB) setB.disabled = busy || !setReady();
       countB.disabled = busy || !countReady();
