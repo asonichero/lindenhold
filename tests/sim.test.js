@@ -656,3 +656,23 @@ test('asked to keep an eye on someone, the cook deters them from the larder (and
   assert.ok(Math.abs(Sim.urges(S, g, b).kitchen - u0 / 2) < 1e-12);
   S.t += 7200; assert.strictEqual(Sim.urges(S, g, b).kitchen, u0, 'for a day or so, not for ever');
 });
+
+test('played, the night is yours to end: off the clock at lights out, to bed by your own feet, the alarm at 06:00, the report in person', () => {
+  const S = Sim.create({ seed: 11 }), bot = Bot.make('balanced'), A = Sim.api(S);
+  till(S, 1, 21.9, bot); S.human = true; S.player.busy = null; Object.assign(S.player, { x: 26, y: 20, room: 'hall', path: [] });
+  till(S, 1, 22.05);
+  assert.ok(S.offClock && !S.player.asleep, 'off the clock, and still up');
+  assert.ok(S.log.some(l => l.kind === 'clock' && /off the clock/.test(l.text)));
+  assert.strictEqual(A.sleep(), false, 'only at your bed');
+  Object.assign(S.player, { room: House.BED.room, x: House.BED.x, y: House.BED.y + 1 });
+  assert.strictEqual(A.sleep(), true); assert.ok(S.player.asleep);
+  while (S.t % (24 * H) < 6 * H + 5 * M || S.t % (24 * H) > 7 * H) Sim.step(S, 10);
+  assert.ok(!S.player.asleep && !S.offClock, 'woken by the alarm');
+  assert.ok(S.log.some(l => l.kind === 'clock' && /alarm/.test(l.text)));
+  // (the Night Steward waits in the study past 06:20, till their shift ends; met, the report's in person)
+  while (S.t % (24 * H) < 6 * H + 40 * M) Sim.step(S, 10);
+  assert.ok(!S.reported && S.steward.task && S.steward.task.kind === 'report', 'still waiting to tell you');
+  Object.assign(S.player, { room: S.steward.room, x: S.steward.x + 0.5, y: S.steward.y, path: [] });
+  assert.strictEqual(A.talk('steward'), true); assert.ok(S.reported);
+  assert.ok(S.log.some(l => l.kind === 'night' && l.inPerson));
+});

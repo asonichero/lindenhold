@@ -79,6 +79,15 @@ function atOf(e, pose) {
   return House.stairLift(e.x, e.y, e.room) > 0 ? Math.max(at, pic.toPx(e.x, House.STAIR.first.y + House.STAIR.first.h)[1] + 0.5) : at;
 }
 const SX = 1;      // (Subbi's room sprites at their own size, pixel for pixel, in a room drawn at Subbi's scale)
+// (the bed someone's lying on: which end its pillow is, and its blanket, as js/ui/art.js draws it)
+const BLANKETS = ['#5a7ab0', '#a8505a', '#5a8a5a'];
+function bedAt(e) {
+  const f = (House.FURNITURE[e.room] || []).find(f => f.kind === 'bed' && e.x >= f.x - 0.05 && e.x <= f.x + f.w + 0.05 && e.y >= f.y - 0.3 && e.y <= f.y + f.h + 0.3);
+  if (!f) return null; const R = House.room(e.room);
+  return { f, across: f.w > f.h, headLeft: f.x - R.x < R.x + R.w - (f.x + f.w), blanket: BLANKETS[Math.floor(f.x * 7 + f.y * 3) % 3] };
+}
+// (down for the night: under the covers. Lights out until the morning)
+const night = () => { const t = S.t % 86400; return t >= Sim.turnsOf(S).lightsOut || t < 7 * 3600; };
 function figure(look, body, e, o = {}) {
   const [qx, qy] = pic.toPx(e.x, e.y), lift = Math.round(House.stairLift(e.x, e.y, e.room) * ART.PXM), px = Math.round(qx - cam.x), py = Math.round(qy - cam.y) - lift;
   ctx.save();
@@ -93,6 +102,24 @@ function figure(look, body, e, o = {}) {
     ctx.drawImage(sp.c, 0, 0, sp.c.width, cut, x0, y0 + (cut - up) * SX, w, up * SX);
     ctx.restore();
     return { px, py, top: y0 + (cut - up) * SX };
+  }
+  const bed = o.pose === 'lie' && bedAt(e);
+  if (bed) {
+    // In bed: along it, their head on the pillow, on the mattress (not the floor); at night under the blanket, from the shoulders down, and
+    // resting by day on top of it. (Across the room, the pillow's at the end by the nearer wall; a bed along it has its head at the back.)
+    const f = bed.f, hp = Math.round(0.5 * ART.PXM), sp = sprite(look, body, 'stand', 'front', 0), w = sp.c.width, h = sp.c.height;
+    const [L, B] = pic.toPx(f.x, f.y), [R, F] = pic.toPx(f.x + f.w, f.y + f.h), l = L - cam.x, r = R - cam.x, b = B - cam.y - hp, fr = F - cam.y - hp;
+    if (bed.across) {
+      const cx = Math.round((l + r) / 2 + (bed.headLeft ? 3 : -3)), cy = Math.round((b + fr) / 2);
+      ctx.translate(cx, cy); ctx.rotate(bed.headLeft ? -Math.PI / 2 : Math.PI / 2); ctx.drawImage(sp.c, -w / 2, -h / 2); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (o.cover) { const bx = Math.round(bed.headLeft ? l + 22 : l + 2), bw = Math.round(r - l - 24); ctx.fillStyle = bed.blanket; ctx.fillRect(bx, Math.round(b) - 1, bw, Math.round(fr - b) + 5); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(bed.headLeft ? bx : bx + bw - 4, Math.round(b) - 1, 4, Math.round(fr - b) + 5); }
+      ctx.restore(); return { px: cx, py: Math.round(fr), top: Math.round(b) - 8 };
+    }
+    const cx = Math.round((l + r) / 2), y0 = Math.round(b) - 2;
+    ctx.save(); ctx.beginPath(); ctx.rect(Math.round(l), y0, Math.round(r - l), Math.round(fr) - y0 + 1); ctx.clip();   // (no longer than the bed: the feet under the foot of it)
+    ctx.drawImage(sp.c, cx - Math.round(w / 2), y0); ctx.restore();
+    if (o.cover) { const by = Math.round(b + (fr - b) * 0.38); ctx.fillStyle = bed.blanket; ctx.fillRect(Math.round(l), by, Math.round(r - l), Math.round(fr - by) + 3); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(Math.round(l), by, Math.round(r - l), 3); }
+    ctx.restore(); return { px: cx, py: Math.round(fr), top: y0 };
   }
   if (o.pose === 'lie' || o.pose === 'over') {
     const sp = sprite(look, body, 'stand', 'front', 0), w = sp.c.width * SX, h = sp.c.height * SX;
@@ -140,6 +167,7 @@ function drawGuest(v, g) {
     const cg = B && !B.kind && B.id !== g.id && S.guests.find(x => x.id === B.id);
     if (cg && cg.room === g.room && g.state !== 'correcting' && (st.pose === 'stand' || pz.work)) { st.pose = 'stand'; st.arms = undefined; st.facing = 'front'; st.flip = cg.x < g.x; st.frame = 0; }
   }
+  if (st.pose === 'lie') st.cover = night();
   const { px, py, top } = figure(g.look, g.body, g, st);
   if (v.wait) {
     const fr = Math.min(1, v.wait.mins / v.wait.of), y = top - 7;
@@ -168,7 +196,8 @@ function restOn(e) {
 function drawStaff(look, body, e, name, col, pose, facing) {
   const mv = e.path && e.path.length > 0, on = !mv && !pose ? restOn(e) : null;
   if (on) { pose = on.pose; facing = on.facing; }
-  const { px, py } = figure(look, body, e, stance(name, e, mv, pose || 'stand', facing));
+  const st = stance(name, e, mv, pose || 'stand', facing); if (st.pose === 'lie') st.cover = true;   // (asleep: under the covers)
+  const { px, py } = figure(look, body, e, st);
   label(name, px, py + 10, col, 'rgba(36,24,32,0.7)');
 }
 
@@ -193,8 +222,9 @@ function draw() {
   const St = S.steward; if (sees(P, St)) people.push({ at: atOf(St, St.asleep ? 'lie' : !(St.path && St.path.length) && restOn(St) ? restOn(St).pose : null), f: () => drawStaff(NIGHT_STEWARD_LOOK, 'f', St, St.on ? 'Night Steward' + (St.asleep ? ' (asleep)' : '') : 'Night Steward (off)', '#9ab0e8', St.asleep ? 'lie' : null) });
   if (S.deputy.on && sees(P, S.deputy)) people.push({ at: atOf(S.deputy, S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null), f: () => drawStaff(DEPUTY_LOOK, 'm', S.deputy, 'Deputy', '#d8a0c0', S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null, 'left') });
   if (P.who === 'warden') { const pp = v.player.pose, pose = pp.pose === 'lie' || pp.pose === 'sit' || pp.pose === 'profile' ? pp.pose : 'stand'; people.push({ at: atOf(P, P.path.length ? null : pose), f: () => {
-    const { px, py } = figure(WARDEN_LOOK, 'm', P, stance('warden', P, P.path.length > 0, pose, pp.facing, pp.arms));
-    ctx.strokeStyle = '#e8b84a'; ctx.beginPath(); ctx.ellipse(px, py, 11, 4, 0, 0, 7); ctx.stroke();
+    const wst = stance('warden', P, P.path.length > 0, pose, pp.facing, pp.arms); if (wst.pose === 'lie') wst.cover = true;   // (asleep: under the covers)
+    const { px, py } = figure(WARDEN_LOOK, 'm', P, wst);
+    if (wst.pose !== 'lie') { ctx.strokeStyle = '#e8b84a'; ctx.beginPath(); ctx.ellipse(px, py, 11, 4, 0, 0, 7); ctx.stroke(); }
   } }); }
   people.sort((a, b) => a.at - b.at).forEach(p => p.f());
   ctx.restore();
@@ -300,7 +330,10 @@ function msgLog() {
     if (NOTED[l.kind] && !jumping && !l.quiet && (l.kind !== 'sentBack' || /^You /.test(l.text))) note = { text: l.text, until: animT + (l.kind === 'inspect' ? 7 : 4) };
     if (l.kind === 'ping' && !jumping && !/^Night Steward/.test(l.text) && l.t > pingSeen) { pingSeen = l.t; if (Sound) Sound.play('pager'); notify({ ping: true, t: l.t, text: l.text.replace(/^Your tablet: /, ''), id: l.id }); }
     if (l.kind === 'slipped' && !jumping) { if (Sound) Sound.play('pager'); notify({ ping: true, t: l.t, text: l.text, id: l.id }); }
+    if (l.kind === 'clock' && (!jumping || /alarm/.test(l.text))) {   // (the alarm rings as the night ends: it's shown when you're awake)
+      if (Sound) Sound.play('pager'); notify({ ping: true, cal: true, t: l.t, text: l.text }); }
     if (!FROM[l.kind]) continue;
+    if (l.inPerson) { msgs.push({ t: l.t, from: FROM[l.kind], kind: l.kind, text: l.text, id: l.id, read: true }); continue; }   // (told you to your face)
     if ((l.kind === 'decide' || l.kind === 'answered') && !/Deputy/.test(l.text)) continue;
     if (jumping) { jumping.lines.push(l); continue; }
     if (l.kind === 'verdict') setTimeout(() => openTablet('house'), 50);
@@ -330,11 +363,15 @@ function endBriefing() {
 // ── Asleep, or away on a day you skip: the clock jumps forward, and it's all on the tablet when you're back ──
 const away = () => S.player.asleep || S.player.who !== 'warden';
 function startJump() {
-  jumping = { from: S.t, lines: [], why: S.player.asleep ? 'night' : 'off' };
-  $('jump').hidden = false; closeTablet();
+  const night = S.player.asleep && S.player.who === 'warden';
+  jumping = { from: S.t, lines: [], why: night ? 'night' : 'off', go: performance.now() + (night ? 900 : 0) };
+  closeTablet(); closeNotice(); notices = [];
+  if (night) { const f = $('fade'); f.hidden = false; requestAnimationFrame(() => f.classList.add('on')); } else $('jump').hidden = false;
 }
 function endJump() {
   const J = jumping; jumping = null; $('jump').hidden = true;
+  const f = $('fade'); f.classList.remove('on'); setTimeout(() => { if (!f.classList.contains('on')) f.hidden = true; }, 900);
+  if (J.why === 'night') return;   // (the night: the alarm's on the tablet, and the Night Steward's in your study)
   const count = k => J.lines.filter(l => l.kind === k).length;
   const head = J.why === 'night' ? `Overnight, ${Sim.hhmm(J.from)}–${Sim.hhmm(S.t)}` : `While you were off, ${Sim.hhmm(J.from)}–${Sim.hhmm(S.t)}`;
   const facts = [['I found or heard', J.lines.filter(l => l.kind === 'night' && /found|heard/.test(l.text)).length],
@@ -373,17 +410,31 @@ function noticeStep() {
   }
   const n = noticeOn = notices.shift(), m = n.m, long = m && isLong(m), box = $('notice'), c = box.firstElementChild;
   const who = n.id || (m && m.id), name = who && (S.guests.find(g => g.id === who) || {}).name;
-  c.className = 'panel card ' + (n.ping ? 'ping' : FROM_CLASS[m.from] || 'staff');
-  c.innerHTML = `<div class="mh"><b>${n.ping ? 'Bracelet' : esc(m.from)}</b><span class="dim">${Sim.hhmm(n.ping ? n.t : m.t)}</span>${notices.length ? `<span class="dim">${notices.length} more</span>` : ''}</div>` +
+  c.className = 'panel card ' + (n.cal ? 'cal' : n.ping ? 'ping' : FROM_CLASS[m.from] || 'staff');
+  c.innerHTML = `<div class="mh"><b>${n.cal ? 'Your timetable' : n.ping ? 'Bracelet' : esc(m.from)}</b><span class="dim">${Sim.hhmm(n.ping ? n.t : m.t)}</span>${notices.length ? `<span class="dim">${notices.length} more</span>` : ''}</div>` +
     (long ? `<div class="mt">${esc(subjectOf(m))}</div>` : `<div class="nt">${esc(n.ping ? n.text : m.text)}</div>`) +
     `<div class="row">${long ? `<button class="btn go" data-n="read">Read it on the tablet</button>` : `<button class="btn" data-n="ok">Mark as read</button><button class="btn go" data-n="tab">Open the tablet</button>`}</div>`;
   box.hidden = false;
   for (const b of c.querySelectorAll('[data-n]')) b.onclick = () => {
     const k = b.dataset.n; closeNotice();
     if (m && k !== 'read') m.read = true;
-    if (k === 'tab') openTablet(n.ping ? 'guests' : 'now');
+    if (k === 'tab') openTablet(n.ping && !n.cal ? 'guests' : 'now');
     if (k === 'read') openTablet('messages');
   };
+}
+// ── Your timetable: a ping as each block of the day begins, while you're on duty, with the first appointment booked in the block after
+// it. (The alarm at 06:00, and off the clock at lights out, come from the house.) ──
+let blockSeen = null;
+const planNow = () => { const plan = C.dayPlan(Sim.dowOf(S)), tod = S.t % 86400, ht = tod < 7 * 3600 ? tod + 86400 : tod, i = plan.findIndex(b => ht >= b.from && ht < b.to); return { plan, i, ht, base: S.t - ht }; };
+function blockPing() {
+  const { plan, i, base } = planNow(), b = plan[i]; if (!b) return;
+  const key = S.day + ':' + b.from; if (blockSeen === null || key === blockSeen) { blockSeen = key; return; }
+  blockSeen = key;
+  if (b.kind === 'night' || S.player.who !== 'warden' || S.player.asleep || !Sim.wardenOn(S)) return;
+  const nb = plan[i + 1], first = nb && S.appts.filter(a => a.at >= base + nb.from && a.at < base + nb.to).sort((a, z) => a.at - z.at)[0];
+  const g = first && S.guests.find(x => x.id === first.id);
+  if (Sound) Sound.play('pager');
+  notify({ ping: true, cal: true, t: S.t, text: `${Sim.hhmm(b.from % 86400)}: ${b.label}, until ${Sim.hhmm(b.to % 86400)}.` + (g ? ` First appointment in ${nb.label.toLowerCase()}: ${g.name} at ${Sim.hhmm(first.at)}.` : '') });
 }
 function closeNotice() { noticeOn = null; $('notice').hidden = true; }
 
@@ -518,13 +569,26 @@ function nowTab(v, who) {
   for (const a of v.appts) later.push(`${a.at} · ${who(a.id)}, to see you`);
   for (const x of v.sanctions.filter(x => x.state !== 'dodging')) later.push(`${x.at} · ${who(x.id)}: ${esc(x.label.toLowerCase())}${x.state === 'on' ? ' (now)' : ''}`);
   if (v.ledger.length) later.push(`Tonight: ${v.ledger.map(who).join(', ')}`);
-  later.push(`<span class="dim">The bench from ${Sim.hhmm(T.bench)}, the Reckoning at ${Sim.hhmm(T.reckoning)}, lights out ${Sim.hhmm(T.lightsOut % 86400)}.</span>`);
   if (v.sunday && (v.sunday.leaving.length || v.sunday.intakes.length)) later.push(`Changeover: ${v.sunday.leaving.length ? 'leaving, ' + v.sunday.leaving.map(esc).join(', ') + ' (to see you from 16:00)' : ''}${v.sunday.leaving.length && v.sunday.intakes.length ? '; ' : ''}${v.sunday.intakes.length ? 'intakes, ' + v.sunday.intakes.map(esc).join(', ') : ''}.`);
   const ending = S.guests.filter(g => g.present && g.term && g.term.ends - S.day <= 14 && g.term.ends > S.day);
   if (ending.length) later.push(`Terms ending: ${ending.map(g => `${who(g.id)} (${g.term.ends - S.day <= 7 ? 'this Sunday' : 'in a fortnight: review this Sunday'})`).join(', ')}`);
   if (v.rota.length) later.push(`<span class="dim">Breakfast rota: ${v.rota.map(esc).join(', ')}</span>`);
-  h += `<div class="cols2"><div><h3>Needs you</h3>${need.length ? need.map(n => `<div class="ti">${n.html}</div>`).join('') : '<p class="dim">Nothing. Walk the house.</p>'}</div><div><h3>Later today</h3>${later.map(x => `<div class="ti">${x}</div>`).join('')}</div></div>`;
+  h += `<div class="cols3"><div><h3>Needs you</h3>${need.length ? need.map(n => `<div class="ti">${n.html}</div>`).join('') : '<p class="dim">Nothing. Walk the house.</p>'}</div><div><h3>Later today</h3>${later.map(x => `<div class="ti">${x}</div>`).join('')}</div><div><h3>Your timetable</h3>${timetable()}</div></div>`;
   return h;
+}
+// Your timetable, today: the alarm, the day's blocks (the one on now marked, and how many appointments are booked in each), off the
+// clock at lights out, and tomorrow's alarm, or a day off.
+function timetable() {
+  const { plan, i, base } = planNow(), dow = Sim.dowOf(S), W = C.STAFF.warden;
+  const onAt = (d, t) => W.some(w => w.dows.includes(d % 7) && t >= w.from && t < w.to), row = (at, text, cls = '') => `<div class="tt ${cls}"><b>${at}</b>${text}</div>`;
+  let h = onAt(dow, C.MORNING.rise) ? row('06:00', 'Alarm; the night\'s report', i >= 0 ? 'past' : '') : W.some(w => w.dows.includes(dow)) ? row(Sim.hhmm(W.find(w => w.dows.includes(dow)).from), 'On duty') : row('', 'Your day off', 'dim');
+  plan.forEach((b, k) => {
+    if (b.kind === 'wake' && b.from >= 24 * 3600) return;   // (tomorrow's rising: after the alarm, below)
+    const n = S.appts.filter(a => a.at >= base + b.from && a.at < base + b.to).length;
+    h += row(Sim.hhmm(b.from % 86400), b.kind === 'night' ? 'Off the clock' : esc(b.label) + (n ? ` <span class="gold">· ${n} appt${n > 1 ? 's' : ''}</span>` : ''), k === i ? 'on' : k < i ? 'past' : '');
+  });
+  const tmr = (dow + 1) % 7;
+  return h + (onAt(tmr, C.MORNING.rise) ? row('06:00', 'Alarm, tomorrow', 'dim') : row('', 'Tomorrow off', 'dim'));
 }
 // The House: standing and the review, terms, today's figures, the week's teams and the day.
 function houseTab(v) {
@@ -782,11 +846,13 @@ function radial(g, px, py, menu) {
     R.appendChild(b);
   });
 }
-function staffRadial(px, py) {
-  const R = $('radial'), P = S.player, K = S.cook; R.innerHTML = ''; R.hidden = false; R.style.left = px + 'px'; R.style.top = py + 'px';
-  const who = document.createElement('div'); who.className = 'who panel'; who.textContent = K.who === 'relief' ? 'Relief cook' : 'Cook'; R.appendChild(who);
-  const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Talk'; const ok = !P.busy && Math.hypot(K.x - P.x, K.y - P.y) <= 3; b.disabled = !ok; if (!ok) b.title = 'Walk up to them first';
-  b.style.left = '0px'; b.style.top = '-72px'; b.onclick = e => { e.stopPropagation(); A.talk('cook'); R.hidden = true; }; R.appendChild(b);
+function staffRadial(px, py, k) {
+  const R = $('radial'), P = S.player, K = k === 'steward' ? S.steward : S.cook; R.innerHTML = ''; R.hidden = false; R.style.left = px + 'px'; R.style.top = py + 'px';
+  const who = document.createElement('div'); who.className = 'who panel'; who.textContent = k === 'steward' ? 'Night Steward' : K.who === 'relief' ? 'Relief cook' : 'Cook'; R.appendChild(who);
+  // (the Night Steward, of a morning: the night's report, wherever you meet them)
+  const due = k !== 'steward' || (!S.reported && K.task && K.task.kind === 'report');
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = k === 'steward' ? 'The night\'s report' : 'Talk'; const ok = due && !P.busy && Math.hypot(K.x - P.x, K.y - P.y) <= 3; b.disabled = !ok; if (!ok) b.title = due ? 'Walk up to them first' : 'Nothing to report yet';
+  b.style.left = '0px'; b.style.top = '-72px'; b.onclick = e => { e.stopPropagation(); A.talk(k); R.hidden = true; }; R.appendChild(b);
 }
 // ── Overheard: what guests say to each other, as a bubble over them a few seconds (real ones: the house's are too quick to read) ──
 const bubbles = []; let heardT = 0;
@@ -816,7 +882,11 @@ cv.addEventListener('click', e => {
   const R = $('radial'); if (!R.hidden) { R.hidden = true; return; }
   const { mx, my, cx, cy, sx, sy } = toWorld(e);
   const g = guestAt(cx, cy); if (g) { radial(g, sx, sy); return; }
-  { const K = S.cook; if (K.on && !K.away && sees(S.player, K)) { const [x, y] = pic.toPx(K.x, K.y); if (Math.abs(cx - x) < 15 && cy < y + 4 && cy > y - 62) { staffRadial(sx, sy); return; } } }
+  { const K = S.cook; if (K.on && !K.away && sees(S.player, K)) { const [x, y] = pic.toPx(K.x, K.y); if (Math.abs(cx - x) < 15 && cy < y + 4 && cy > y - 62) { staffRadial(sx, sy, 'cook'); return; } } }
+  { const St = S.steward; if (St.on && !St.asleep && sees(S.player, St)) { const [x, y] = pic.toPx(St.x, St.y); if (Math.abs(cx - x) < 15 && cy < y + 4 && cy > y - 62) { staffRadial(sx, sy, 'steward'); return; } } }
+  // (your bed: off the clock, a click on it ends the day)
+  { const f = S.player.room === House.BED.room && (House.FURNITURE[S.player.room] || []).find(f => f.kind === 'bed' && mx > f.x - 0.1 && mx < f.x + f.w + 0.1 && my > f.y - 0.7 && my < f.y + f.h + 0.2);
+    if (f && !S.player.busy) { if (!A.sleep()) note = { text: S.offClock ? 'Not now.' : `Not yet: you're on until ${Sim.hhmm(Sim.turnsOf(S).lightsOut)}.`, until: animT + 3 }; return; } }
   const d = doorsOf(S.player.room).find(d => { const [x, y] = signAt(d); return Math.abs(x - cx) < 34 && Math.abs(y - 3 - cy) < 9; }); if (d && !S.player.busy) { through(d); return; }
   if (S.player.busy) return;
   if (indoor(S.player.room)) {
@@ -868,13 +938,13 @@ function tick(now) {
     if (!jumping && away() && !live) startJump();
     if (jumping) {
       // (nine game minutes a frame: a night in about a second)
-      for (let i = 0; i < 54 && away(); i++) Sim.step(S, 10, ctl);
-      msgLog(); $('jumpClock').textContent = Sim.view(S).clock;
+      if (now >= jumping.go) for (let i = 0; i < 54 && away(); i++) { Sim.step(S, 10, ctl); if (S.player.who !== 'warden') jumping.why = 'off'; }
+      msgLog(); blockSeen = null; $('jumpClock').textContent = Sim.view(S).clock;
       if (!away()) endJump();
     } else if (!tabOpen && !held && !live && !preRun && !noticeOn && !thought && !Sim.paused(S)) {
       let game = real * (S.player.busy && !walking() ? C.CLOCK.scene : Sim.R) * speed;
       while (game > 0) { const dt = Math.min(10, game); steer(dt); Sim.step(S, dt, ctl); game -= dt; }
-      animT += real; msgLog(); arrived();
+      animT += real; msgLog(); blockPing(); arrived();
       if ((sinceSave += real) > 60) autosave();
     }
     draw();
@@ -979,6 +1049,6 @@ function resume(k) { $('gate').remove(); $('game').hidden = false; if (Sound && 
   }
 }
 if (q.has('adult')) { if (q.has('continue') && saveInfo(q.get('continue') || 'auto')) resume(q.get('continue') || 'auto'); else enter(); }
-window.__S = () => S; window.__G = { correct, openTablet, closeTablet, msgs: () => msgs, intro: () => intro, scene, saveTo, loadFrom };
+window.__S = () => S; window.__G = { correct, openTablet, closeTablet, msgs: () => msgs, intro: () => intro, scene, saveTo, loadFrom, A: () => A, px: (x, y) => { const [a, b] = pic.toPx(x, y), r = cv.getBoundingClientRect(); return [r.left + (a - cam.x) / CW * r.width, r.top + (b - cam.y) / CH * r.height]; }, notices: () => ({ on: noticeOn, n: notices.length, tab: tabOpen, held, live, preRun, thought: !!thought }) };
 requestAnimationFrame(tick);
 })();

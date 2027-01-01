@@ -300,6 +300,11 @@ function api(S) {
   const r = () => rngOf(S), save = rr => { S.rng = rr.state; };
   const P = S.player;
   const A = {
+    // To bed, off the clock, at your bed: the day's over (and the morning's alarm at 06:00, on a working day).
+    sleep() {
+      if (P.busy || P.asleep || P.who !== 'warden' || !S.offClock || P.room !== House.BED.room) return false;
+      P.path = []; P.goal = null; Object.assign(P, House.BED); P.asleep = true; return true;
+    },
     goTo(pt) { if (P.busy || P.asleep) return false; P.path = House.route(P, pt); P.goal = pt; return true; },
     // A passing smack: upkeep, not a punishment. It answers nothing (whatever they owe stays owed, and a breach you see is caught as ever);
     // it works on their mood, like a clicked bottom. Warranted (a defiance marker up, or just faded, or something going on now): defiance
@@ -440,6 +445,7 @@ function api(S) {
     talk(who) {
       if (P.busy || P.asleep || P.who !== 'warden') return false;
       const rr = r();
+      if (who === 'steward') { const St = S.steward; if (!reportDue(S) || Math.hypot(St.x - P.x, St.y - P.y) > 3) return false; report(S, rr); save(rr); return true; }
       if (who === 'cook') { const K = S.cook; if (!K.on || K.away || Math.hypot(K.x - P.x, K.y - P.y) > 3) return false; openTalk(S, 'cook', 'cook', rr); save(rr); return true; }
       const g = byId(S, who); if (!g || !g.present || g.state !== 'routine' || g.breach || g.talking || g.sanction || Math.hypot(g.x - P.x, g.y - P.y) > 2.5) return false;
       openTalk(S, g, g.approach ? g.approach.topic : 'chat', rr, g.approach ? g.approach.data : null); save(rr); return true;
@@ -1134,7 +1140,7 @@ function waiting(S, g, r) {
   }
 }
 // ── The bracelets ──
-const P_asleep = S => S.player.asleep;
+const P_asleep = S => S.player.asleep || !!S.offClock;   // (the night's the Night Steward's, once you're off the clock, up or not)
 // What the bracelet can tell: the room, if it's indoors or the barn; else just outside.
 const zoneOf = room => { const R = House.room(room); return R && (R.kind === 'in' || room === 'barn') ? room : 'outside'; };
 const ZONE_LABEL = z => z === 'outside' ? 'Outside' : House.room(z).label;
@@ -1204,6 +1210,14 @@ function nightPlan(S) {
   return plan;
 }
 const ST_WALK = () => NIGHT.walk / R;
+// The night's report, in person: in the study, or wherever you meet them on their way to it. Then to their room.
+function report(S, r) {
+  const St = S.steward, book = S.book.map(b => ({ id: b.id }));
+  deliverBook(S, 'report'); St.task = null; St.doing = 'off to their room';
+  St.goal = { x: House.STEWARD_SPOT.x, y: House.STEWARD_SPOT.y, room: 'stewardRoom' }; St.path = House.route(St, St.goal);
+  if (S.human) openTalk(S, 'steward', 'steward', r, { book });
+}
+const reportDue = S => { const St = S.steward; return St.on && !S.reported && St.task && St.task.kind === 'report'; };
 function stewardStep(S, dt, r) {
   const St = S.steward;
   if (!St.on) return;
@@ -1232,8 +1246,9 @@ function stewardStep(S, dt, r) {
   if (!St.task) { const i = St.plan.findIndex(p => p.at <= S.t); if (i >= 0) { St.task = St.plan.splice(i, 1)[0]; St.stop = -1; St.dwellUntil = 0; St.doing = St.task.kind; St.path = []; } }
   if (St.task) {
     if (St.task.kind === 'report' && St.room === 'study' && !St.path.length) {
-      if (S.player.room === 'study' && !S.player.busy) { const book = S.book.map(b => ({ id: b.id })); deliverBook(S, 'report'); St.task = null; if (S.human) openTalk(S, 'steward', 'steward', r, { book }); }
-      else if (tod(S) >= MORNING.rota) { deliverBook(S, 'desk'); St.task = null; }
+      // (in the study until their shift ends, to tell you in person; gone by then, the book's left on your desk)
+      if (S.player.room === 'study' && !S.player.busy && !S.player.asleep && S.player.who === 'warden') report(S, r);
+      else if (!S.human && tod(S) >= MORNING.rota) { deliverBook(S, 'desk'); St.task = null; }
       if (St.task) return;
     }
     if (St.task && St.task.stay && St.stop >= 0 && !St.path.length) return;   // (taking the muster, until they go off)
@@ -1393,7 +1408,8 @@ function deliverBook(S, how) {
   if (S.reported) return; S.reported = true;
   for (const { id, br } of S.book) { const g = byId(S, id); if (g && g.present) owe(S, g, br, 'night'); }
   if (how === 'report') S.cur.reported = 1;
-  log(S, 'night', `The Night Steward's ${how === 'report' ? 'report' : how === 'desk' ? 'book, left on your desk' : how === 'deputy' ? 'book, for the Deputy' : 'book, at the muster'}: ${S.book.length ? S.book.length + ' noted overnight' : 'a quiet night'}.`);
+  const inPerson = how === 'report';
+  log(S, 'night', `The Night Steward's ${how === 'report' ? 'report' : how === 'desk' ? 'book, left on your desk' : how === 'deputy' ? 'book, for the Deputy' : 'book, at the muster'}: ${S.book.length ? S.book.length + ' noted overnight' : 'a quiet night'}.`, inPerson ? { inPerson: true } : undefined);
   S.book = [];
 }
 
@@ -1459,8 +1475,11 @@ function lightsOut(S, r) {
   const gs = S.guests.filter(g => g.present); S.rota = [];
   for (let k = 0; k < Math.min(ROTA, gs.length); k++) { const g = gs[(S.rotaNext + k) % gs.length]; S.rota.push(g.id); g.rotaToday = true; }
   S.rotaNext = (S.rotaNext + ROTA) % Math.max(1, gs.length);
-  // You go to bed (or the Deputy goes home); the Night Steward, on since 19:00, takes the night.
-  P.busy = null; P.path = []; Object.assign(P, House.BED); P.asleep = true; P.lunch = false;
+  // You go to bed (or the Deputy goes home); the Night Steward, on since 19:00, takes the night. Played, you're off the clock: to bed
+  // when you like, by your own feet (A.sleep, at the bed), the night the Night Steward's meanwhile.
+  P.busy = null; P.lunch = false; S.offClock = true;
+  if (S.human && P.who === 'warden') log(S, 'clock', `${hhmm(S.t)}: you're off the clock. The Night Steward has the house; get some rest.`);
+  else { P.path = []; Object.assign(P, House.BED); P.asleep = true; }
   if (P.who === 'deputy') { P.who = 'away'; log(S, 'staff', 'The Deputy goes home, by the iron gate.'); }
   for (const g of S.guests) { g.away = null; if (g.state === 'routine') walkTo(g, bedOf(g)); }
   if (!S.steward.on) stewardOn(S, r);
@@ -1502,7 +1521,7 @@ function staffStep(S, r) {
     handBook(); log(S, 'staff', 'The Deputy Warden arrives, by the iron gate.');
   } else if (want === 'warden' && P.who !== 'warden') {
     if (P.who === 'deputy') { log(S, 'staff', 'The Deputy hands over to you: who\'s been answered, who\'s still owed, and what\'s appointed.'); S.pending = 'deputy'; }
-    Object.assign(P, { who: 'warden', asleep: false, lunch: false, path: [] }, House.SUITE);
+    Object.assign(P, { who: 'warden', asleep: false, lunch: false, path: [] }, House.SUITE); S.offClock = false;
     if (P.busy && P.busy.kind === 'talk') dropTalk(S);
     if (P.busy && P.busy.kind !== 'after') P.busy = null;
   } else if (!want && P.who === 'deputy') { P.who = 'away'; P.busy = null; P.path = []; Object.assign(P, House.BED); P.asleep = true; }
@@ -1516,8 +1535,8 @@ function staffStep(S, r) {
 }
 // 06:00: you rise, for the Night Steward's report in your study and an hour to plan the day.
 function rise(S, r) {
-  S.player.asleep = false;
-  log(S, 'rise', `06:00: you're up. The Night Steward's report is in your study.`);
+  S.player.asleep = false; S.offClock = false;
+  log(S, S.human ? 'clock' : 'rise', `06:00: your alarm. The Night Steward will be in your study to report, until ${hhmm(S.t - tod(S) + (S.steward.who === 'B' ? STAFF.night.B.off : STAFF.night.A.off))}.`);
 }
 // The Night Steward goes off duty (and to bed, or home).
 function offDuty(S, r) {
@@ -1526,6 +1545,7 @@ function offDuty(S, r) {
 }
 // 07:00: the day turns: last night found out, the day's figures kept, departures and arrivals. (The muster has its own time.)
 function morning(S, r) {
+  S.offClock = false;   // (up or not, the day's begun)
   // Night breaches, found as evidence (or owned up to).
   for (const g of S.guests) {
     if (!g.present) continue;

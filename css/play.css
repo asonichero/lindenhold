@@ -109,3 +109,14 @@ body.play #scene.twocol .deck { width: calc(var(--u) * 410); }
 body.play #scene.twocol .ctl { display: block; columns: 2; column-gap: calc(var(--u) * 8); overflow: visible; }
 body.play #scene.twocol .ctl > * { break-inside: avoid; margin-bottom: calc(var(--u) * 4); }
 body.play #scene.twocol .view { width: min(calc(100vw - var(--u) * 434), calc((100vh - var(--u) * 12) * 192 / 120)); }
+/* (to bed: the night fades through black, to the morning alarm) */
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 0.85s; z-index: 41; pointer-events: none; }
+#fade.on { opacity: 1; pointer-events: auto; }
+#notice .card.cal { border-left-color: #c89a3a; }
+#tablet .cols3 { display: grid; grid-template-columns: 1fr 1fr max-content; gap: 0 18px; }
+#tablet .cols3 > div { min-width: 0; }
+#tablet .tt { display: flex; gap: 6px; padding: 0 4px; line-height: 1.2; white-space: nowrap; }
+#tablet .tt b { flex: none; width: 2.9em; font-weight: normal; color: #8a6a5a; }
+#tablet .tt.on { background: #f2d27a; } #tablet .tt.on b { color: inherit; }
+#tablet .tt.past { opacity: 0.5; } #tablet .tt.dim { color: #8a6a5a; }
+#tablet .gold { color: #a8741a; }

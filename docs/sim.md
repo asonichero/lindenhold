@@ -499,3 +499,13 @@ Balanced: verdict 3/1/0, mean score 65.
   only denials explains the drop on its own (each run 59–60), so it is spread across the new flow. Balanced and
   dealer play are about where they were.
 
+## Round 15: the scene in landscape, and a night you end
+
+- **Changes.** The correction scene lays out in landscape: the picture on the left, the controls beside it, in two
+  columns if one would need a scroll. Played, lights out no longer puts you to bed: you're off the clock, and you end
+  the day by clicking your bed. The alarm wakes you at 06:00. The Night Steward waits in the study until their shift
+  ends, reports in person (or wherever you meet them), then goes to their room. The Now tab has your timetable, and each
+  block pings as it starts. Guests in bed lie along it, heads on the pillow: over the covers by day, under them at night.
+- **Balance.** The bot's night is unchanged, apart from the Night Steward leaving the study after the report.
+  Balanced play over 56 days × 4 seeds: verdict score 65.3, verdicts 4/0/0 (was 64.5, 3/1/0).
+

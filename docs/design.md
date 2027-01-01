@@ -129,7 +129,8 @@ means no induction.
     - **23:30, a round** of the passage and both dorms; then **asleep on call** in their room until **05:30**: the
       bracelet app wakes them, a few minutes slow, and they hear much less;
     - **05:30, a last round**; **06:00, the report** in your study on your working mornings (**the book**, what they
-      heard or found, for you to answer; left on your desk at 06:20 if you're not there). That leaves you **an hour
+      heard or found, for you to answer). They wait in your study until their shift ends, and you can take the report
+      from them if you meet them on their way there; if you miss them, the book is left on your desk. That leaves you **an hour
       to plan the day's discipline** before the muster. On your days off they take the muster and give the book to
       the Deputy at 08:00.
     - A goes off at 07:00; B, whose nights run into your days off, at 08:00.
@@ -541,6 +542,18 @@ A bracelet ping, or a new message, stops the clock and comes up by itself, once 
 - **More than three at once** (after a long correction, say): a single notice for all of them.
 
 Opening the tablet clears whatever is queued; it's all there.
+
+**Your timetable** is on the Now tab: the 06:00 alarm, each block of the day (the one on now marked, and how many
+appointments are booked in each), off the clock at lights out, and tomorrow's alarm or day off. It pings as each block
+starts while you're on duty, naming the first appointment booked in the block after.
+
+### The night
+
+At 22:00 a ping tells you you're off the clock and suggests you get some rest. Nothing moves you: the Night Steward has
+the house (bracelet pings go to them), and you walk to your bedroom yourself. A click on your bed ends the day. The
+screen fades through black, the night passes, and your alarm wakes you at 06:00 on a working morning. The night's report
+comes from the Night Steward in person, not as a message. Guests resting by day lie on top of their covers; down for the
+night, they're under them.
 
 ### 22:00: undisciplined
 
