@@ -351,7 +351,7 @@ function briefing() {
     ['Counsellor', 'Tonight: intakes', `${n} guests arrived this afternoon and have had supper. They're on the bench outside your study. See them one at a time: set the tone, go over their Accord with them, hear why they're here, and settle their term. Listen to how they talk. It tells you who's defiant, who's wary, who's carrying something, and who's already on side. What they say goes in their file. — Ruth`],
     ['Counsellor', 'Their induction', `End each intake by deciding their induction: a spanking for nothing they've done, so they know from the first night that the rules here are real. Light for someone already on side, Moderate for most, Firm for the openly defiant, or none if the talk was enough. Too light and they'll test you; too hard and they'll resent you. It stays within their Accord, and Red stops it. — Ruth`],
     ['Deputy Warden', 'The week', `Weekdays are yours, 06:00 to 22:00. I run the house on Fridays and Saturdays and on Sunday until 16:00, and hand over to you then. The Night Steward has the nights and brings you the night's report at 06:00; the cook has the kitchen and will send you anyone caught where they shouldn't be. Evenings end with the Reckoning in your study: whoever's still owed something, seen before lights out at 22:00. — Sam`],
-    ['Deputy Warden', 'Getting about', `Click the floor to walk, or use WASD; click a doorway's sign to go through. Click a guest for what you can do: talk, a passing smack for their mood, correct them there and then, send them to wait on the bench, or see them later. This tablet (T) has Now (who needs you), Guests, Messages and the House; the clock stops while it's open. Space pauses. — Sam`],
+    ['Deputy Warden', 'Getting about', `Click the floor to walk, or use WASD; click a doorway's sign to go through. Click a guest and you'll go over to them (they'll stop for you), or stand beside one and press E: talk, correct them there and then, send them to wait on the bench, or see them later. This tablet (T) has Now (who needs you), Guests, Messages and the House; the clock stops while it's open. Space pauses. — Sam`],
     ['Counsellor', 'Ready when you are', `Nothing they do tonight counts against them; from seven tomorrow morning it does. First in is ${first ? first.name : 'the first of them'}. Good luck. — Ruth`],
   ].map(([from, title, text]) => ({ t: S.t, from, title, text, read: true, intro: true }));
 }
@@ -397,7 +397,7 @@ function subjectOf(m) {
 }
 function notify(n) { if (intro || tabOpen) return; notices.push(n); }
 function noticeStep() {
-  if (noticeOn || !notices.length || live || preRun || jumping || tabOpen || intro || document.getElementById('talk')) return;
+  if (noticeOn || !notices.length || live || preRun || jumping || tabOpen || intro || menu || document.getElementById('talk')) return;
   if (notices.length > 3) {   // (a pile of them, after a long stretch: one notice for all of them)
     const all = notices; notices = []; noticeOn = { all };
     const box = $('notice'), c = box.firstElementChild, nm = all.filter(n => n.m).length, np = all.length - nm;
@@ -452,7 +452,7 @@ function thinkStep() {
   benchIds = S.queues.warden.slice();
   if (P.room !== 'study' || P.asleep || P.who !== 'warden') nextDue = false;
   if (!nextDue || thought || B || P.path.length || Math.hypot(P.x - House.SUITE.x, P.y - House.SUITE.y) > 0.1) return;
-  if (noticeOn || notices.length || live || preRun || jumping || tabOpen || intro || document.getElementById('talk') || !Dialogue) return;
+  if (noticeOn || notices.length || live || preRun || jumping || tabOpen || intro || menu || document.getElementById('talk') || !Dialogue) return;
   const gone = leftBy && S.guests.find(x => x.id === leftBy.id);   // (once they're out of the room)
   if (gone && gone.room === 'study' && performance.now() - leftBy.at < 8000) return;
   nextDue = false;
@@ -547,12 +547,14 @@ function msgCard(m, fresh) {
   return `<div class="msg ${cls}${fresh ? ' new' : ''}"><div class="mh"><b>${esc(m.from)}</b><span class="dim">${Sim.hhmm(m.t)}</span>${m.id ? `<button class="link" data-file="${m.id}">${esc((S.guests.find(g => g.id === m.id) || {}).name || '')}</button>` : ''}</div>${m.title ? `<div class="mt">${esc(m.title)}</div>` : ''}<div>${esc(m.text)}</div>${m.lines ? `<details><summary>The log</summary>${m.lines.map(l => `<div class="dim small">${esc(l)}</div>`).join('')}</details>` : ''}</div>`;
 }
 // Now: the state of things in a line, then what needs you (left) and the rest of today (right).
+const dur = secs => { const m = Math.round(secs / 60); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m}m`; };
 function nowTab(v, who) {
   const T = Sim.turnsOf(S), tod = S.t % 86400, inSuite = S.player.room === 'study' || S.player.room === 'stairs', avg = standingAvg();
   const prev = S.standing.length >= 14 ? Math.round(S.standing.slice(-14, -7).reduce((a, x) => a + x, 0) / 7) : null, trend = avg == null || prev == null ? '' : avg > prev + 1 ? ' ↑' : avg < prev - 1 ? ' ↓' : ' →';
   const plan = C.dayPlan(Sim.dowOf(S)), ht = tod < 7 * 3600 ? tod + 86400 : tod, i = plan.findIndex(b => ht >= b.from && ht < b.to), cur = plan[i], nxt = plan[i + 1];
   const next = v.appts[0], days = Math.max(0, 56 - S.day);
-  let h = `<div class="strip"><span>Bench <b>${v.bench}/${House.BENCH.length}</b></span><span>Tonight <b>${v.tonight}/${House.BENCH.length}</b></span><span>Next <b>${next ? esc(next.at + ' ' + next.name) : '—'}</b></span><span>Standing <b>${avg == null ? '—' : avg}${trend}</b></span><span>${S.verdict ? 'Reviewed' : `Review in <b>${days}</b> days`}</span></div>`;
+  const load = Sim.tonightLoad(S);
+  let h = `<div class="strip"><span>Bench <b>${v.bench}/${House.BENCH.length}</b></span><span>Tonight <b>${v.tonight}/${House.BENCH.length}</b>${load.n ? ` <b class="${load.secs > load.window ? 'red' : ''}" title="Tonight's list, in time, against what's left of the Reckoning">· ${dur(load.secs)} of ${dur(load.window)}</b>` : ''}</span><span>Next <b>${next ? esc(next.at + ' ' + next.name) : '—'}</b></span><span>Standing <b>${avg == null ? '—' : avg}${trend}</b></span><span>${S.verdict ? 'Reviewed' : `Review in <b>${days}</b> days`}</span></div>`;
   h += `<p class="dim">${cur ? `${esc(cur.label)} until ${Sim.hhmm(cur.to % 86400)}` : esc(v.block)}${nxt ? `, then ${esc(nxt.label.toLowerCase())}` : ''}. ${v.inCharge === 'warden' ? '' : `In charge: ${v.inCharge === 'deputy' ? 'the Deputy Warden' : 'the staff'}.`}</p>`;
   // Needs you
   const need = [];
@@ -598,7 +600,7 @@ function houseTab(v) {
     (V ? `<div class="panel verdict"><b>The season's review: ${V.score}</b><br>The licence is <b>${V.level === 'renewed' ? 'renewed' : V.level === 'conditions' ? 'renewed, with conditions' : 'revoked'}</b>. ${V.completed} finished their terms (${V.well} settled); ${V.left} walked out. The house runs on.</div>`
       : `<p>The licence review: <b>day 56</b>, in ${days} days. ${Sim.SEASON.renew}+ renews it; ${Sim.SEASON.conditions}+ with conditions; below that, it's revoked.</p>`) +
     `<p>Terms finished: <b>${S.completed.length}</b> (${S.completed.filter(c => c.well).length} settled) · walked out: <b>${S.left.length}</b></p></div>`;
-  h += `<div><h3>Today</h3>` + [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Owned up', d.confessions], ['Fair / light / hard', `${d.fair} / ${d.under} / ${d.over}`], ['Passing smacks', d.smacks], ['Punishments set / done / dodged', `${d.sanctions} / ${d.sanctionsDone} / ${d.dodged}`], ['Aftercare', d.aftercare], ['Talks', d.talks], ['Undisciplined', d.undisciplined]].map(([k, x]) => `<div class="rowi"><span>${k}</span><b>${x}</b></div>`).join('') + `</div></div>`;
+  h += `<div><h3>Today</h3>` + [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Owned up', d.confessions], ['Fair / light / hard', `${d.fair} / ${d.under} / ${d.over}`], ['Punishments set / done / dodged', `${d.sanctions} / ${d.sanctionsDone} / ${d.dodged}`], ['Aftercare', d.aftercare], ['Talks', d.talks], ['Undisciplined', d.undisciplined]].map(([k, x]) => `<div class="rowi"><span>${k}</span><b>${x}</b></div>`).join('') + `</div></div>`;
   const by = {}; for (const g of v.guests) (by[g.team || '—'] = by[g.team || '—'] || []).push(g);
   h += `<div class="cols2"><div><h3>This week's teams</h3>${Object.entries(by).map(([t, gs]) => `<div class="rowi"><b>${esc(t)}</b><span>${gs.map(g => esc(g.name)).join(', ')}</span></div>`).join('')}</div>`;
   const plan = C.dayPlan(Sim.dowOf(S)); h += `<div><h3>${esc(v.weekday)}</h3><div class="cols">${plan.map(b => `<div class="small">${Sim.hhmm(b.from % 86400)} ${esc(b.label)}</div>`).join('')}</div></div></div>`;
@@ -790,12 +792,13 @@ function fitScene() {
 }
 function scene(g) {
   const id = g.id; live = id;
-  const fitT = setInterval(() => { if (live !== id) { clearInterval(fitT); return; } fitScene(); }, 250); $('convo').hidden = true; $('radial').hidden = true;
+  const fitT = setInterval(() => { if (live !== id) { clearInterval(fitT); return; } fitScene(); }, 250); $('convo').hidden = true; closeMenu();
   const c = S.player.busy.c, st = Sim.view(S).player.station, room = (st && st.room) || S.player.room;
   const setting = { floor: { boards: 'boards', flags: 'flags', tiles: 'flags', grass: 'grass', gravel: 'earth', earth: 'earth', woods: 'grass' }[floorOf(room)], seat: SEAT(st && st.otk), over: st && st.over ? (/desk/i.test(st.over) ? 'desk' : 'table') : null };
   Spank.open({ look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, profile: g.profile, rel: Guests.rel(g), marks: {},
     rng: Engine.Rng.create((S.t * 31 + 7) >>> 0), name: g.name, word: 'Red', scale: 1, hideMarks: false, still: false, setting,
     clothes: { top: 'down', bottoms: 'up', under: 'up' },   // (always clothed to begin with)
+    handOnly: !!(S.player.busy.x && S.player.busy.x.immediate && S.player.busy.station !== 'study'),   // (away from your study: the hand alone)
     voice: Talk ? { you: k => Talk.SCENE.you[k] || null, react: k => Talk.SCENE.you[k] ? Talk.say(Talk.SCENE.react, g, ur) : null } : { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12],
     aim: Object.assign({}, Engine.BANDS[c.band]), overLabel: st && st.over || undefined, otkOnly: !!(st && !st.over), position: st && st.place === 'over' && st.over ? 'arm' : 'otk' }).then(res => {
     live = null;
@@ -814,45 +817,85 @@ function guestAt(cx, cy) {
   for (const g of S.guests) if (g.present && sees(S.player, g)) { const [x, y] = pic.toPx(g.x, g.y); if (Math.abs(cx - x) < 15 && cy < y + 4 && cy > y - 62) { const d = Math.abs(cx - x) + Math.abs(cy - y + 30); if (d < bd) { bd = d; best = g; } } }
   return best;
 }
-function radial(g, px, py, menu) {
-  const R = $('radial'); R.innerHTML = ''; R.hidden = false; R.style.left = px + 'px'; R.style.top = py + 'px';
-  const P = S.player, near = Math.hypot(g.x - P.x, g.y - P.y), owed = g.owed.length > 0, busy = !!P.busy, free = owed && g.state === 'routine' && !g.sanction;
-  const tod = S.t % 86400, sub = m => () => radial(g, px, py, m);
+// ── The interaction menu: press E beside someone, or click them (they stop where they are, and you walk over; it opens when you're there).
+// A list: click one, or its number; Esc or E closes it, Backspace goes back. The clock stops while it's open. ──
+let menu = null, hailing = null;
+const whoOf = m => m.kind === 'guest' ? S.guests.find(g => g.id === m.id) : m.kind === 'cook' ? S.cook : S.steward;
+const hailKey = m => m.kind === 'guest' ? m.id : m.kind;
+const reach = (e, d = 1.9) => e && e.room === S.player.room && Math.hypot(e.x - S.player.x, e.y - S.player.y) <= d;
+function nearest() {
+  const P = S.player, cands = S.guests.filter(g => g.present && sees(P, g)).map(g => ({ kind: 'guest', id: g.id, e: g }));
+  if (S.cook.on && !S.cook.away && sees(P, S.cook)) cands.push({ kind: 'cook', e: S.cook });
+  if (S.steward.on && !S.steward.asleep && sees(P, S.steward)) cands.push({ kind: 'steward', e: S.steward });
+  const c = cands.filter(c => reach(c.e, 2.6)).sort((a, z) => Math.hypot(a.e.x - P.x, a.e.y - P.y) - Math.hypot(z.e.x - P.x, z.e.y - P.y))[0];
+  return c ? { kind: c.kind, id: c.id } : null;
+}
+function hail(m) {
+  const e = whoOf(m), P = S.player; if (!e || P.busy || P.who !== 'warden') return;
+  if (hailing) release(hailing);
+  if (reach(e)) { openMenu(m); return; }
+  A.hail(hailKey(m), true);
+  const pt = House.openNear(e.x + (P.x < e.x ? -0.9 : 0.9), e.y, e.room);
+  if (!A.goTo({ x: pt.x, y: pt.y, room: e.room })) { release(m); return; }
+  hailing = m;
+}
+function release(m) { A.hail(hailKey(m), false); }
+function hailStep() {
+  if (!hailing) return;
+  const e = whoOf(hailing), P = S.player;
+  if (reach(e)) { const m = hailing; hailing = null; P.path = []; openMenu(m); return; }
+  if (!e || P.busy || !P.path.length) { release(hailing); hailing = null; }   // (gone, or you've stopped short, or something came up)
+}
+function openMenu(m, sub = null) { A.hail(hailKey(m), true); menu = Object.assign({}, m, { sub }); renderMenu(); }
+function closeMenu() { if (menu) release(menu); menu = null; $('imenu').hidden = true; }
+function menuItems(m) {
+  const P = S.player, busy = !!P.busy, tod = S.t % 86400;
+  if (m.kind === 'cook') return [['Talk', !busy && reach(S.cook, 3), () => A.talk('cook'), 'Walk up to them first']];
+  if (m.kind === 'steward') { const due = !S.reported && S.steward.task && S.steward.task.kind === 'report'; return [['The night\'s report', due && !busy && reach(S.steward, 3), () => A.talk('steward'), due ? 'Walk up to them first' : 'Nothing to report yet']]; }
+  const g = whoOf(m), near = Math.hypot(g.x - P.x, g.y - P.y), owed = g.owed.length > 0, free = owed && g.state === 'routine' && !g.sanction, sub = k => () => { menu.sub = k; renderMenu(); };
+  const c = owed ? Sim.caseOf(g) : null, handOnly = c && c.band > C.HAND_CAP ? ` <span class="dim">(the hand: ${Engine.BANDS[C.HAND_CAP].label} at most)</span>` : '';
   let items;
-  if (menu === 'where') {
+  if (m.sub === 'where') {
     const st = House.stationFor(g.room);
-    items = g.accord.witnessed ? [[st.otk.label.replace(/^./, c => c.toUpperCase()), true, () => correct(g.id, 'here', 'otk'), ''], st.over && [st.over.label, true, () => correct(g.id, 'here', 'over'), '']].filter(Boolean) : [];
-    items.push([g.accord.witnessed ? 'In your study' : 'In your study (their Accord: private only)', true, () => correct(g.id, 'here', 'study'), '']);
-  }
-  else if (menu === 'when') items = Sim.slotsFor(S).filter(t => t > tod + 300).map(t => [Sim.hhmm(t), free, () => A.appoint(g.id, t), 'Two to a slot']).concat([['Tonight', free && !S.ledger.includes(g.id), () => A.writeUp(g.id), 'Six at the Reckoning, at most']]);
-  else if (menu === 'punish') items = Object.entries(C.SANCTIONS).map(([k, x]) => [x.label, free && (x.when !== 'now' || (!busy && near <= 6)) && !(k === 'early' && tod >= 20.5 * 3600), () => A.sanction(g.id, k), x.blurb]);
+    items = g.accord.witnessed ? [[st.otk.label.replace(/^./, x => x.toUpperCase()) + handOnly, true, () => correct(g.id, 'here', 'otk')], st.over && [st.over.label.replace(/^./, x => x.toUpperCase()) + handOnly, true, () => correct(g.id, 'here', 'over')]].filter(Boolean) : [];
+    items.push([g.accord.witnessed ? 'In your study' : 'In your study <span class="dim">(their Accord: private only)</span>', true, () => correct(g.id, 'here', 'study')]);
+  } else if (m.sub === 'when') {
+    const base = S.t - tod, load = Sim.tonightLoad(S), mins = dur;
+    items = Sim.slotsFor(S).filter(t => t > tod + 300 && t <= Sim.turnsOf(S).appointBy).map(t => { const n = S.appts.filter(a => Math.abs(a.at - (base + t)) < 15 * 60).length;
+      return [`${Sim.hhmm(t)} <span class="dim">${n}/${C.PER_SLOT}</span>`, free && n < C.PER_SLOT, () => A.appoint(g.id, t), n >= C.PER_SLOT ? 'That slot\'s full' : 'Nothing to answer for']; });
+    items.push([`Tonight <span class="${load.secs > load.window ? 'red' : 'dim'}">${load.n}/${House.BENCH.length} · ${mins(load.secs)} of ${mins(load.window)}</span>`, free && !S.ledger.includes(g.id) && Sim.view(S).tonight < House.BENCH.length, () => A.writeUp(g.id), 'Six at the Reckoning, at most']);
+  } else if (m.sub === 'punish') items = Object.entries(C.SANCTIONS).map(([k, x]) => [x.label, free && (x.when !== 'now' || (!busy && near <= 6)) && !(k === 'early' && tod >= 20.5 * 3600), () => A.sanction(g.id, k), x.blurb]);
   else items = [
-    [g.approach ? 'They want a word' : 'Talk', !busy && near <= 2.5 && g.state === 'routine' && !g.breach && !g.sanction, () => A.talk(g.id), 'Walk up to them first (and not while they\'re in the middle of something)'],
-    ['Passing smack', !busy && near <= 2.5, () => A.smack(g.id), 'Walk up to them first'],
-    ['Correct here…', !busy && owed && g.state !== 'waiting', sub('where'), 'Nothing to answer for', true],
-    ['Go and wait', !busy && free && Sim.benchCount(S) < House.BENCH.length, () => A.report(g.id), 'Nothing to answer for, or the bench is full'],
+    [g.approach ? 'They want a word' : 'Talk', !busy && near <= 2.5 && g.state === 'routine' && !g.breach && !g.sanction, () => A.talk(g.id), 'Not while they\'re in the middle of something'],
+    ['Correct them here…', !busy && owed && g.state !== 'waiting', sub('where'), 'Nothing to answer for', true],
+    ['Go and wait on the bench', !busy && free && Sim.benchCount(S) < House.BENCH.length, () => A.report(g.id), 'Nothing to answer for, or the bench is full'],
     ['See me at…', free, sub('when'), 'Nothing to answer for', true],
     ['Punish…', free, sub('punish'), 'Nothing to answer for', true],
     ['Praise', !busy && near <= 4 && !g.breach, () => A.praise(g.id)],
     ['Their file', true, () => { openTablet('guests'); fileOf = g.id; renderTablet(); }],
   ];
-  if (menu) items.push(['‹ Back', true, sub(null), '', true]);
-  const who = document.createElement('div'); who.className = 'who panel'; who.textContent = g.name; R.appendChild(who);
-  items.forEach(([lab, ok, fn, why, keep], i) => {
-    const a = -Math.PI / 2 + i * 2 * Math.PI / items.length, b = document.createElement('button');
-    b.className = 'btn'; b.textContent = lab; b.disabled = !ok; if (why && !ok) b.title = why;
-    b.style.left = Math.cos(a) * 110 + 'px'; b.style.top = Math.sin(a) * 72 + 'px';
-    b.onclick = e => { e.stopPropagation(); fn(); if (!keep) R.hidden = true; };
-    R.appendChild(b);
-  });
+  if (m.sub) items.push(['‹ Back', true, () => { menu.sub = null; renderMenu(); }, '', true]);
+  return items;
 }
-function staffRadial(px, py, k) {
-  const R = $('radial'), P = S.player, K = k === 'steward' ? S.steward : S.cook; R.innerHTML = ''; R.hidden = false; R.style.left = px + 'px'; R.style.top = py + 'px';
-  const who = document.createElement('div'); who.className = 'who panel'; who.textContent = k === 'steward' ? 'Night Steward' : K.who === 'relief' ? 'Relief cook' : 'Cook'; R.appendChild(who);
-  // (the Night Steward, of a morning: the night's report, wherever you meet them)
-  const due = k !== 'steward' || (!S.reported && K.task && K.task.kind === 'report');
-  const b = document.createElement('button'); b.className = 'btn'; b.textContent = k === 'steward' ? 'The night\'s report' : 'Talk'; const ok = due && !P.busy && Math.hypot(K.x - P.x, K.y - P.y) <= 3; b.disabled = !ok; if (!ok) b.title = due ? 'Walk up to them first' : 'Nothing to report yet';
-  b.style.left = '0px'; b.style.top = '-72px'; b.onclick = e => { e.stopPropagation(); A.talk(k); R.hidden = true; }; R.appendChild(b);
+function pickMenu(i) {
+  const it = menu && menuItems(menu)[i]; if (!it || !it[1]) return;
+  const keep = it[4], m = menu; if (!keep) closeMenu(); it[2](); if (keep && menu === m) renderMenu();
+}
+function renderMenu() {
+  const m = menu, e = whoOf(m), box = $('imenu'); if (!e) { closeMenu(); return; }
+  const items = menuItems(m), g = m.kind === 'guest' ? e : null, c = g && g.owed.length ? Sim.caseOf(g) : null;
+  const name = g ? g.name : m.kind === 'cook' ? (e.who === 'relief' ? 'Relief cook' : 'Cook') : 'Night Steward';
+  const status = g ? (c ? `Owes: <em class="red">${esc(C.BREACHES[c.key].label.toLowerCase())}</em>, ${Engine.BANDS[c.band].label}` : 'Owes nothing') : '';
+  box.innerHTML = `<div class="mh"><b>${esc(name)}</b>${status ? `<span class="dim">${status}</span>` : ''}</div>` +
+    items.map(([lab, ok, , why], i) => `<button class="btn" data-i="${i}"${ok ? '' : ' disabled'}${!ok && why ? ` title="${esc(why)}"` : ''}><span class="k">${i + 1}</span><span>${lab}</span></button>`).join('') +
+    `<div class="dim small">E or Esc to close</div>`;
+  for (const b of box.querySelectorAll('[data-i]')) b.onclick = ev => { ev.stopPropagation(); pickMenu(+b.dataset.i); };
+  box.hidden = false;
+  // (beside them on screen, kept in the window)
+  const [x, y] = pic.toPx(e.x, e.y), r = cv.getBoundingClientRect(), sx = r.left + (x - cam.x) / CW * r.width, sy = r.top + (y - cam.y) / CH * r.height;
+  const w = box.offsetWidth, h = box.offsetHeight, right = sx + 40 + w < innerWidth - 8;
+  box.style.left = Math.round(right ? sx + 40 : Math.max(8, sx - 40 - w)) + 'px';
+  box.style.top = Math.round(Math.max(8, Math.min(innerHeight - h - 8, sy - h / 2 - 30))) + 'px';
 }
 // ── Overheard: what guests say to each other, as a bubble over them a few seconds (real ones: the house's are too quick to read) ──
 const bubbles = []; let heardT = 0;
@@ -879,11 +922,12 @@ const toWorld = e => {
 };
 cv.addEventListener('click', e => {
   if (!S || S.player.who !== 'warden' || live || jumping || !pic) return;
-  const R = $('radial'); if (!R.hidden) { R.hidden = true; return; }
+  if (menu) { closeMenu(); return; }   // (a click away from it closes it)
+  if (hailing) { release(hailing); hailing = null; }
   const { mx, my, cx, cy, sx, sy } = toWorld(e);
-  const g = guestAt(cx, cy); if (g) { radial(g, sx, sy); return; }
-  { const K = S.cook; if (K.on && !K.away && sees(S.player, K)) { const [x, y] = pic.toPx(K.x, K.y); if (Math.abs(cx - x) < 15 && cy < y + 4 && cy > y - 62) { staffRadial(sx, sy, 'cook'); return; } } }
-  { const St = S.steward; if (St.on && !St.asleep && sees(S.player, St)) { const [x, y] = pic.toPx(St.x, St.y); if (Math.abs(cx - x) < 15 && cy < y + 4 && cy > y - 62) { staffRadial(sx, sy, 'steward'); return; } } }
+  const g = guestAt(cx, cy); if (g) { hail({ kind: 'guest', id: g.id }); return; }
+  { const K = S.cook; if (K.on && !K.away && sees(S.player, K)) { const [x, y] = pic.toPx(K.x, K.y); if (Math.abs(cx - x) < 15 && cy < y + 4 && cy > y - 62) { hail({ kind: 'cook' }); return; } } }
+  { const St = S.steward; if (St.on && !St.asleep && sees(S.player, St)) { const [x, y] = pic.toPx(St.x, St.y); if (Math.abs(cx - x) < 15 && cy < y + 4 && cy > y - 62) { hail({ kind: 'steward' }); return; } } }
   // (your bed: off the clock, a click on it ends the day)
   { const f = S.player.room === House.BED.room && (House.FURNITURE[S.player.room] || []).find(f => f.kind === 'bed' && mx > f.x - 0.1 && mx < f.x + f.w + 0.1 && my > f.y - 0.7 && my < f.y + f.h + 0.2);
     if (f && !S.player.busy) { if (!A.sleep()) note = { text: S.offClock ? 'Not now.' : `Not yet: you're on until ${Sim.hhmm(Sim.turnsOf(S).lightsOut)}.`, until: animT + 3 }; return; } }
@@ -904,6 +948,14 @@ addEventListener('keydown', e => {
   if (k === 't' || k === 'escape' && tabOpen) { tabOpen ? closeTablet() : openTablet(); e.preventDefault(); return; }
   if (k === 'm') { openTablet('messages'); return; }
   if (tabOpen) return;
+  // (the interaction menu: E beside someone opens it; while it's open, a number picks, Backspace goes back, E or Esc closes it)
+  if (menu) {
+    if (k === 'e' || k === 'escape') closeMenu();
+    else if (/^[1-9]$/.test(k)) pickMenu(+k - 1);
+    else if (k === 'backspace' && menu.sub) { menu.sub = null; renderMenu(); }
+    e.preventDefault(); return;
+  }
+  if (k === 'e' && !document.getElementById('talk') && !S.player.busy) { const m = nearest(); if (m) { if (hailing) { release(hailing); hailing = null; } openMenu(m); } e.preventDefault(); return; }
   if (k === ' ') { held = !held; e.preventDefault(); return; }
   keys[k] = true;
 });
@@ -916,6 +968,7 @@ function steer(dt) {
   const P = S.player; if (P.busy || P.who !== 'warden' || P.asleep) return;
   let dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), dy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   if (!dx && !dy) return;
+  if (hailing) { release(hailing); hailing = null; }   // (walking off on your own: you let them go)
   if (P.path.length && (P.path.some(q => q.flight) || onStairs(P.room, P.x, P.y))) return;   // (on the stairs: they're taken to the end)
   P.path = []; const k = 3.2 / Sim.R * dt / Math.hypot(dx, dy), nx = P.x + dx * k, ny = P.y + dy * k, to = House.at(nx, ny);
   const ahead = 0.35 / Math.hypot(dx, dy);   // (the stairs are taken a step before you'd touch them)
@@ -941,10 +994,10 @@ function tick(now) {
       if (now >= jumping.go) for (let i = 0; i < 54 && away(); i++) { Sim.step(S, 10, ctl); if (S.player.who !== 'warden') jumping.why = 'off'; }
       msgLog(); blockSeen = null; $('jumpClock').textContent = Sim.view(S).clock;
       if (!away()) endJump();
-    } else if (!tabOpen && !held && !live && !preRun && !noticeOn && !thought && !Sim.paused(S)) {
+    } else if (!tabOpen && !held && !live && !preRun && !noticeOn && !thought && !menu && !Sim.paused(S)) {
       let game = real * (S.player.busy && !walking() ? C.CLOCK.scene : Sim.R) * speed;
       while (game > 0) { const dt = Math.min(10, game); steer(dt); Sim.step(S, dt, ctl); game -= dt; }
-      animT += real; msgLog(); blockPing(); arrived();
+      animT += real; msgLog(); blockPing(); hailStep(); arrived();
       if ((sinceSave += real) > 60) autosave();
     }
     draw();
@@ -1049,6 +1102,6 @@ function resume(k) { $('gate').remove(); $('game').hidden = false; if (Sound && 
   }
 }
 if (q.has('adult')) { if (q.has('continue') && saveInfo(q.get('continue') || 'auto')) resume(q.get('continue') || 'auto'); else enter(); }
-window.__S = () => S; window.__G = { correct, openTablet, closeTablet, msgs: () => msgs, intro: () => intro, scene, saveTo, loadFrom, A: () => A, px: (x, y) => { const [a, b] = pic.toPx(x, y), r = cv.getBoundingClientRect(); return [r.left + (a - cam.x) / CW * r.width, r.top + (b - cam.y) / CH * r.height]; }, notices: () => ({ on: noticeOn, n: notices.length, tab: tabOpen, held, live, preRun, thought: !!thought }) };
+window.__S = () => S; window.__G = { correct, openTablet, closeTablet, msgs: () => msgs, intro: () => intro, scene, saveTo, loadFrom, A: () => A, px: (x, y) => { const [a, b] = pic.toPx(x, y), r = cv.getBoundingClientRect(); return [r.left + (a - cam.x) / CW * r.width, r.top + (b - cam.y) / CH * r.height]; }, menu: () => menu && { kind: menu.kind, id: menu.id, sub: menu.sub, items: menuItems(menu).map(i => [i[0].replace(/<[^>]+>/g, ''), !!i[1]]) }, hailing: () => hailing, notices: () => ({ on: noticeOn, n: notices.length, tab: tabOpen, held, live, preRun, thought: !!thought }) };
 requestAnimationFrame(tick);
 })();

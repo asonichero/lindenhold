@@ -155,11 +155,11 @@ function open(o) {
     // they're not. The belt's over the sofa only: picked across your lap, up they get; back over your lap with it, it's the hand. A move
     // asked for mid-swing goes once that one's landed. Nothing's counted of itself: Count them, for that ──
     const LATER = o.profile.limits.later || [], GATE = o.gate || null, OPEN = new Set((GATE && GATE.open) || []), opened = new Set(), refused = new Set();
-    const allowed = k => k === 'hand' || Sub.allows(o.profile, 'spanking', k) || opened.has(k);
+    const allowed = k => k === 'hand' || !o.handOnly && (Sub.allows(o.profile, 'spanking', k) || opened.has(k));   // (handOnly: the hand alone, wherever you are)
     // (open for them, not theirs yet: picked, you ask first. Not yet, and it's greyed again. And not till they're warm enough for it)
     const askable = k => !allowed(k) && OPEN.has(k) && !refused.has(k), locked = k => !allowed(k) && !askable(k), cold = k => !c.warmFor(k);
     const gateRes = { asked: {}, offered: null, taken: null };
-    const TOOLS = Object.keys(IMPL).filter(k => allowed(k) || LATER.includes(k));
+    const TOOLS = Object.keys(IMPL).filter(k => allowed(k) || !o.handOnly && LATER.includes(k));
     const icon = k => { const i = el('img'); i.src = Icons.url(k === 'hand' ? 'spanking' : k, 1); i.alt = ''; return i; };
     const toolRow = el('div', 'tools'), toolB = {};
     for (const k of TOOLS) { const b = btn('', 'tool', () => tool(k)); b.append(icon(k)); b.title = pn(IMPL[k]); b.setAttribute('aria-label', b.title); toolB[k] = b; }

@@ -20,8 +20,7 @@ const WEEKDAY = [
   { from: 7 * H, to: 7 * H + 30 * M, kind: 'muster', label: 'Muster' },
   { from: 7 * H + 30 * M, to: 8 * H, kind: 'meal', label: 'Breakfast' },
   { from: 8 * H, to: 10 * H + 30 * M, kind: 'work', label: 'Morning duties' },
-  { from: 10 * H + 30 * M, to: 11 * H, kind: 'free', label: 'Break' },
-  { from: 11 * H, to: 12 * H + 30 * M, kind: 'free', label: 'Personal time' },
+  { from: 10 * H + 30 * M, to: 12 * H + 30 * M, kind: 'free', label: 'Personal time' },
   { from: 12 * H + 30 * M, to: 13 * H + 30 * M, kind: 'meal', label: 'Lunch', lunch: true },
   { from: 13 * H + 30 * M, to: 15 * H + 30 * M, kind: 'work', label: 'Afternoon duties' },
   { from: 15 * H + 30 * M, to: 18 * H, kind: 'free', label: 'Free time' },
@@ -73,7 +72,7 @@ const STAFF = {
   deputySlip: 0.1,
 };
 // The slots you offer on a Sunday afternoon, after the handover.
-const SUNDAY_SLOTS = [16 * H, 16 * H + 20 * M, 16 * H + 40 * M];
+const SUNDAY_SLOTS = [16 * H, 16 * H + 30 * M];
 // The morning, on your working days: you rise at 06:00 for the Night Steward's report in your study (the book: what they heard and found),
 // which leaves you the hour to plan the day's discipline before the muster. At 06:20 the cook wakes the day's breakfast rota (ROTA guests,
 // in turn), at 06:30 the house, and cooks breakfast with the rota. (On a Sunday, an hour later.)
@@ -95,7 +94,7 @@ const BENCH = { seats: 4 };
 
 // ── Other consequences than a spanking (docs/design.md §7). covers: the bands it's a fair answer to, smallest first, with its size for each
 // (mins: how long it takes; for lines, mins at a reading table in the library). when: now (corner time in the hall, a firm word where you
-// are) · free (the next free time: the break at 10:30 or free time at 16:00, or now if it's free time) · evening (early to bed, 20:30).
+// are) · free (the next free time: personal time at 10:30 or free time at 15:30, or now if it's free time) · evening (early to bed, 20:30).
 // A spanking answers anything; these only up to their largest band (a Moderate at most), so anything Firm or worse wants the bench. They
 // cost you little time, and build a little less habit than a spanking (TUNING.answer.sanction). ──
 const SANCTIONS = {
@@ -145,8 +144,10 @@ const AFTER = {
   sorry: { label: 'An apology', mins: 0, trust: 0.04, resentment: -0.06 },
   rest: { label: 'Rest', mins: 0, resentment: -0.02 },
 };
-// Appointments: "see me at" a time, to the bench then (a slot by day: the break, or free time; or tonight).
-const SLOTS = [10 * H + 30 * M, 16 * H, 16 * H + 20 * M, 16 * H + 40 * M, 17 * H, 17 * H + 20 * M];
+// Appointments: "see me at" a time, to the bench then (a slot by day: personal time, or free time; or tonight).
+// (three to a slot, spaced to take a slow correction without the next running late)
+const SLOTS = [10 * H + 45 * M, 11 * H + 45 * M, 16 * H, 16 * H + 40 * M, 17 * H + 20 * M];
+const PER_SLOT = 3;
 
 // ── The house rules, each a habit every guest builds (0–1). ──
 const RULES = {
@@ -212,21 +213,25 @@ const WAIT = { K: 1.75, W: 66 * M, perGuest: 5 * M, at: 8, green: 0.4, temperLo:
 // in hotter (TUNING.settle.intake).
 const INTAKE = { start: 6, minEach: 2, cap: 12, referred: 0.5 };
 
-// ── Your responses. secs: game seconds of your time; the passing smack is one real second. ──
-// A defiance marker shows for markerSecs of play; a smack up to lateSecs after it fades counts half (docs/design.md §7).
-const PASSING = { realSecs: 1, markerSecs: 4, lateSecs: 3, lateFactor: 0.5 };
+// ── Your responses ──
+// Cheek: the defiance marker over them (real seconds), and lateSecs more before they'll cheek you again.
+const MARKER = { markerSecs: 4, lateSecs: 3 };
 const HEARING = [2, 2.5, 3, 4, 5].map(x => x * M);    // hearing and aftercare, each, by band
 const AFTERCARE = [0.5, 1, 1, 1.5, 2].map(x => x * M);     // (getting up and dressed; the aftercare proper is chosen: AFTER)
 // How long a correction takes on the clock, by the band you set out to give: Minimal to Severe (Firm and Severe both at most half an hour).
 const CORRECTION = [3, 5, 15, 30, 30].map(x => x * M);
+// Dealing with it where it happens costs more than the time: away from your study it's the hand alone, which goes no further than Firm;
+// a breach already under way when you came on it counts for less than one you saw begin (seen within SEEN_START of it starting); and a
+// proud guest (defiant, or an overachiever or ringleader) resents an audience.
+const HAND_CAP = 3, SEEN_START = 15 * M, AUDIENCE = { base: 0.03, each: 0.015, most: 3 };
 
 // ── Balance (docs/sim.md). habit: every habit gain is multiplied by this. settle: new arrivals' temptation, ×(1 + k·e^(−days/tau)),
 // so referred guests come in hot and cool over their first fortnight. answer: how much habit an answer builds, by when it comes: there
-// and then, in a suite by day, or at the Reckoning. ──
+// and then, in a suite by day (fresh, within the hour, falling to stale by eight hours after the breach), or at the Reckoning. ──
 const TUNING = {
   habit: 0.65,
   settle: { referred: 1.5, elective: 0.3, tau: 6, intake: { referred: 5.0, elective: 1.5, tau: 7 } },
-  answer: { immediate: 1.6, day: 1.0, evening: 0.65, sanction: 1.0 },
+  answer: { immediate: 1.6, day: { fresh: 1.3, stale: 0.8, from: 1 * H, to: 8 * H }, evening: 0.65, sanction: 1.0 },
 };
 
 // ── At the hearing: what they say for themselves (docs/design.md, See me at…). An account owns it, gives an excuse, makes less of it, or
@@ -249,7 +254,7 @@ const LOGGABLE = { late: 1, skipping: 1, kitchen: 1, bounds: 1, noise: 1, noRepo
 // leave behind. Looked over after a duty block (within inspectFor), a room shows who did their share, and turns up idling nobody saw. ──
 const MESS = { drift: 0.05, work: 0.7, meal: { kitchen: 0.55, refectory: 0.5 }, wake: { dormA: 0.4, dormB: 0.4, bathA: 0.35, bathB: 0.35 }, start: 0.35, inspectFor: 4 * H };
 
-const api = { CLAIMS, LOGGABLE, MESS, CHORES, TEAMS, TEAM_ORDER, WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, CORRECTION };
+const api = { HAND_CAP, SEEN_START, AUDIENCE, PER_SLOT, CLAIMS, LOGGABLE, MESS, CHORES, TEAMS, TEAM_ORDER, WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, MARKER, HEARING, AFTERCARE, CORRECTION };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Content = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -229,10 +229,10 @@ Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable 
 | 06:00–07:00 | You rise | The Night Steward's report in your study; planning the day (your working days) |
 | 07:00 | Muster | Beds inspected; the book if you haven't had it |
 | 08:00–10:30 | Morning duties | The week's teams (below). Your bench takes those told to go and wait |
-| 10:30–12:30 | The break, then personal time | Lines and chores are served here; the 10:30 slot |
+| 10:30–12:30 | Personal time | Lines and chores are served here; slots at 10:45 and 11:45 |
 | 12:30–13:30 | **Lunch** | **The bench empties and everyone waiting eats too**. Waits reset after lunch; arrival order is kept |
 | 13:30–15:30 | Afternoon duties | Four and a half hours of duty a day in all |
-| 15:30–18:00 | Free time | Slots at 16:00–17:20 |
+| 15:30–18:00 | Free time | Slots at 16:00, 16:40 and 17:20 |
 | 18:00–19:00 | **Dinner** | **Everyone still waiting is deferred.** Anyone owed a correction gets only this hour for dinner |
 | 19:00–20:00 | Dinner ends for the rest | **The deferred and everyone told "see me tonight" go to the bench at 19:00** and wait. Nobody is seen yet |
 | 20:00–22:00 | **The Reckoning** | Your suite, your order, full hearings and aftercare |
@@ -242,7 +242,7 @@ Compact: about 40 seconds to cross, so "where am I *not*?" is always a readable 
 **Sunday** is quieter: a lie-in (rising 07:30), the muster at 08:00 and brunch until 09:30, one light duty until 11:00
 (the kitchen team clears brunch, everyone else sees to their own dorm), free time to 17:00, cold supper 17:00–18:30
 (anyone owed has the first hour, then the bench from 18:00), and an early Reckoning from 18:30. Your slots are
-16:00, 16:20 and 16:40, after the handover. Saturday's night runs on into Sunday's lie-in.
+16:00 and 16:30, after the handover. Saturday's night runs on into Sunday's lie-in.
 
 **The duty rota** is posted on the hall board on Sunday evening and moves everyone on a team each Monday, so all try
 everything and a sloucher can't settle somewhere easy. Seven teams, filled in this order at twelve guests: kitchen (2,
@@ -340,28 +340,27 @@ stand back from it, arms folded.
 
 ## 7. Your responses
 
-### Passing smack
+### Reaching someone
 
-One button while walking past; about one second; you don't stop. Usable on anyone at any time. **It isn't a punishment and
-answers nothing**: it's upkeep, for their mood (as a clicked bottom is in Subbi). Whatever they owe stays owed, and a breach
-you see is caught and counted as ever, to be dealt with properly.
-
-| | Warranted (a defiance marker up, or just faded, or a breach going on) | Unwarranted |
-|---|---|---|
-| The resident | Defiance −, Habit + (small), clears the marker | Trust −, Resentment +, **Defiance +** |
-| Onlookers | | seen as unfair; gossip |
-
-- **Just after a marker fades it counts as half unwarranted.**
-- **Diminishing returns** for the same thing on the same day.
-- **Already resentful residents push back.** At high Resentment it can set off cheek, which shows a new marker.
-- **Some want the attention.** For Mouthy residents it can be the attention they wanted.
+Click a guest (or the cook, or the Night Steward) and they stop where they are while you walk over; the **interaction
+menu** opens beside them when you get there. Standing beside someone already, press **E**. The menu is a list: click
+an option or press its number; Backspace goes back from a sub-menu, and E or Esc closes it. The clock stops while
+it's open. For a guest it shows what they owe, and offers: talk, correct them here…, go and wait on the bench, see me
+at… (each slot with how full it is, and tonight with its load in time), punish…, praise, and their file.
 
 ### Correct here (a scene where you are)
 
 About a minute of real time. The sim keeps running around you. **You choose where**: the room's chair (or bench, or
 bed's edge), over its table or desk if it has one, or your study, in private. You both walk there, the guest slower the
 more reluctant they are, and the scene opens when you're both there; everyone else in the room stops and watches. Most
-Accords allow witnessed correction, so the real cost is **your time**. Onlookers in range are deterred, and they react by trait: wince (Habit +), gloat (a
+Accords allow witnessed correction. What it costs:
+
+- **Your time:** up to half an hour for a Firm or Severe, while the house carries on.
+- **The hand alone:** away from your study there's no implement, and the hand goes no further than **Firm**. A Severe
+  wants your study (the menu says so).
+- **Less for what you didn't see begin:** there and then counts most (1.6× the habit) only for a breach you saw
+  start, within 15 minutes of it beginning. One already under way when you came on it counts as a daytime answer.
+- **A proud guest resents an audience:** the defiant, overachievers and ringleaders, a little more for each onlooker. Onlookers in range are deterred, and they react by trait: wince (Habit +), gloat (a
 minor breach), or, if a friend of the person corrected, gain Defiance. The few who want privacy have to be walked
 to a suite or sent there.
 
@@ -372,8 +371,8 @@ or worse wants the bench), and build a little less habit than a spanking (0.8 of
 
 - **A firm word:** there and then, a minute. Fair for a Minimal.
 - **Corner time:** now, **in a corner of the hall**, 10 minutes for a Minimal, 20 for a Light.
-- **Lines:** 100 or 200 at a reading table in the library, in **their next free time** (the break at 10:30, or
-  free time at 16:00), 30 or 60 minutes. Fair for a Minimal or a Light.
+- **Lines:** 100 or 200 at a reading table in the library, in **their next free time** (personal time at 10:30, or
+  free time at 15:30), 30 or 60 minutes. Fair for a Minimal or a Light.
 - **Extra chores** (`CHORES`), in their free time, 30 or 60 minutes. Fair for a Light or a Moderate: a light one for a
   Light (washing up after supper, polishing everyone's boots, cleaning the windows, sweeping the yard, weeding the
   paths, raking the orchard, sorting the linen press), a hard one for a Moderate (scrubbing the kitchen floor or a
@@ -388,8 +387,12 @@ early-morning duty, gated (confined to the house), a report to their sponsor.
 
 ### See me at…
 
-An appointment: to the bench at a time today, two to a slot (**10:30, the break; 16:00, 16:20, 16:40, 17:00,
-17:20**, free time; on Sunday 16:00–16:40), or tonight. With the 06:00 report this is how a day is planned, rather
+An appointment: to the bench at a time today, **three to a slot** (**10:45 and 11:45**, personal time; **16:00, 16:40
+and 17:20**, free time; on Sunday **16:00 and 16:30**), or tonight. The slots are spaced so that one slow correction
+doesn't push the next slot late. **The sooner the better:** a daytime answer builds 1.3× the habit within the hour of
+the breach, falling to 0.8× by eight hours after (the Reckoning, 0.65×). **Tonight's load** shows on the tablet and in
+the menu as time (the hearing, the correction and getting up after, by the band each owes) against what's left of the
+Reckoning, so you can see the squeeze while there's still a slot to book. With the 06:00 report this is how a day is planned, rather
 than everyone sent to the bench at the muster. The cook makes appointments too, for anyone they catch.
 
 **An appointment begins with a conversation.** They stand at your desk; you go over what they did and hear them out
@@ -574,7 +577,7 @@ A glyph set of our own (not a floating diamond).
 
 | Marker | Meaning |
 |---|---|
-| Mood glyph (coloured) | calm · restless · **mischievous** (temptation rising) · **defiant** (a passing smack is warranted now) · **contrite** (about to own up) |
+| Mood glyph (coloured) | calm · restless · **mischievous** (temptation rising) · **defiant** (cheek, just now) · **contrite** (about to own up) |
 | "!" | They've just seen you come in and straightened up: something was on their mind |
 | Breach icon | What they're doing right now |
 | Speech bubble | What they mutter. Cheek is the defiance cue. |
@@ -608,7 +611,7 @@ until they've had a fortnight (from 15% to full), and their first week's breache
 
 **How it goes wrong:**
 
-- **Smacking too much:** Resentment and Defiance across the house.
+- **Too hard:** corrections harder than owed build Resentment and cost trust across the house.
 - **Sending too many people away, or leaving it all for tonight:** the bench overflows, cases are deferred, and the
   Reckoning runs past 22:00 with people undisciplined.
 - **Too many scenes:** the grounds go unwatched.

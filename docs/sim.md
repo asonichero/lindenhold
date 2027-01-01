@@ -509,3 +509,34 @@ Balanced: verdict 3/1/0, mean score 65.
 - **Balance.** The bot's night is unchanged, apart from the Night Steward leaving the study after the report.
   Balanced play over 56 days × 4 seeds: verdict score 65.3, verdicts 4/0/0 (was 64.5, 3/1/0).
 
+
+## Round 16: appointments spaced, a daytime answer that fades, dealing with it there costs more, no passing smack
+
+- **Changes.**
+  - **Slots:** three to a slot: 10:45 and 11:45 (personal time, now one block, 10:30–12:30), 16:00, 16:40 and 17:20;
+    Sunday 16:00 and 16:30.
+  - **A daytime answer fades with the wait:** 1.3× the habit within the hour of the breach, falling to 0.8× by eight
+    hours after (it was a flat 1.0×).
+  - **Dealing with it there costs more than time:**
+    - it's the hand alone away from your study, no further than Firm;
+    - the 1.6× is only for a breach seen within 15 minutes of it starting, anything older counting as a daytime answer;
+    - a proud guest resents an audience.
+  - **The tablet shows tonight's load** as time against the Reckoning's window.
+  - **The passing smack is gone,** and the smacker policy with it. In its place is **harsh**, which deals with
+    everything where it happens, a band harder than owed.
+  - **A fix:** a guest coming to find you re-planned their route every 30 seconds, and on the stairs that turned them
+    back and forth. They now re-plan only when you've moved on, and never mid-flight.
+- **Balance** (56 days × 4 seeds):
+
+| | balanced | sender | dealer | harsh | lax |
+|---|---|---|---|---|---|
+| Verdict score | 67 | 60.3 | 62.5 | 64.8 | 21 |
+| Verdicts | 4/0/0 | 0/4/0 | 2/2/0 | 3/1/0 | 0/0/4 |
+| Settled / finished | 7.25 / 8.25 | 1.25 / 7.25 | 5.75 / 11 | 4.25 / 4.25 | 0 / 10 |
+| Dealt with there, a day | 0.4 | 0 | 10.4 | 9.6 | 0 |
+
+- **Dealing with everything there no longer matches balanced play** (62.5 against 67; it was 64 against 64.5), and
+  balanced play gains: its appointments and hearings are worth more when they come soon.
+- **Harsh play scores too well** (64.8). The hand's cap blunts it: a band harder than a Firm is capped back to Firm,
+  so it only over-corrects the small things, and over-correcting a Minimal or a Light costs little. It settles fewer
+  guests (4.25, every one who finished) but loses none. Left as a finding, not tuned.

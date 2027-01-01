@@ -7,7 +7,7 @@
 // calls finish() itself.
 //
 //   const S = Sim.create({ seed, guests? (n, default 6), grow? (default true) })
-//   Sim.step(S, dt, ctl?) (ctl(S, api) is asked what you do, every step) · Sim.api(S) → the commands: goTo(pt) · smack(id) · here(id, {live})
+//   Sim.step(S, dt, ctl?) (ctl(S, api) is asked what you do, every step) · Sim.api(S) → the commands: goTo(pt) · here(id, {live, place, harder})
 //   · report(id) (go and wait: the bench now) · writeUp(id) (see me tonight: the bench at 19:00, after an hour's dinner) · praise(id) · serve(id, {live}) · finish(id, result) · word(id)
 //   Sim.view(S) → what's on screen: guests with markers, the queue, the tablet's pings (S.phone), the clock · Sim.clock(S) → 'Day 1, 09:30' · S.log · S.days (daily metrics)
 (function (root) {
@@ -19,7 +19,7 @@ const Talk = req('Talk', './talk.js');
 const Guests = req('Guests', './guests.js');
 const Engine = req('Engine', './engine.js');
 const Play = req('Play', './play.js');
-const { CLAIMS, LOGGABLE, MESS, CHORES, TEAMS, TEAM_ORDER, WEEK, dayPlan, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, CORRECTION, RULES } = C;
+const { HAND_CAP, SEEN_START, AUDIENCE, PER_SLOT, CLAIMS, LOGGABLE, MESS, CHORES, TEAMS, TEAM_ORDER, WEEK, dayPlan, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, MARKER, HEARING, AFTERCARE, CORRECTION, RULES } = C;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => clamp(x, 0, 1);
 // Habit gains all go through here, at the balance's rate.
 const HB = x => x * TUNING.habit;
@@ -81,10 +81,10 @@ function wrap(S, g, r) {
   const bed = bedFor(S, r), home = bed.room;
   return Object.assign(g, { home, bed: bed.id, use: bed.id, sanction: null, team: null, duty: 'kitchen', x: 0, y: 0, room: null, path: [], state: 'routine', goal: null,
     breach: null, owed: [], report: null, wait: null, risk: 0.5, certainty: 0.5, sawYouAt: -1e9, sawYou: null, defiantUntil: -1, defiantFade: -1,
-    smacked: {}, today: {}, present: true, arrived: S.day, unseen: [], away: null, due: null, track: null, log: [] }, { x: bed.x, y: bed.y, room: home });
+    today: {}, present: true, arrived: S.day, unseen: [], away: null, due: null, track: null, log: [] }, { x: bed.x, y: bed.y, room: home });
 }
 function newDay(S) {
-  return { day: S.day, dow: dowOf(S), deputy: 0, cookSent: 0, hearings: 0, decided: {}, breaches: { minor: 0, moderate: 0, serious: 0 }, caught: 0, smacks: 0, unwarranted: 0, here: 0, sentWarden: 0,
+  return { day: S.day, dow: dowOf(S), deputy: 0, cookSent: 0, hearings: 0, decided: {}, breaches: { minor: 0, moderate: 0, serious: 0 }, caught: 0, here: 0, sentWarden: 0,
     writeUps: 0, sanctions: 0, sanctionsDone: 0, dodged: 0, appointments: 0, aftercare: 0, reported: 0, noReport: 0, slipped: 0, pings: 0, pingsAnswered: 0, nightCaught: 0, checked: 0, wardenServedDay: 0, deferredAt18: 0, reckoningQueue: 0, reckoningServed: 0,
     undisciplined: 0, waits: [], reds: 0, words: 0, fair: 0, under: 0, over: 0, praise: 0, confessions: 0, evidence: 0,
     sentBack: 0, defied: 0, tells: 0, balked: 0, inspected: 0, foundOut: 0, liesCaught: 0, liesBelieved: 0, excused: 0, doubted: 0,
@@ -174,6 +174,7 @@ const atWork = g => (g.state === 'routine' || g.state === 'sanction') && g.goal 
 const idleAt = g => atWork(g) && g.breach && g.breach.key === 'idling';
 const working = g => atWork(g) && !idleAt(g);
 function moveAlong(e, speed, dt) {
+  if (e.hailed) return;   // (stopped for you: A.hail)
   let left = speed * dt;
   while (left > 0 && e.path.length) {
     const p = e.path[0];
@@ -225,7 +226,7 @@ function commit(S, g, key, r, x) {
   const extra = (g.today[key] > 1 ? AGGRAVATE.repeat : 0) + (x && x.led ? AGGRAVATE.led : 0) + (x && x.defied ? AGGRAVATE.defied : 0);
   const band = Math.min(4, B.band + Math.min(2, extra));
   g.committed = (g.committed || 0) + 1;
-  const br = { key, band, t: S.t, until: S.t + B.mins * M, seen: false, smacks: 0 };
+  const br = { key, band, t: S.t, until: S.t + B.mins * M, seen: false };
   if (B.mins > 0 || B.marker) g.breach = br;
   log(S, 'breach', `${g.name}: ${B.label.toLowerCase()}`, { id: g.id, key, band });
   return br;
@@ -271,13 +272,15 @@ const medianWait = S => WAIT.W + WAIT.perGuest * ((S ? S.guests.filter(g => g.pr
 const patience = (g, S) => WAIT.K * medianWait(S) * g.temper;
 function waitBand(S, g) { const f = (S.t - g.wait.since) / patience(g, S); return f < WAIT.green ? 'green' : f < 1 ? 'amber' : 'red'; }
 
+// A daytime answer in your study: worth more the sooner after the breach (fresh within the hour, stale by eight hours on).
+function dayAnswer(waited) { const D = TUNING.answer.day, f = Math.max(0, Math.min(1, (waited - D.from) / (D.to - D.from))); return D.fresh + (D.stale - D.fresh) * f; }
 // ── Judging an answer (Birchwood's match: well matched, under, over) ──
 function judge(S, g, o, reached, x = {}) {
   const need = o.band, d = reached - need, hab = g.habits, rule = BREACHES[o.key].rule;
   let q = d === 0 ? 'fair' : d < 0 ? 'under' : 'over';
   if (x.word) q = 'word';
   const recv = x.wait === 'amber' ? 1.3 : x.wait === 'red' ? 0.6 : 1;
-  const now = x.sanction ? TUNING.answer.sanction : x.immediate ? TUNING.answer.immediate : x.evening ? TUNING.answer.evening : TUNING.answer.day;
+  const now = x.sanction ? TUNING.answer.sanction : x.immediate ? (o.how === 'act' && S.t - o.t <= SEEN_START ? TUNING.answer.immediate : dayAnswer(S.t - o.t)) : x.evening ? TUNING.answer.evening : dayAnswer(S.t - o.t);
   if (q === 'fair') { hab[rule] = c01(hab[rule] + HB(0.07) * recv * now); g.stats.defiance = c01(g.stats.defiance - 0.04 * recv); g.stats.trust = c01(g.stats.trust + 0.03 * (1 - g.stats.trust)); g.stats.resentment = c01(g.stats.resentment - 0.02); S.cur.fair++; }
   else if (q === 'under') { hab[rule] = c01(hab[rule] + HB(0.02) * recv * now); g.stats.defiance = c01(g.stats.defiance + 0.02); g.certainty = c01(g.certainty - 0.04); S.cur.under++; }
   else if (q === 'over') { hab[rule] = c01(hab[rule] + HB(0.03) * now); g.stats.resentment = c01(g.stats.resentment + 0.06 * Math.abs(d)); g.stats.trust = c01(g.stats.trust - 0.04 * Math.abs(d)); S.cur.over++; }
@@ -305,40 +308,22 @@ function api(S) {
       if (P.busy || P.asleep || P.who !== 'warden' || !S.offClock || P.room !== House.BED.room) return false;
       P.path = []; P.goal = null; Object.assign(P, House.BED); P.asleep = true; return true;
     },
-    goTo(pt) { if (P.busy || P.asleep) return false; P.path = House.route(P, pt); P.goal = pt; return true; },
-    // A passing smack: upkeep, not a punishment. It answers nothing (whatever they owe stays owed, and a breach you see is caught as ever);
-    // it works on their mood, like a clicked bottom. Warranted (a defiance marker up, or just faded, or something going on now): defiance
-    // down, the habit a touch firmer, the marker cleared. Unwarranted: trust down, resentment and defiance up. One real second, no stop.
-    smack(id) {
-      const g = byId(S, id); if (!g || P.busy || P.asleep || !g.present || Math.hypot(g.x - P.x, g.y - P.y) > 2.5) return false;
-      const rr = r(); S.cur.smacks++;
-      const live = S.t < g.defiantUntil, fade = !live && S.t < g.defiantFade, br = g.breach && !g.breach.hidden && S.t <= g.breach.until ? g.breach : null;
-      const w = live || br ? 1 : fade ? PASSING.lateFactor : 0;
-      const key = br ? br.key : 'cheek', n = (g.smacked[key] = (g.smacked[key] || 0) + 1);
-      const k = Math.pow(0.5, n - 1);
-      if (w > 0) {
-        const rule = BREACHES[key].rule;
-        g.habits[rule] = c01(g.habits[rule] + HB(0.025) * TUNING.answer.immediate * w * k); g.stats.defiance = c01(g.stats.defiance - 0.03 * w * k);
-        g.defiantUntil = -1; g.defiantFade = -1; g.certainty = c01(g.certainty + 0.02 * k);
-        if (w < 1) S.cur.unwarranted += 0.5;
-        // A resentful guest can push back.
-        if (g.stats.resentment > 0.5 && rr.chance(0.3)) cheek(S, g, rr);
-        else if (TRAITS[g.trait].attention && rr.chance(0.15)) cheek(S, g, rr);
-      } else {
-        S.cur.unwarranted++;
-        g.stats.trust = c01(g.stats.trust - 0.04); g.stats.resentment = c01(g.stats.resentment + 0.05); g.stats.defiance = c01(g.stats.defiance + 0.03);
-        for (const o of S.guests) if (o !== g && o.present && House.sees(o, P)) o.stats.resentment = c01(o.stats.resentment + 0.01);
-        log(S, 'unfair', `You smacked ${g.name} for nothing they'd done.`, { id });
-      }
-      log(S, 'smack', `A passing smack for ${g.name}${w === 1 ? '' : w > 0 ? ' (late)' : ' (unwarranted)'}.`, { id, w });
-      save(rr); return true;
+    // Stop someone where they are, for you to come over (a guest by id, or 'cook' or 'steward'), till you let them go (on false) or three
+    // minutes pass. They wait; whatever they were doing carries on after.
+    hail(who, on = true) {
+      const e = who === 'cook' ? S.cook : who === 'steward' ? S.steward : byId(S, who); if (!e) return false;
+      if (!on) { e.hailed = false; return true; }
+      if (P.busy || P.asleep || P.who !== 'warden') return false;
+      e.hailed = true; e.hailUntil = S.t + 3 * M; return true;
     },
+    goTo(pt) { if (P.busy || P.asleep) return false; P.path = House.route(P, pt); P.goal = pt; return true; },
     // A correction where you are: witnessed, if their Accord allows it; else walked to your suite. live: the controller plays it and calls finish().
     // place: 'otk' (the room's chair, bench or bed's edge: the default), 'over' (its table or desk, if it has one) or 'study' (your study, in
     // private). Their Accord may rule out being seen: then it's your study whatever you chose. You both walk there; then it begins.
     here(id, o = {}) {
       const g = byId(S, id); if (!g || P.busy || P.asleep || !g.present) return false;
       const rr = r(); const c = caseOf(g); if (!c) return false;
+      if (o.harder) c.band = Math.min(4, c.band + 1);   // (harder than it needs: the harsh way)
       const witnessed = g.accord.witnessed && o.place !== 'study', st = witnessed ? House.stationFor(g.room) : House.STATIONS.study;
       const place = o.place === 'over' && st.over ? 'over' : 'otk';
       if (st === House.STATIONS.study) stage(S, g, place); else toStation(S, g, st, place);
@@ -382,7 +367,7 @@ function api(S) {
       const g = byId(S, id); if (!g || !g.present || P.asleep || !g.owed.length || g.state === 'waiting' || g.state === 'reporting') return false;
       if (at >= turnsOf(S).bench) return A.writeUp(id);
       const t = S.t - tod(S) + at; if (at > turnsOf(S).appointBy || t < S.t + 5 * M) return false;
-      if (S.appts.filter(a => Math.abs(a.at - t) < 15 * M).length >= 2) return false;   // (two to a slot)
+      if (S.appts.filter(a => Math.abs(a.at - t) < 15 * M).length >= PER_SLOT) return false;   // (three to a slot)
       S.appts = S.appts.filter(a => a.id !== id).concat([{ id, at: t }]); S.ledger = S.ledger.filter(x => x !== id);
       S.cur.appointments++; log(S, 'appoint', `${g.name}: see me at ${hhmm(t)}${inCharge(S) === 'deputy' || (!wardenOn(S) && deputyOn(Object.assign({}, S, { t }))) ? ' (the Deputy)' : ''}.`, { id }); return true;
     },
@@ -463,7 +448,7 @@ function api(S) {
   return A;
 }
 function cheek(S, g, r, key = 'cheek') {
-  g.defiantUntil = S.t + PASSING.markerSecs * R; g.defiantFade = g.defiantUntil + PASSING.lateSecs * R;
+  g.defiantUntil = S.t + MARKER.markerSecs * R; g.defiantFade = g.defiantUntil + MARKER.lateSecs * R;
   const br = commit(S, g, key, r); br.until = g.defiantUntil; g.breach = br; br.seen = true; owe(S, g, br, 'act');
 }
 // You both to the room's place for a spanking: you to the chair (or bench, or bed's edge), they to beside it.
@@ -501,7 +486,14 @@ function revive(S) {
   return S;
 }
 const tonight = S => new Set([...S.ledger, ...S.deferred]).size;
-// The next free time: now, if it's free time (or the break); else the next break or free time, today or tomorrow.
+// Tonight's load, in time: each on the list (and, from the bench at 19:00, whoever's waiting for you), the hearing, the correction and getting
+// up after, by the band they owe; against what's left of the Reckoning before lights out.
+function tonightLoad(S) {
+  const T = turnsOf(S), now = tod(S), ids = new Set([...S.ledger, ...S.deferred, ...(now >= T.bench ? S.queues.warden : [])]);
+  let secs = 0; for (const id of ids) { const g = byId(S, id), c = g && caseOf(g); if (c) secs += HEARING[c.band] + CORRECTION[c.band] + AFTERCARE[c.band]; }
+  return { secs, window: Math.max(0, T.lightsOut - Math.max(now, T.reckoning)), n: ids.size };
+}
+// The next free time: now, if it's free time ; else the next free time, today or tomorrow.
 function nextFree(S) {
   const b = block(S); if (b.kind === 'free') return S.t;
   const day0 = S.t - tod(S) - (tod(S) < 7 * H ? 24 * H : 0), t = tod(S) < 7 * H ? tod(S) + 24 * H : tod(S);
@@ -766,7 +758,8 @@ function end(S, g, res) {
   const P = S.player, job = P.busy && P.busy.id === g.id ? P.busy : null;
   if (!job) return;
   // (played live and cut off before it ended, at lights out: as far as it got, which the scene alone knows, so counted as nothing reached)
-  const reached = res && res.peak != null ? Engine.bandOf(res.peak) : job.plan ? job.plan.reached : 0;
+  let reached = res && res.peak != null ? Engine.bandOf(res.peak) : job.plan ? job.plan.reached : 0;
+  if (job.x.immediate && job.station !== 'study') reached = Math.min(reached, HAND_CAP);   // (the hand alone, away from your study)
   const word = !!(res && res.word) || job.plan && job.plan.word;
   if (job.station === 'study' && job.by === 'warden') backToDesk(S, g);
   if (job.x.induction) {
@@ -790,7 +783,10 @@ function end(S, g, res) {
   g.state = 'after'; g.path = []; g.correctedAt = S.t; g.lastQ = worst;
   log(S, 'answered', `${g.name}: ${worst === 'fair' ? 'a fair answer' : worst === 'under' ? 'let off lightly' : worst === 'over' ? 'too hard' : 'their word'}.`, { id: g.id, q: worst });
 }
+const proud = g => g.stats.defiance > 0.5 || g.trait === 'overachiever' || g.trait === 'ringleader';
 function onlookers(S, g, r) {
+  const seen = S.guests.filter(o => o !== g && o.present && House.sees(o, g)).length;
+  if (seen && proud(g)) g.stats.resentment = c01(g.stats.resentment + AUDIENCE.base + AUDIENCE.each * Math.min(seen, AUDIENCE.most));   // (in front of the others)
   for (const o of S.guests) {
     if (o === g || !o.present || !House.sees(o, g)) continue;
     o.certainty = c01(o.certainty + 0.05);
@@ -922,6 +918,7 @@ function answer(S, g, job, how, r) {
 
 // ── One step ──
 function step(S, dt, ctl) {
+  for (const e of [...S.guests, S.cook, S.steward]) if (e.hailed && (S.t > e.hailUntil || e.state && e.state !== 'routine')) e.hailed = false;   // (let go in the end)
   const r = rngOf(S), P = S.player, b0 = block(S);
   const before = tod(S);
   S.t += dt;
@@ -1314,13 +1311,13 @@ function cookSends(S, g, r) {
   const when = bookSlot(S, g, 'cook');
   log(S, 'cook', `The cook catches ${g.name}: ${BREACHES[br.key].label.toLowerCase()}. ${when ? `Sent to see ${when.who} at ${when.at}.` : 'They\'ll tell you.'}`, { id: g.id });
 }
-// An appointment at the next slot with room (two to a slot), else tonight's list (six at most).
+// An appointment at the next slot with room (three to a slot), else tonight's list (six at most).
 function bookSlot(S, g, by) {
   if (S.appts.some(a => a.id === g.id) || S.ledger.includes(g.id) || g.state !== 'routine') return null;
   const T = turnsOf(S), now = tod(S), who = t => STAFF.warden.some(w => w.dows.includes(calDow(S)) && t >= w.from && t < w.to) ? 'you' : 'the Deputy';
   for (const at of slotsFor(S)) {
     const t = S.t - now + at;
-    if (at > now + 10 * M && at <= T.appointBy && S.appts.filter(a => Math.abs(a.at - t) < 15 * M).length < 2) { S.appts.push({ id: g.id, at: t, by }); S.cur.appointments++; return { at: hhmm(t), who: who(at) }; }
+    if (at > now + 10 * M && at <= T.appointBy && S.appts.filter(a => Math.abs(a.at - t) < 15 * M).length < PER_SLOT) { S.appts.push({ id: g.id, at: t, by }); S.cur.appointments++; return { at: hhmm(t), who: who(at) }; }
   }
   if (now < T.bench && tonight(S) < House.BENCH.length) { S.ledger.push(g.id); S.cur.writeUps++; return { at: 'tonight', who: who(T.reckoning) }; }
   return null;
@@ -1565,7 +1562,7 @@ function morning(S, r) {
     const wk = S.standing.slice(-7), avg = Math.round(wk.reduce((a, x) => a + x, 0) / Math.max(1, wk.length)), left = SEASON.days - S.day + 1;
     log(S, 'board', `Week ${Math.floor((S.day - 1) / 7)} of 8: the house's standing was ${avg}. ${avg >= SEASON.renew ? 'On course for renewal.' : avg >= SEASON.conditions ? 'At this level the licence would be renewed with conditions.' : 'At this level the licence would not be renewed.'} The review is in ${left} days.`);
   }
-  for (const g of S.guests) { g.today = {}; g.smacked = {}; g.log = g.log.filter(br => !br.seen && S.t - br.t < 24 * H); }
+  for (const g of S.guests) { g.today = {}; g.log = g.log.filter(br => !br.seen && S.t - br.t < 24 * H); }
 }
 function standingToday(S) {
   const gs = S.guests.filter(g => g.present);
@@ -2053,7 +2050,10 @@ function approachStep(S, g, b, r, changed) {
   if (changed || S.t > A.until || P.who !== 'warden' || P.asleep || g.state !== 'routine' || g.breach) { g.approach = null; resume(S, g, r); return false; }
   const d = Math.hypot(g.x - P.x, g.y - P.y);
   if (d <= 1.6 && !P.busy && !P.path.length) { openTalk(S, g, A.topic, r, A.data); return true; }
-  if (!g.path.length || S.t - (A.routed || 0) > 30) { const pt = House.openNear(P.x + (g.x < P.x ? -0.9 : 0.9), P.y, P.room); walkTo(g, Object.assign({}, pt, { room: P.room })); A.routed = S.t; }
+  // (a fresh route when they've none, or you've moved on from where they were headed: not on the stairs, where it'd turn them back)
+  const onFlight = g.path.some(q => q.flight) || g.room === 'stairs' && House.stairHeight(g.x, g.y) != null;
+  const moved = !A.to || A.to.room !== P.room || Math.hypot(A.to.x - P.x, A.to.y - P.y) > 2;
+  if (!g.path.length || (S.t - (A.routed || 0) > 30 && moved && !onFlight)) { A.to = { x: P.x, y: P.y, room: P.room }; const pt = House.openNear(P.x + (g.x < P.x ? -0.9 : 0.9), P.y, P.room); walkTo(g, Object.assign({}, pt, { room: P.room })); A.routed = S.t; }
   return true;
 }
 
@@ -2113,7 +2113,7 @@ function view(S) {
   };
 }
 
-const api_ = { paused, redNeed, urges, TERMS, SEASON, TOPICS, inductionNeed, meanHabit, weakest, revive, working, idleAt, decideFor, turnsOf, slotsFor, wardenOn, deputyOn, inCharge, dowOf, calDow, poseOf, nextFree, benchCount, setTempt, medianWait, allowed, outOfPlace, zoneOf, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
+const api_ = { dayAnswer, tonightLoad, paused, redNeed, urges, TERMS, SEASON, TOPICS, inductionNeed, meanHabit, weakest, revive, working, idleAt, decideFor, turnsOf, slotsFor, wardenOn, deputyOn, inCharge, dowOf, calDow, poseOf, nextFree, benchCount, setTempt, medianWait, allowed, outOfPlace, zoneOf, create, step, api, view, clock, block, hhmm, markers, patience, waitBand, riskFor, caseOf, byId, R };
 if (typeof module !== 'undefined' && module.exports) module.exports = api_;
 root.Sim = api_;
 })(typeof window !== 'undefined' ? window : globalThis);

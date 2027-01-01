@@ -228,7 +228,7 @@ function panel() {
   $('phone').innerHTML = (S.player.asleep ? `<i>Asleep. The Night Steward has the bracelets: ${esc(v.steward.doing)}.</i>` : pings) + `<div class="live">${live}</div>`;
   const d = v.today;
   $('today').innerHTML = [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Found by evidence', d.evidence], ['Owned up', d.confessions],
-    ['Passing smacks', d.smacks], ['…unwarranted', d.unwarranted], ['Dealt with there', d.here], ['Go and wait', d.sentWarden], ['See me at…', d.appointments], ['See me tonight', d.writeUps], ['Punishments set / done / dodged', `${d.sanctions} / ${d.sanctionsDone} / ${d.dodged}`], ['Aftercare given', d.aftercare],
+    ['Dealt with there', d.here], ['Go and wait', d.sentWarden], ['See me at…', d.appointments], ['See me tonight', d.writeUps], ['Punishments set / done / dodged', `${d.sanctions} / ${d.sanctionsDone} / ${d.dodged}`], ['Aftercare given', d.aftercare],
     ['Pings / answered', d.pings + ' / ' + d.pingsAnswered], ['Night Steward found', d.nightCaught], ['From bracelet logs', d.checked], ['Deferred at 18:00', d.deferredAt18], ['Reckoning: queue / seen', d.reckoningQueue + ' / ' + d.reckoningServed], ['Undisciplined', d.undisciplined],
     ['Fair / under / over', `${d.fair} / ${d.under} / ${d.over}`], ['Slipped / didn\'t report', d.slipped + ' / ' + d.noReport],
     ['Standing (7-day)', S.standing.length ? Math.round(S.standing.slice(-7).reduce((a, x) => a + x, 0) / Math.min(7, S.standing.length)) : '—']].map(([k, x]) => `<div>${k}: <b>${x}</b></div>`).join('');
@@ -267,7 +267,6 @@ function radial(g, px, py, menu) {
   if (menu === 'when') items = C.SLOTS.filter(t => t > tod + 5 * 60).map(t => [hm(t), free, () => A.appoint(g.id, t), 'Two to a slot']).concat([['Tonight (19:00)', free && !S.ledger.includes(g.id), () => A.writeUp(g.id), 'Six at the Reckoning, at most']]);
   else if (menu === 'punish') items = Object.entries(C.SANCTIONS).map(([k, x]) => [x.label, free && (x.when !== 'now' || (!busy && near <= 6)) && !(k === 'early' && tod >= 20.5 * 3600), () => A.sanction(g.id, k), x.blurb + ' Fair for ' + x.covers.map(b => Engine.BANDS[b].label).join(' or ') + '.']);
   else items = [
-    ['Passing smack', !busy && near <= 2.5, () => A.smack(g.id), 'Walk up to them first (2.5 m)'],
     ['Correct here', !busy && owed && g.state !== 'waiting', () => correct(g.id, 'here'), 'Nothing to answer for'],
     ['Go and wait', !busy && free && Sim.benchCount(S) < House.BENCH.length, () => A.report(g.id), 'Nothing to answer for, or the bench is full (six)'],
     ['See me at…', free, sub('when'), 'Nothing to answer for', true],

@@ -2,8 +2,8 @@
 // playing; comparing them is how the balance is tuned (docs/design.md §10: smacking too much, sending too many away, too many scenes).
 //
 //   Bot.make(policy, { order? }) → ctl(S, A), for Sim.step · Bot.POLICIES
-//   policy: balanced · sender (sends everything to your bench) · dealer (deals with everything where it happens) · smacker (smacks anything in
-//   reach, fair or not) · lax (writes it up for the evening and no more)
+//   policy: balanced · sender (sends everything to your bench) · dealer (deals with everything where it happens) · harsh (deals with everything
+//   where it happens, a band harder than it needs) · lax (writes it up for the evening and no more)
 //   order (who's seen first at the Reckoning): amber (whoever's nearest the end of their best moment, then the reds) · fifo · defiant (the
 //   least patient first)
 (function (root) {
@@ -14,7 +14,7 @@ const House = req('House', './house.js');
 const Sim = req('Sim', './sim.js');
 const Engine = req('Engine', './engine.js');
 const { H, M, BREACHES, MORNING } = C;
-const POLICIES = ['balanced', 'sender', 'dealer', 'smacker', 'lax'];
+const POLICIES = ['balanced', 'sender', 'dealer', 'harsh', 'lax'];
 
 // Where to look, by the kind of block: the duty rooms and the hiding places by day, the kitchen and the edge of the woods in free time.
 const BEAT = {
@@ -24,20 +24,20 @@ const BEAT = {
 const DWELL = 90;   // game seconds in a room before moving on
 
 // What to say: the balanced way reads them (firm at intake; their induction what they need; a fair request granted, an unfair one refused;
-// an extension for an elective who wants one, another fortnight for a referred guest who isn't there yet); the strict ways (smacker) are
+// an extension for an elective who wants one, another fortnight for a referred guest who isn't there yet); the strict ways (harsh) are
 // strict and firm, the lax let it all go; the rest take the first choice.
 function talkPick(S, c, policy) {
   const g = c.staff ? null : Sim.byId(S, c.id), has = k => c.choices.some(x => x.k === k), first = c.choices[0].k;
   const pick = (...ks) => ks.find(has) || first;
   if (c.topic === 'intake') {
     const step = c.data.step || 0;
-    if (step === 0) return policy === 'smacker' ? 'strict' : policy === 'lax' ? 'warm' : 'firm';
+    if (step === 0) return policy === 'harsh' ? 'strict' : policy === 'lax' ? 'warm' : 'firm';
     if (step === 1) return policy === 'balanced' ? 'careful' : 'brief';
-    if (step === 4) return policy === 'balanced' ? 'i' + Sim.inductionNeed(g) : policy === 'smacker' ? 'i3' : policy === 'lax' ? 'i0' : 'i2';
+    if (step === 4) return policy === 'balanced' ? 'i' + Sim.inductionNeed(g) : policy === 'harsh' ? 'i3' : policy === 'lax' ? 'i0' : 'i2';
     return first;
   }
   if (policy === 'lax') return pick('yes', 'finish', 'signoff', 'kind', 'thanks', 'warm');
-  if (policy === 'smacker') return pick('firm', 'push', 'warn', 'no', 'require', 'brisk', 'tales');
+  if (policy === 'harsh') return pick('firm', 'push', 'warn', 'no', 'require', 'brisk', 'tales');
   if (policy !== 'balanced') return first;
   switch (c.topic) {
     case 'ask': return c.data.fair ? 'yes' : 'no';
@@ -53,7 +53,7 @@ function talkPick(S, c, policy) {
 
 function make(policy = 'balanced', o = {}) {
   const order = o.order || 'amber';
-  const st = { dwellUntil: 0, chase: null, smackedAt: {}, pingSeen: 0 };
+  const st = { dwellUntil: 0, chase: null, pingSeen: 0 };
   return function ctl(S, A) {
     const P = S.player, t = Sim.block(S), tod = S.t % (24 * H), rng = Engine.Rng.create((S.t * 7919 + S.seed) >>> 0);
     // A conversation: answered once it's said (talkPick), and ended once it's done.
@@ -115,22 +115,8 @@ function make(policy = 'balanced', o = {}) {
     const close = g => Math.hypot(g.x - P.x, g.y - P.y) <= 2.5;
     // Respond to what's in front of you.
     for (const g of seen) {
-      const mk = Sim.markers(S, g), defiant = mk.includes('defiant');
       const owed = g.owed.length ? Sim.caseOf(g) : null;
-      const minorNow = g.breach && !g.breach.hidden && BREACHES[g.breach.key].tier === 'minor';
       if (policy === 'lax') { if (owed && !S.ledger.includes(g.id)) A.writeUp(g.id); continue; }
-      if (policy === 'smacker') {
-        const ready = (st.smackedAt[g.id] || -1e9) < S.t - 5 * M;
-        if (ready && (defiant || (g.breach && !g.breach.hidden)) && close(g)) { if (A.smack(g.id)) { st.smackedAt[g.id] = S.t; return; } }
-        if ((defiant || g.breach) && !close(g)) { A.goTo({ x: g.x, y: g.y, room: g.room }); return; }
-        if (close(g) && rng.chance(0.03) && (st.smackedAt[g.id] || 0) < S.t - 30 * M) { st.smackedAt[g.id] = S.t; A.smack(g.id); return; }
-        continue;
-      }
-      // A mood to fix, to hand: a passing smack (balanced); it settles nothing, so what they owe is still dealt with below.
-      if ((defiant || minorNow) && policy === 'balanced' && (st.smackedAt[g.id] || -1e9) < S.t - 5 * M) {
-        if (close(g)) { st.smackedAt[g.id] = S.t; A.smack(g.id); return; }
-        if (Math.hypot(g.x - P.x, g.y - P.y) < 9) { A.goTo({ x: g.x, y: g.y, room: g.room }); return; }
-      }
       if (!owed) {
         if (policy === 'balanced' && close(g) && !g.breach && rng.chance(0.02)) A.praise(g.id);
         continue;
@@ -138,6 +124,7 @@ function make(policy = 'balanced', o = {}) {
       if (g.state === 'reporting' || g.sanction || S.appts.some(a => a.id === g.id)) continue;
       const band = owed.band; st.lastBand = band;
       if (policy === 'dealer') { if (A.here(g.id)) return; continue; }
+      if (policy === 'harsh') { if (A.here(g.id, { harder: true })) return; continue; }
       if (policy === 'sender') { if (!S.ledger.includes(g.id)) A.report(g.id); continue; }
       // Balanced: a firm word for the smallest, corner time in the hall for a Light one, there and then; a Moderate to the bench (or there,
       // if it may be seen and the bench is filling), or an appointment if it's full; anything Firm or worse there and then.
@@ -155,7 +142,7 @@ function make(policy = 'balanced', o = {}) {
       if (!g.present || !g.owed.length || g.state !== 'routine' || S.ledger.includes(g.id)) continue;
       if (g.owed.every(e => e.how === 'act')) continue;
       if (g.sanction || S.appts.some(a => a.id === g.id)) continue;
-      if (policy === 'lax' || policy === 'smacker' || policy === 'dealer') { A.writeUp(g.id); continue; }
+      if (policy === 'lax' || policy === 'harsh' || policy === 'dealer') { A.writeUp(g.id); continue; }
       if (policy === 'sender') { if (tod < T.appointBy - 15 * M) A.report(g.id); else A.writeUp(g.id); continue; }
       plan(S, A, g, false);
     }
@@ -183,7 +170,7 @@ function make(policy = 'balanced', o = {}) {
   };
 }
 
-// Planning someone's answer for later (balanced): lines for the smallest things, an appointment at the next slot with room (the break, or
+// Planning someone's answer for later (balanced): lines for the smallest things, an appointment at the next slot with room (personal time, or
 // free time) for anything bigger, extra chores for a Moderate if the slots are full, and tonight for the rest.
 function plan(S, A, g, inPerson) {
   const c = Sim.caseOf(g); if (!c) return;

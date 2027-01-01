@@ -19,9 +19,6 @@ body.play { overflow: hidden; }
 #view { display: block; image-rendering: pixelated; cursor: pointer; box-shadow: 0 0 0 2px var(--ink); }
 /* (the room's name, in the room's own pixels: --z is the room's zoom, set by fit(); the font is whole pixels at 10px) */
 #where { position: absolute; left: calc(var(--z, 2) * 4px); top: calc(var(--z, 2) * 3px); font-size: calc(var(--z, 2) * 10px); line-height: 1; color: var(--paper); text-shadow: 0 calc(var(--z, 2) * 1px) 0 #000; pointer-events: none; }
-#radial { position: absolute; width: 0; height: 0; z-index: 10; }
-#radial .who { position: absolute; transform: translate(-50%, -50%); padding: 2px 8px; white-space: nowrap; }
-#radial .btn { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; min-height: 0; padding: 2px 8px 3px; }
 #convo { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(640px, 94vw); display: flex; gap: 12px; padding: 10px 12px; z-index: 20; }
 #convo .face { width: 96px; height: 96px; flex: none; background: #e8d0b0; box-shadow: 0 0 0 2px var(--ink); }
 #convo .words { flex: 1; }
@@ -120,3 +117,10 @@ body.play #scene.twocol .view { width: min(calc(100vw - var(--u) * 434), calc((1
 #tablet .tt.on { background: #f2d27a; } #tablet .tt.on b { color: inherit; }
 #tablet .tt.past { opacity: 0.5; } #tablet .tt.dim { color: #8a6a5a; }
 #tablet .gold { color: #a8741a; }
+/* The interaction menu: beside whoever it's for, a list to click or pick by number */
+#imenu { position: fixed; z-index: 30; width: max-content; min-width: 220px; max-width: 380px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; background: #fffaf0; }
+#imenu .mh { display: flex; flex-direction: column; margin-bottom: 2px; }
+#imenu .btn { display: flex; gap: 8px; align-items: baseline; justify-content: flex-start; text-align: left; min-height: 0; padding: 3px 8px 4px; white-space: normal; }
+#imenu .btn .k { color: #8a6a5a; width: 0.8em; flex: none; }
+#imenu .btn:disabled .k { opacity: 0.5; }
+#imenu .small { font-size: 0.85em; margin-top: 2px; }
