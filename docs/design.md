@@ -278,9 +278,9 @@ come out shorter than it did. Hearing and aftercare are added on top (2–5 minu
 the day from 07:00 to 22:00 is **30 real minutes**. **In a correction the clock slows back to 10 game minutes
 per real minute**, so a fair Severe still takes about 27.5 game minutes; the scenes themselves are unchanged. The
 correction scene's distress bar shades the band the breach calls for ("Fair: Firm"), per Birchwood's scale. **The
-scene's controls** sit around the picture: above it, Spank, the pace and how hard, what with, and Soothe; the
-distress bar over the picture beside their face; below it, where, one clothes button (the next layer down, and once
-they're bare, the next one back up) and That's enough. There's no count, no cream, and no change of position: where
+scene's controls** are in two rows under the picture, filling its width: Spank, the pace and how hard, what with,
+and Soothe; then where, one clothes button (the next layer down, and once
+they're bare, the next one back up) and That's enough. The distress bar is over the picture, beside their face. There's no count, no cream, and no change of position: where
 it's done was chosen before it began. Walking takes the same real time as before, so in game time
 it's slow: crossing the house takes about 15 game minutes.
 
@@ -324,10 +324,14 @@ how reliably you follow through. They misbehave where you aren't.
 You find out in the act, by evidence, by a report from a prefect, or by confession (when Guilt passes a
 threshold).
 
-**Caught means back to work, at once.** Whoever catches them (you, the Deputy, the cook) sends them back: to their
-duty, out of the kitchen, inside the bounds, back to work from idling. Most go; some drag their feet; now and then one
-won't, and that's an order defied (Serious) on top of what they were caught at. What they owe for it is a separate
-question: now, the bench, or later.
+**Caught means back to work.** Whoever catches them sends them back: to their duty, out of the kitchen, inside the
+bounds, back to work from idling. Most go; some drag their feet; now and then one won't, and that's an order defied
+(Serious) on top of what they were caught at. What they owe for it is a separate question: now, the bench, or later.
+The Deputy and the cook send them back there and then. **When you catch someone, it's a conversation:** they stop
+where they are and wait for you to come over (as long as you're in the room or on your way; left ten minutes, they go
+back of their own accord). Beside them, they say something for themselves, and you answer: "Back where you should
+be. Now." (and they go, or drag their feet, or refuse), or "And what am I going to do with you?", which opens the
+interaction menu on them once they've answered. Nothing is settled on your behalf before you get there.
 
 **Tells.** Before slipping off (skipping, the kitchen, out of bounds) a guest looks about them for a minute or two; if
 anyone in charge can see them by then, they think better of it. When you walk in, those with something in mind
@@ -356,7 +360,13 @@ at… (each slot with how full it is, and tonight with its load in time), punish
 
 About a minute of real time. The sim keeps running around you. **You choose where**: the room's chair (or bench, or
 bed's edge), over its table or desk if it has one, or your study, in private. You both walk there, the guest slower the
-more reluctant they are, and the scene opens when you're both there; everyone else in the room stops and watches. Most
+more reluctant they are. **Across your knee**, you sit facing into the room (on the end of a bed in the dorms, facing
+in, with them at its foot) and they stand in front of you, facing you; sat facing down the room, they stand to your
+front-right, so neither hides the other. **Over the table**, you both stand beside it, facing each other. It's talked
+over there (what they say, whether you explain, ask or say nothing), then the scene follows straight on; everyone
+else in the room stops and watches. The aftercare is said where you both are, and **holding them** is at a clear
+spot near where it happened, never back at your desk (`House.STATIONS`: w, g, hg, hw for each place). The garden's
+and the orchard's benches stand where you can see them, clear of the south wall's face and the fence's. Most
 Accords allow witnessed correction. What it costs:
 
 - **Your time:** up to half an hour for a Firm or Severe, while the house carries on.
@@ -642,7 +652,8 @@ until they've had a fortnight (from 15% to full), and their first week's breache
   Sunday's changeover, terms ending). **Guests**: one table, a row each (where, a ping, their team, what's next for
   them, weeks left), those who need something first; a name opens their file. **Messages** (M): from the staff (the
   Deputy Warden, the cook, the Night Steward), the Counsellor (newcomers and leavers, a guest close to walking out, a
-  correction they felt was too hard) and the Oversight Board (each Monday, the week's standing against the licence;
+  correction they felt was too hard: they have no phones, so they go to the Counsellor in person in their next free
+  time, and the message comes a quarter to three-quarters of an hour after that starts) and the Oversight Board (each Monday, the week's standing against the licence;
   the verdict). Bracelet pings aren't messages: they're on Now while they last. **House**: standing over the last
   fortnight, the review, terms finished, today's figures, the week's teams and the day's timetable. Saves are at its
   foot.

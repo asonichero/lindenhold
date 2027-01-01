@@ -543,3 +543,16 @@ Balanced: verdict 3/1/0, mean score 65.
 - **Then: on time for appointments.** Guests set off to reach the bench a minute or three early, not at the time of
   the appointment. Poor punctuality makes them 4–20 minutes late, and a late arrival owes Late. Balance barely moves
   (balanced 65.8, 3/1/0; sender 60.8, 0/4/0; dealer 62.8, 3/1/0; harsh 64, 3/1/0; lax 21.3, 0/0/4).
+
+## Round 17: nothing settled before you can answer; where corrections happen, staged
+
+- **Catching someone, played, is a conversation.** They stop and wait for you (ten minutes, longer while you're in
+  the room or heading their way), and when you reach them you send them back or open the interaction menu. Left, they
+  go back of their own accord. Headless play (the bot) sends them back at once, as before.
+- **Too hard:** the counsellor hears of it in the guest's next free time, and writes a while after.
+- **The places** (`House.STATIONS`): you sit facing into the room, and they stand in front of you, facing you, for the
+  words before it. They no longer go over in the room before the scene opens. Each place has its own spot for
+  holding after. The garden and orchard benches moved out from behind the south wall's and fence's faces.
+- **The scene's distress bar** didn't show its fill in the compact layout: its class name collided with a global
+  `.meter` rule that set its height. Renamed.
+- **Balance** (balanced, 56 days × 4 seeds): 66, verdicts 4/0/0.

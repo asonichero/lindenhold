@@ -671,3 +671,36 @@ test('guests set off to be on time for an appointment; a late one owes lateness'
   assert.strictEqual(h.state, 'waiting'); assert.ok(h.owed.some(o => o.key === 'late'), 'late, and it\'s owed');
   assert.ok(!g.owed.some(o => o.key === 'late'));
 });
+
+test('played, someone caught where they shouldn\'t be waits for you, and it\'s a conversation: sent back from there; left, they go of their own accord', () => {
+  const S = Sim.create({ seed: 6 }), A = Sim.api(S); S.human = true;
+  at(S, 2);                                                 // 09:00, duties
+  const g = S.guests.find(x => x.present && x.state === 'routine' && !x.breach && x.room !== 'hall');
+  Object.assign(S.player, { x: g.x + 3, y: g.y, room: g.room, path: [] });
+  g.breach = { key: 'skipping', t: S.t, until: S.t + 30 * M, seen: false }; g.habits.punctual = 1;
+  const t0 = S.t; Sim.step(S, 5);
+  assert.ok(g.caught && g.breach, 'caught, not yet sent back'); assert.ok(!S.log.some(l => l.kind === 'sentBack' && l.id === g.id && l.t >= t0));
+  const x0 = g.x; Sim.step(S, 30); assert.strictEqual(g.x, x0, 'they wait where they are');
+  A.goTo({ x: g.x + 0.8, y: g.y, room: g.room });
+  for (let k = 0; k < 60 && !(S.player.busy && S.player.busy.kind === 'talk'); k++) Sim.step(S, 2);
+  assert.strictEqual(S.player.busy && S.player.busy.conv.topic, 'caught', 'beside them: the caught talk');
+  g.stats.defiance = 0; g.stats.trust = 1;
+  A.say('back'); A.say('end');
+  assert.ok(!g.breach && !g.caught, 'sent back'); assert.ok(S.log.some(l => l.kind === 'sentBack' && l.id === g.id && /^You send/.test(l.text)));
+  // left waiting: they go back of their own accord
+  const h = S.guests.find(x => x !== g && x.present && x.state === 'routine' && !x.breach);
+  Object.assign(S.player, { x: h.x + 3, y: h.y, room: h.room, path: [] }); h.breach = { key: 'skipping', t: S.t, until: S.t + 60 * M, seen: false };
+  Sim.step(S, 5); assert.ok(h.caught);
+  Object.assign(S.player, { room: 'study', x: House.SUITE.x, y: House.SUITE.y, path: [], goal: null });
+  for (let k = 0; k < 80 && h.caught; k++) Sim.step(S, 10);
+  assert.ok(!h.caught && !h.breach, 'gone back'); assert.ok(S.log.some(l => l.kind === 'sentBack' && l.id === h.id && /doesn't wait/.test(l.text)));
+});
+
+test('too hard: the counsellor hears of it in the guest\'s next free time, not at once', () => {
+  const S = Sim.create({ seed: 6 }); at(S, 2);                // 09:00, duties: free time next at 10:30
+  assert.strictEqual(Sim.nextFree(S) - S.t, 1.5 * H);
+  at(S, 7);                                                 // 14:00
+  assert.strictEqual(Sim.nextFree(S) - S.t, 1.5 * H, 'free time at 15:30');
+  at(S, 10);                                                // 17:00, in free time: now
+  assert.strictEqual(Sim.nextFree(S), S.t);
+});

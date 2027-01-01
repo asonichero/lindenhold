@@ -202,11 +202,12 @@ const FURNITURE = {
   // (outdoors: written where they stand)
   yard: [F('trough', 5.5, 18, 1.8, 0.7, 'pump'), F('bench', 25, 18, 2.0, 0.45)],
   garden: [F('bed', 1.0, 22.3, 5.0, 1.0, 'veg'), F('bed', 1.0, 24.0, 5.0, 1.0, 'veg'), F('bed', 1.0, 25.7, 5.0, 1.0, 'veg'), F('glass', 7.5, 24.4, 3.5, 2.8, 'glasshouse'),
-    F('compost', 10.0, 21.6, 1.6, 1.6, 'compost'), F('bench', 7.2, 27.6, 1.8, 0.45, 'bench')],   // (the glasshouse back from the fence, so it doesn't hide the yard)
+    F('compost', 10.0, 21.6, 1.6, 1.6, 'compost'), F('bench', 6.6, 21.3, 1.8, 0.45, 'bench')],   // (the glasshouse back from the fence, so it doesn't hide the yard; the bench against the fence, in sight (the
+    // south wall's face hides the ground just north of it))
   // (the workbench along the back wall, east of the door; the timber stacked on the west wall)
   barn: [F('workbench', 17.6, 21, 3.2, 0.8, 'workbench'), F('rack', 20.4, 22.4, 0.6, 4.0, 'tools'), F('horse', 13.2, 24.6, 1.6, 0.5), F('horse', 15.4, 24.6, 1.6, 0.5),
     F('stack', 12, 22.0, 1.2, 2.0, 'timber'), F('stool', 18.6, 25.5, 0.45, 0.45)],
-  orchard: [...[[23, 22.8], [26.2, 22.5], [29.6, 23], [24.4, 26.2], [27.8, 26.4], [31, 26]].map(([x, y]) => F('tree', x, y, 2.0, 2.0)), F('bench', 22.0, 27.7, 1.8, 0.45, 'bench')],
+  orchard: [...[[23, 22.8], [26.2, 22.5], [29.6, 23], [24.4, 26.2], [27.8, 26.4], [31, 26]].map(([x, y]) => F('tree', x, y, 2.0, 2.0)), F('bench', 21.6, 25.3, 1.8, 0.45, 'bench')],   // (the bench between the trees, by the barn wall: in sight, north of the fence's face)
   woods: [[34, 15.5], [37, 15], [39, 17.2], [34.6, 19.8], [37.6, 20.2], [33.8, 23.5], [36.6, 24], [39, 22.6], [34.5, 27.4], [37.5, 27.8], [39.2, 26.4]].map(([x, y]) => F('tree', x, y, 2.4, 2.4)),
   sideyard: [F('post', 1.0, 10.0, 0.2, 0.2), F('post', 1.0, 16.0, 0.2, 0.2), F('line', 1.08, 10.1, 0.05, 5.9, 'washing line')],
   stewardRoom: [F('bed', 0, 0, 1.0, 2.0), F('wardrobe', 1.3, 0, 1.4, 0.6), F('desk', 3.4, 3.6, 0.6, 1.2, 'desk, the app'), chair(2.7, 3.95, 'right')],
@@ -431,25 +432,41 @@ for (const x of [14.2, 15.2]) use('barn', 'chore', x, 23.0, 'stand', 'back', { c
 for (const [x, y] of [[25, 24.6], [28.5, 24.7], [31, 24.3]]) use('orchard', 'chore', x, y, 'stand', 'front', { chore: 'raking' });
 use('landing', 'chore', 6.9, 2.9, 'stand', 'back', { chore: 'linen' });
 // ── Where a spanking happens, room by room (Subbi's two positions): across your knee (otk: you sit, they go over your lap) and bent over
-// something (over: the scene's 'arm'), with its words for the scene. w: where you are; g: where they are. A room with neither (the passage,
-// the bathrooms, the bedrooms, the woods): the next room that has one. Written from the room's corner (outdoors: where they are). ──
-const ST = (rid, otk, over) => { for (const p of [otk, over]) if (p) for (const k of ['w', 'g']) Object.assign(p[k], OUTDOORS.has(rid) ? { y: so(p[k].y) } : L(rid, p[k].x, p[k].y)); return { room: rid, otk, over }; };
-const P_ = (wx, wy, gx, gy, label, wpose) => ({ w: { x: wx, y: wy, pose: wpose || 'sit', facing: 'front' }, g: { x: gx, y: gy }, label });
+// something (over: the scene's 'arm'), with its words for the scene. A room with neither (the passage, the bathrooms, the bedrooms, the
+// woods): the next room that has one. Written from the room's corner (outdoors: where they are, as the furniture is).
+//   w: where you are: across your knee, sat, facing into the room; over the table, standing at it.
+//   g: where they stand while it's talked over, facing you (a step in front of you; or beside the table, the two of you in profile). The
+//      scene follows straight on; after it, the aftercare's said where you both are.
+//   hg, hw: held, after: a clear spot near it, the two of you in profile, facing each other (they, then you). ──
+const ST = (rid, otk, over) => {
+  for (const p of [otk, over]) if (p) for (const k of ['w', 'g', 'hg', 'hw']) Object.assign(p[k], OUTDOORS.has(rid) ? { y: so(p[k].y) } : L(rid, p[k].x, p[k].y));
+  return { room: rid, otk, over };
+};
+// (w, g: [x, y, pose, facing]; h: [x, y], where they stand to be held, you to their right)
+const SP = (w, g, label, h) => ({
+  w: { x: w[0], y: w[1], pose: w[2] || 'sit', facing: w[3] || 'front' }, g: { x: g[0], y: g[1], pose: g[2] || 'stand', facing: g[3] || 'back' }, label,
+  hg: { x: h[0], y: h[1], pose: 'profile', facing: 'right' }, hw: { x: h[0] + 0.4, y: h[1], pose: 'profile', facing: 'left', arms: 'hold' },
+});
+// (sat facing down the room: they stand to your front-right (or -left), in profile, facing you, so neither hides the other)
+const FR = (x, y, side = 1) => [x + 0.8 * side, y + 0.6, 'profile', side > 0 ? 'left' : 'right'];
+const TABLE = (gx, y, label, h) => SP([gx + 0.9, y, 'profile', 'left'], [gx, y, 'profile', 'right'], label, h);
 const STATIONS = {
-  study: ST('study', Object.assign(P_(5.15, 2.55, 5.15, 3.45, 'the chair, turned out'), { wf: 'right' }), P_(6.9, 3.95, 6.0, 3.75, 'Over the desk', 'stand')),
-  refectory: ST('refectory', P_(5.6, 9.55, 5.6, 10.45, 'the top-table chair, turned out'), P_(5.9, 7.6, 4.8, 7.85, 'Over the top table', 'stand')),
-  kitchen: ST('kitchen', P_(6.45, 3.6, 6.45, 4.5, 'the kitchen chair'), P_(2.3, 4.7, 2.9, 4.35, 'Over the kitchen table', 'stand')),
-  library: ST('library', P_(2.25, 3.2, 2.25, 4.1, 'a reading chair, turned out'), P_(6.8, 4.2, 5.85, 3.95, 'Over the reading table', 'stand')),
-  hall: ST('hall', P_(5.55, 0.4, 5.55, 1.3, 'the hall chair'), P_(2.9, 1.2, 4.0, 0.85, 'Over the hall table', 'stand')),
-  garden: ST('garden', P_(8.4, 27.85, 9.4, 28.4, 'the garden bench'), null),
-  orchard: ST('orchard', P_(23.2, 27.95, 24.0, 28.5, 'the orchard bench'), null),
-  yard: ST('yard', P_(26.6, 18.3, 26.6, 19.2, 'the yard bench'), null),
-  barn: ST('barn', P_(18.82, 25.75, 18.8, 26.6, 'the stool'), P_(20.0, 22.4, 19.0, 22.05, 'Over the workbench', 'stand')),
-  stairs: ST('stairs', { w: { x: 7.75, y: 6.45, pose: 'sit', facing: 'front' }, g: { x: 6.75, y: 6.35 }, label: 'the bench' }, null),
-  bootroom: ST('bootroom', P_(3.6, 0.3, 3.6, 1.2, 'the boot bench'), null),
-  landing: ST('landing', P_(5.85, 0.6, 5.85, 1.5, 'the landing chair'), null),
-  dormA: ST('dormA', P_(1.6, 4.5, 1.6, 5.4, 'the edge of a bed'), P_(3.3, 4.7, 3.95, 4.35, 'Over the dorm table', 'stand')),
-  dormB: ST('dormB', P_(1.6, 4.5, 1.6, 5.4, 'the edge of a bed'), P_(3.3, 4.7, 3.95, 4.35, 'Over the dorm table', 'stand')),
+  // (your study: its own staging, stage(); held, STUDY.hold)
+  study: ST('study', Object.assign(SP([5.15, 2.55], [5.15, 3.45], 'the chair, turned out', [5.8, 3.85]), { wf: 'right' }), SP([6.9, 3.95, 'stand'], [6.0, 3.75], 'Over the desk', [5.8, 3.85])),
+  refectory: ST('refectory', SP([5.6, 9.45, 'sit', 'right'], [6.45, 9.45, 'profile', 'left'], 'the top-table chair, turned out', [7.4, 6.8]), TABLE(4.9, 7.6, 'Over the top table', [7.4, 6.8])),
+  kitchen: ST('kitchen', SP([6.45, 3.6, 'sit', 'right'], [7.3, 3.6, 'profile', 'left'], 'the kitchen chair', [7.0, 5.2]), TABLE(3.4, 4.7, 'Over the kitchen table', [7.0, 5.2])),
+  library: ST('library', SP([2.25, 3.2, 'sit', 'left'], [1.4, 3.2, 'profile', 'right'], 'a reading chair, turned out', [4.4, 5.2]), TABLE(5.4, 4.3, 'Over the reading table', [4.4, 5.2])),
+  hall: ST('hall', SP([5.55, 0.4], FR(5.55, 0.4), 'the hall chair', [3.8, 2.2]), TABLE(3.6, 1.2, 'Over the hall table', [3.8, 2.2])),
+  garden: ST('garden', SP([7.5, 21.55], FR(7.5, 21.55), 'the garden bench', [8.9, 23.0]), null),
+  orchard: ST('orchard', SP([22.5, 25.55], FR(22.5, 25.55), 'the orchard bench', [25.0, 25.3]), null),
+  yard: ST('yard', SP([26.0, 18.25], FR(26.0, 18.25), 'the yard bench', [27.6, 19.6]), null),
+  barn: ST('barn', SP([18.82, 25.75], FR(18.82, 25.75), 'the stool', [16.0, 23.2]), TABLE(18.6, 22.4, 'Over the workbench', [16.0, 23.2])),
+  stairs: ST('stairs', SP([7.75, 6.45, 'sit', 'left'], [6.85, 6.45, 'profile', 'right'], 'the bench', [5.6, 5.6]), null),
+  bootroom: ST('bootroom', SP([3.6, 0.3], FR(3.6, 0.3), 'the boot bench', [5.0, 2.0]), null),
+  landing: ST('landing', SP([6.85, 0.55], FR(6.85, 0.55, -1), 'the landing chair', [5.4, 2.6]), null),
+  // (the dorms: on the end of a bed, facing into the room, they at its foot; the table mid-room)
+  dormA: ST('dormA', SP([1.75, 4.3, 'sit', 'right'], [2.6, 4.3, 'profile', 'left'], 'the edge of a bed', [4.6, 6.0]), TABLE(4.6, 5.5, 'Over the dorm table', [4.6, 6.0])),
+  dormB: ST('dormB', SP([1.75, 4.3, 'sit', 'right'], [2.6, 4.3, 'profile', 'left'], 'the edge of a bed', [4.6, 6.0]), TABLE(4.6, 5.5, 'Over the dorm table', [4.6, 6.0])),
 };
 // The room it happens in: theirs if it has a place, else the nearest that has (by doors).
 function stationFor(rid) {

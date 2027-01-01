@@ -160,6 +160,19 @@ const CHAT = {
 };
 
 // ── Someone comes to find you ──
+// Caught where they shouldn't be, or idle at their work: they stop, and wait for you to come over; what they say for themselves, by what
+// it is and how they are; you send them back, or think what to do with them (the interaction menu).
+const CAUGHT = {
+  open: {
+    skipping: { defiant: ['What? I\'m allowed a breather.', 'I was going back. Eventually.'], contrite: ['I know. I know, I should be at it.', 'Sorry. I just needed a minute away.'], any: ['I was on my way back.', 'I lost track of the time.'] },
+    kitchen: { defiant: ['I was hungry. It\'s food. Sue me.', 'Nobody was using it.'], contrite: ['I only wanted a biscuit. I know.', 'Sorry. I know I\'m not meant to be in here.'], any: ['I was just getting some water.', 'I thought it was open.'] },
+    bounds: { defiant: ['It\'s a wall. I wasn\'t going anywhere.', 'I fancied a walk. Is that a crime?'], contrite: ['I know. I\'m sorry. I just wanted some air.', 'I didn\'t mean to go so far.'], any: ['I didn\'t realise I was past the line.', 'I was only looking.'] },
+    idling: { defiant: ['I\'m pacing myself.', 'It\'s not going anywhere.'], contrite: ['Sorry. Getting back to it.', 'I know, I drifted off.'], any: ['Just catching my breath.', 'I was about to start again.'] },
+  },
+  replies: [{ k: 'back', label: 'Back where you should be. Now.' }, { k: 'think', label: 'And what am I going to do with you?' }],
+  back: { go: ['Going.', 'Yes, Warden.', 'Fine. Going.'], drag: ['All right, all right.', '…Fine.'], defy: ['No. I\'m not finished.', 'Make me.'] },
+  think: ['…', 'I don\'t know, Warden.', 'Please don\'t make a thing of it.'],
+};
 const APPROACH = {
   confess: { open: { contrite: ['Warden? Can I… there\'s something I need to tell you.', 'I can\'t keep sitting on this. I {what}.'], any: ['Have you got a minute? I {what}. I thought you should hear it from me.'] },
     replies: [{ k: 'thank', label: 'Thank you for coming to me. It\'ll count.' }, { k: 'later', label: 'Thank you. We\'ll deal with it tonight.' }],
@@ -372,7 +385,7 @@ const STAFF = {
   },
 };
 
-const api = { tier, say, fill, origin, lv, by, RULE_SAY, INTAKE, CHAT, APPROACH, REVIEW, LEAVING, PRE, SCENE, AFTER, HEAR, CHATTER, STAFF };
+const api = { tier, say, fill, origin, lv, by, RULE_SAY, INTAKE, CHAT, CAUGHT, APPROACH, REVIEW, LEAVING, PRE, SCENE, AFTER, HEAR, CHATTER, STAFF };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Talk = api;
 })(typeof window !== 'undefined' ? window : globalThis);

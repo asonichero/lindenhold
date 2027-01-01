@@ -743,7 +743,7 @@ function talkRun(v) {
       await c.D.line({ who: l.who === 'you' ? 'you' : 'sub', text: l.text, expr: l.expr }, lastHold);
       if (convo !== c) return;
     }
-    if (t.done) { if (!lines.length) await c.D.say('…'); c.running = false; if (convo === c) A.say('end'); return; }
+    if (t.done) { if (!lines.length) await c.D.say('…'); c.running = false; if (convo === c) { A.say('end'); if (t.then === 'menu') openMenu({ kind: 'guest', id: t.id }); } return; }
     const o = await c.D.choose(t.choices, null, bare ? null : t.prompt, { bare });
     if (convo !== c) return;
     c.echo = o.act ? null : o.label; c.running = false; A.say(o.k);
@@ -837,6 +837,7 @@ function release(m) { A.hail(hailKey(m), false); }
 function hailStep() {
   if (!hailing) return;
   const e = whoOf(hailing), P = S.player;
+  if (e && e.caught) { if (P.busy) hailing = null; return; }   // (caught: the talk opens when you're there, not the menu)
   if (reach(e)) { const m = hailing; hailing = null; P.path = []; openMenu(m); return; }
   if (!e || P.busy || !P.path.length) { release(hailing); hailing = null; }   // (gone, or you've stopped short, or something came up)
 }

@@ -95,29 +95,29 @@ body.play { overflow: hidden; }
 #tablet .ti .bar { display: inline-block; height: 6px; width: 60px; background: var(--paper3); box-shadow: 0 0 0 1px var(--ink); vertical-align: middle; }
 #tablet .ti .bar i { display: block; height: 100%; }
 
-/* The correction scene: a bar of controls above the picture, the meter over the picture beside their face, and a row under it; the
+/* The correction scene: the meter over the picture beside their face, and two rows of controls under the picture; the
    picture as large as the window allows at its own proportions (vendor/subbi/ui/spank.js, o.compact). */
 body.play #scene.compact { --row: calc(var(--u) * 29); gap: calc(var(--u) * 4); padding: calc(var(--u) * 3); }
 body.play #scene.compact .view { margin: 0; width: min(calc(100vw - var(--u) * 8), calc((100vh - var(--row) * 2 - var(--u) * 16) * 192 / 120)); }
 body.play #scene.compact .top, body.play #scene.compact .deck { width: min(calc(100vw - var(--u) * 8), calc((100vh - var(--row) * 2 - var(--u) * 16) * 192 / 120)); }
 body.play #scene.compact .top { display: flex; align-items: stretch; gap: calc(var(--u) * 3); height: var(--row); }
-body.play #scene.compact .top .run { flex: 0 0 24%; }
-body.play #scene.compact .top .grow { flex: 1; }
-body.play #scene.compact .top .steps { display: flex; flex-direction: column; justify-content: space-between; }
-body.play #scene.compact .top .steps .lab { display: none; }
+body.play #scene.compact .top .run { flex: 1 1 0; }
+body.play #scene.compact .top .paces { display: flex; flex-direction: column; justify-content: space-between; }
+body.play #scene.compact .top .paces .lab { display: none; }
 body.play #scene.compact .top .step { gap: calc(var(--u) * 2); }
 body.play #scene.compact .top .step .btn { min-height: 0; height: calc(var(--u) * 13); width: calc(var(--u) * 13); padding: 0; font-size: 0.85em; line-height: 1; }
 body.play #scene.compact .top .step .v { min-width: calc(var(--u) * 46); line-height: 1; }
 body.play #scene.compact .top .tools .btn.tool { min-height: 0; }
-body.play #scene.compact .top > .btn:last-child { flex: 0 0 20%; }
+body.play #scene.compact .top > .btn:last-child { flex: 1 1 0; }
+body.play #scene.compact .top .tools { flex: none; }
 body.play #scene.compact .corner { left: calc(var(--u) * 58); align-items: flex-start; }
-body.play #scene.compact .meter { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 3); padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 2); background: rgba(36, 24, 32, 0.55); }
-body.play #scene.compact .meter .bar { height: calc(var(--u) * 6); background: #4a3a40; position: relative; box-shadow: 0 0 0 var(--u) var(--ink); }
-body.play #scene.compact .meter .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #6aa07a, #e8c050 45%, #e07a4a 70%, #b02a3a); }
-body.play #scene.compact .meter .bar b { position: absolute; top: calc(var(--u) * -2); bottom: calc(var(--u) * -2); width: var(--u); background: var(--paper); }
-body.play #scene.compact .meter .bar b.harsh { background: var(--red); width: calc(var(--u) * 2); }
-body.play #scene.compact .meter .bar u.aim { position: absolute; top: calc(var(--u) * -3); bottom: calc(var(--u) * -3); background: rgba(232, 184, 74, 0.45); box-shadow: inset calc(var(--u) * 2) 0 0 #f2d27a, inset calc(var(--u) * -2) 0 0 #f2d27a; }
-body.play #scene.compact .meter .lab { margin: 0; color: var(--paper2); font-size: 0.8em; }
+body.play #scene.compact .dmeter { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 3); padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 2); background: rgba(36, 24, 32, 0.55); }
+body.play #scene.compact .dmeter .bar { height: calc(var(--u) * 6); background: #4a3a40; position: relative; box-shadow: 0 0 0 var(--u) var(--ink); }
+body.play #scene.compact .dmeter .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #6aa07a, #e8c050 45%, #e07a4a 70%, #b02a3a); }
+body.play #scene.compact .dmeter .bar b { position: absolute; top: calc(var(--u) * -2); bottom: calc(var(--u) * -2); width: var(--u); background: var(--paper); }
+body.play #scene.compact .dmeter .bar b.harsh { background: var(--red); width: calc(var(--u) * 2); }
+body.play #scene.compact .dmeter .bar u.aim { position: absolute; top: calc(var(--u) * -3); bottom: calc(var(--u) * -3); background: rgba(232, 184, 74, 0.45); box-shadow: inset calc(var(--u) * 2) 0 0 #f2d27a, inset calc(var(--u) * -2) 0 0 #f2d27a; }
+body.play #scene.compact .dmeter .lab { margin: 0; color: var(--paper2); font-size: 0.8em; }
 body.play #scene.compact .deck { flex: none; }
 body.play #scene.compact .ctl { flex-direction: row; align-items: stretch; gap: calc(var(--u) * 3); padding: 0; overflow: visible; height: calc(var(--u) * 22); }
 body.play #scene.compact .ctl > div > .lab { display: none; }

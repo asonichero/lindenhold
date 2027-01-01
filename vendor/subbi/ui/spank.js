@@ -88,7 +88,7 @@ function open(o) {
     let aimL = null;
     if (o.aim) { const z = el('u', 'aim'); z.style.left = (o.aim.lo / MAX * 100) + '%'; z.style.width = ((Math.min(o.aim.hi, MAX) - o.aim.lo) / MAX * 100) + '%'; bar.insertBefore(z, bar.firstChild); aimL = el('span', 'aimlab', 'Fair: ' + o.aim.label); }
     dist.append(el('span', null, '{Them}'), bar);
-    const bandRow = el('div', 'lab'), meterBox = el('div', 'meter'); bandRow.appendChild(bandLab); if (aimL) bandRow.appendChild(aimL);
+    const bandRow = el('div', 'lab'), meterBox = el('div', 'dmeter'); bandRow.appendChild(bandLab); if (aimL) bandRow.appendChild(aimL);
     // ── Their colours (play): where they are, Colour? to ask, a line of guidance, and yellow's what-for and what'd put it right ──
     const LIGHT = { green: 'Green', yellow: 'Yellow', red: 'Red' }, WHY = { fast: 'too fast', hard: 'too hard', implement: 'not that', much: 'it’s a lot' };
     const FIX = { fast: 'Slow the pace, and {they}’ll say green.', hard: 'Go lighter, and {they}’ll say green.', implement: 'Back to your hand (or something else), and {they}’ll say green.', much: 'Let {them} breathe: soothe, or bring it to an end.' };
@@ -354,8 +354,8 @@ function open(o) {
       ctl.innerHTML = '';
       if (COMPACT) {
         topBar.innerHTML = ''; toolRow.innerHTML = ''; toolRow.append(...TOOLS.map(k => toolB[k]), moreB);
-        const steps = el('div', 'steps'); steps.append(pace.box, hard.box);
-        topBar.append(runB, steps, toolRow, el('span', 'grow'), sootheB);
+        const steps = el('div', 'paces'); steps.append(pace.box, hard.box);
+        topBar.append(runB, steps, toolRow, sootheB);
         if (!meterBox.isConnected) { meterBox.append(bar, bandRow); corner.insertBefore(meterBox, corner.firstChild); }
         ctl.append(areaS, clothes, endB); return;
       }
@@ -374,9 +374,9 @@ function open(o) {
       btn('Tell {them} to move it', 'go big wide', () => { c.handDown(); sync(); }), btn('Hold {their} wrist', 'big wide', () => { c.takeHand(); sync(); }));
     const word = el('div', 'word panel hide'); view.append(word);
     const deck = el('div', 'deck'); deck.append(ctl, cover, cntBox, toolBox, askBox, offerBox);
-    // (Linden Hold: o.compact. A bar above the picture (spank, pace and how hard, what with, soothe), the meter over the picture beside
-    // their face, and a row under it (where, their clothes, that's enough). What covers the controls covers the picture's right half)
-    if (COMPACT) { wrap.classList.add('compact'); view.append(cover, toolBox, askBox, offerBox); wrap.append(topBar, view, deck); }
+    // (Linden Hold: o.compact. The meter over the picture beside their face; under the picture, two rows: spank, pace and how hard, what
+    // with, soothe; then where, their clothes, that's enough. What covers the controls covers the picture's right half)
+    if (COMPACT) { wrap.classList.add('compact'); view.append(cover, toolBox, askBox, offerBox); wrap.append(view, topBar, deck); }
     else wrap.append(view, deck);
     document.body.appendChild(wrap);
     // (centred on the screen: the controls hold their tallest, so the view stays put as a line or a panel comes and goes)
