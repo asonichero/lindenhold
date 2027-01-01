@@ -392,7 +392,11 @@ and 17:20**, free time; on Sunday **16:00 and 16:30**), or tonight. The slots ar
 doesn't push the next slot late. **The sooner the better:** a daytime answer builds 1.3× the habit within the hour of
 the breach, falling to 0.8× by eight hours after (the Reckoning, 0.65×). **Tonight's load** shows on the tablet and in
 the menu as time (the hearing, the correction and getting up after, by the band each owes) against what's left of the
-Reckoning, so you can see the squeeze while there's still a slot to book. With the 06:00 report this is how a day is planned, rather
+Reckoning, so you can see the squeeze while there's still a slot to book. **They aim to be on time:** a guest sets off
+in time to reach the bench a minute or three early, walking from wherever they are. A poor habit of punctuality
+(the same chance as for any timed block) makes them 4–20 minutes late, and arriving more than two minutes late is
+seen and owed as **Late**, unless something else held them up (a punishment, a talk). Not turning up at all is
+**Didn't report**, as before. With the 06:00 report this is how a day is planned, rather
 than everyone sent to the bench at the muster. The cook makes appointments too, for anyone they catch.
 
 **An appointment begins with a conversation.** They stand at your desk; you go over what they did and hear them out

@@ -944,12 +944,18 @@ function step(S, dt, ctl) {
   if (crossed(MORNING.rise) && wardenOn(S)) rise(S, r);
   if (crossed(T.muster + 60 * M)) for (const g of S.guests) g.rotaToday = false;
   staffStep(S, r);
-  // Appointments due: to the bench.
-  for (const a of S.appts.filter(a => S.t >= a.at)) {
+  // Appointments: they set off in time to be at the bench for it, a minute or three early, walking from wherever they are; unless
+  // their punctuality lets them down (as for any timed block), and then they're a few minutes late, or more. Held up by something
+  // else (a punishment, a talk), they go when they can.
+  for (const a of S.appts.slice()) {
     const g = byId(S, a.id);
     if (!g || !g.present || !g.owed.length) { S.appts = S.appts.filter(x => x !== a); continue; }
-    if (g.state !== 'routine' || g.breach || benchCount(S) >= House.BENCH.length) { if (S.t > a.at + 60 * M) S.appts = S.appts.filter(x => x !== a); continue; }
-    S.appts = S.appts.filter(x => x !== a); callIn(S, g, 8); g.report.appt = true; log(S, 'report', `${g.name}, as you told them: to the bench.`, { id: g.id });
+    if (!a.plan && a.at - S.t <= 30 * M) { const late = !grace(S, g) && r.chance(0.5 * (1 - g.habits.punctual) * (TRAITS[g.trait].tempt.late || 1)); a.plan = { early: r.range(1, 3) * M, delay: late ? r.range(4, 20) * M : 0 }; }
+    if (S.t < a.at - walkSecs(g) - (a.plan ? a.plan.early - a.plan.delay : 0)) continue;
+    if (g.state !== 'routine' || g.breach || benchCount(S) >= House.BENCH.length) { a.held = true; if (S.t > a.at + 60 * M) S.appts = S.appts.filter(x => x !== a); continue; }
+    S.appts = S.appts.filter(x => x !== a); callIn(S, g, 8);
+    Object.assign(g.report, { appt: true, due: a.at, sentAt: a.at, excused: !!a.held, deadline: Math.max(a.at, S.t + walkSecs(g)) + 8 * M });
+    log(S, 'report', `${g.name}, as you told them: to the bench.`, { id: g.id });
   }
   // A talk: answered by the controller; headless and left unanswered, the first choice (and once it's said, the end).
   if (P.busy && P.busy.kind === 'talk' && !S.human && S.t > P.busy.conv.at + TALK_WAIT) { const c = P.busy.conv; if (c.done) closeTalk(S, r); else sayTo(S, c.choices[0].k, r); }
@@ -1113,6 +1119,8 @@ function routine(S, g, b, r, changed) {
   if (g.pending && S.t >= g.setOff) { walkTo(g, g.pending); g.pending = null; }
 }
 function toBench(S, g, to, r) {
+  // (late for their appointment, and not for anything of yours: that's late, and seen)
+  if (g.report && g.report.appt && !g.report.excused && S.t > g.report.due + 2 * M && !grace(S, g)) { const br = commit(S, g, 'late', r); br.seen = true; owe(S, g, br, 'act'); g.breach = null; log(S, 'late', `${g.name} is late for their appointment.`, { id: g.id }); }
   g.state = 'waiting';
   g.wait = { queue: to, since: S.t, arrivedAt: S.t, order: g.report ? g.report.sentAt : S.t, appt: !!(g.report && g.report.appt), kind: g.report && g.report.kind || null };
   const q = S.queues[to]; if (!q.includes(g.id)) q.push(g.id);

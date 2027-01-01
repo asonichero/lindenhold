@@ -657,3 +657,17 @@ test('three to a slot; a daytime answer counts for more the sooner it comes; on 
   A3.finish(g.id, { peak: 1.45, outcome: 'done' });
   assert.strictEqual(g.lastQ, 'under', 'Severe owed, the hand reached Firm at most: under');
 });
+
+test('guests set off to be on time for an appointment; a late one owes lateness', () => {
+  const S = Sim.create({ seed: 6 }), A = Sim.api(S);
+  at(S, 7.5);                                               // 14:30
+  const [g, h] = S.guests.filter(x => x.present && x.state === 'routine' && !x.breach && !x.sanction); S.appts = [];
+  for (const x of [g, h]) { x.owed = [{ key: 'idling', band: 2, how: 'act', t: S.t }]; x.habits.punctual = 1; x.arrived = -30; assert.ok(A.appoint(x.id, 16 * H)); }
+  S.appts.find(a => a.id === h.id).plan = { early: 60, delay: 12 * M };   // (h's let down by their punctuality)
+  at(S, 9);                                                 // 16:00
+  assert.ok(g.state === 'waiting' && g.wait.arrivedAt <= C.CLOCK.dayStart + 9 * H, 'on the bench by 16:00');
+  assert.ok(h.state !== 'waiting', 'not yet');
+  at(S, 9.5);
+  assert.strictEqual(h.state, 'waiting'); assert.ok(h.owed.some(o => o.key === 'late'), 'late, and it\'s owed');
+  assert.ok(!g.owed.some(o => o.key === 'late'));
+});

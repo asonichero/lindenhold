@@ -540,3 +540,6 @@ Balanced: verdict 3/1/0, mean score 65.
 - **Harsh play scores too well** (64.8). The hand's cap blunts it: a band harder than a Firm is capped back to Firm,
   so it only over-corrects the small things, and over-correcting a Minimal or a Light costs little. It settles fewer
   guests (4.25, every one who finished) but loses none. Left as a finding, not tuned.
+- **Then: on time for appointments.** Guests set off to reach the bench a minute or three early, not at the time of
+  the appointment. Poor punctuality makes them 4–20 minutes late, and a late arrival owes Late. Balance barely moves
+  (balanced 65.8, 3/1/0; sender 60.8, 0/4/0; dealer 62.8, 3/1/0; harsh 64, 3/1/0; lax 21.3, 0/0/4).
