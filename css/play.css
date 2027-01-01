@@ -17,7 +17,8 @@ body.play { overflow: hidden; }
 #unread { min-width: 10px; }
 #stage { position: relative; }
 #view { display: block; image-rendering: pixelated; cursor: pointer; box-shadow: 0 0 0 2px var(--ink); }
-#where { position: absolute; left: 8px; top: 6px; color: var(--paper); text-shadow: 0 1px 0 #000; pointer-events: none; }
+/* (the room's name, in the room's own pixels: --z is the room's zoom, set by fit(); the font is whole pixels at 10px) */
+#where { position: absolute; left: calc(var(--z, 2) * 4px); top: calc(var(--z, 2) * 3px); font-size: calc(var(--z, 2) * 10px); line-height: 1; color: var(--paper); text-shadow: 0 calc(var(--z, 2) * 1px) 0 #000; pointer-events: none; }
 #radial { position: absolute; width: 0; height: 0; z-index: 10; }
 #radial .who { position: absolute; transform: translate(-50%, -50%); padding: 2px 8px; white-space: nowrap; }
 #radial .btn { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; min-height: 0; padding: 2px 8px 3px; }

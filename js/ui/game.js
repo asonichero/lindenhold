@@ -104,9 +104,27 @@ function figure(look, body, e, o = {}) {
   ctx.drawImage(sp.c, Math.round(px - sp.ax * SX), Math.round(py - sp.ay * SX), Math.round(w), Math.round(h)); ctx.restore();
   return { px, py, top: py - sp.ay * SX };
 }
+// Text in the room, in hard pixels like the art: drawn once off screen, every pixel either on or off (the browser's soft edges, scaled
+// up with the room, were what blurred it), and kept. (Kept glyphs drawn before the pixel font had loaded are thrown away once it has.)
+// (the font's pixel is a tenth of its em: at 10px each of its pixels is exactly one of the room's; at 8px they fell between them)
+const FONT = "10px 'Subbi Pixel', monospace", TEXT = new Map();
+if (document.fonts) document.fonts.ready.then(() => TEXT.clear());
+function pixText(text, x, y, col) {   // (y: the baseline, as fillText)
+  const key = col + '|' + text; let c = TEXT.get(key);
+  if (!c) {
+    c = document.createElement('canvas'); const k = c.getContext('2d'); k.font = FONT;
+    c.width = Math.max(1, Math.ceil(k.measureText(text).width) + 2); c.height = 13;
+    k.font = FONT; k.fillStyle = col; k.fillText(text, 0, 10);
+    const d = k.getImageData(0, 0, c.width, c.height), a = d.data;
+    for (let i = 3; i < a.length; i += 4) a[i] = a[i] >= 110 ? 255 : 0;
+    k.putImageData(d, 0, 0);
+    if (TEXT.size > 600) TEXT.clear(); TEXT.set(key, c);
+  }
+  ctx.drawImage(c, Math.round(x), Math.round(y) - 10);
+}
 function label(text, x, y, col = '#fbf3e4', bg = 'rgba(36,24,32,0.7)') {
-  ctx.font = "8px 'Subbi Pixel', monospace"; const w = Math.ceil(ctx.measureText(text).width) + 4;
-  ctx.fillStyle = bg; ctx.fillRect(Math.round(x - w / 2), Math.round(y - 7), w, 9); ctx.fillStyle = col; ctx.fillText(text, Math.round(x - w / 2 + 2), Math.round(y));
+  ctx.font = FONT; const w = Math.ceil(ctx.measureText(text).width) + 4;
+  ctx.fillStyle = bg; ctx.fillRect(Math.round(x - w / 2), Math.round(y - 8), w, 11); pixText(text, x - w / 2 + 2, y, col);
 }
 const MOOD = { calm: '#8ab8d8', restless: '#d8c87a', mischievous: '#e8963a', defiant: '#e0505a', contrite: '#b89ae0' };
 const WAITC = { green: '#6aa05a', amber: '#e8b84a', red: '#c8443a' };
@@ -184,9 +202,9 @@ function draw() {
   // (the doorways' signs: where each goes)
   for (const d of doorsOf(P.room)) { const [qx, qy] = signAt(d), x = qx - cam.x, y = qy - cam.y; if (x > -20 && x < CW + 20 && y > -10 && y < CH + 10) label('› ' + d.label, Math.max(30, Math.min(CW - 30, x)), Math.max(10, Math.min(CH - 4, y + 3)), '#3a2228', '#f2e2c4'); }
   if (note && animT < note.until) {
-    ctx.font = "8px 'Subbi Pixel', monospace"; const words = note.text.split(' '), lines = [''], max = CW - 24;
+    ctx.font = FONT; const words = note.text.split(' '), lines = [''], max = CW - 24;
     for (const w of words) { const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (ctx.measureText(t).width > max) lines.push(w); else lines[lines.length - 1] = t; }
-    const h = lines.length * 10 + 6; ctx.fillStyle = 'rgba(36,24,32,0.82)'; ctx.fillRect(8, 6, CW - 16, h); ctx.fillStyle = '#fbf3e4'; lines.forEach((t, i) => ctx.fillText(t, 12, 15 + i * 10));
+    const h = lines.length * 11 + 6; ctx.fillStyle = 'rgba(36,24,32,0.82)'; ctx.fillRect(8, 15, CW - 16, h); lines.forEach((t, i) => pixText(t, 12, 25 + i * 11, '#fbf3e4'));   // (under the room's name)
   }
   // Night: lamplight indoors, dark outdoors.
   const tod = S.t % 86400, dark = tod >= 21 * 3600 || tod < 6.5 * 3600;
@@ -767,16 +785,16 @@ function chatterIn(v) {
   while (bubbles.length && (bubbles[0].until < animT || bubbles.length > 4)) bubbles.shift();
 }
 function drawBubbles() {
-  ctx.font = "8px 'Subbi Pixel', monospace";
+  ctx.font = FONT;
   for (const b of bubbles) {
     const g = S.guests.find(x => x.id === b.id); if (!g || !g.present || g.room !== S.player.room && !sees(S.player, g)) continue;
     const [gx, gy] = pic.toPx(g.x, g.y), words = b.text.split(' '), lines = [''];
-    for (const w of words) { const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (ctx.measureText(t).width > 110) lines.push(w); else lines[lines.length - 1] = t; }
-    const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 6, h = lines.length * 9 + 4;
+    for (const w of words) { const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (ctx.measureText(t).width > 130) lines.push(w); else lines[lines.length - 1] = t; }
+    const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 6, h = lines.length * 11 + 4;
     const x = Math.round(Math.max(2, Math.min(CW - w - 2, gx - cam.x - w / 2))), y = Math.round(Math.max(2, gy - cam.y - 70 - h));
     ctx.fillStyle = b.kind === 'plan' ? 'rgba(250,228,200,0.94)' : 'rgba(251,243,228,0.92)'; ctx.fillRect(x, y, w, h);
     ctx.fillRect(Math.round(gx - cam.x) - 1, y + h, 3, 3);
-    ctx.fillStyle = b.kind === 'plan' ? '#8a3a1a' : '#3a2228'; lines.forEach((l, i) => ctx.fillText(l, x + 3, y + 9 + i * 9));
+    lines.forEach((l, i) => pixText(l, x + 3, y + 10 + i * 11, b.kind === 'plan' ? '#8a3a1a' : '#3a2228'));
   }
 }
 const toWorld = e => {
@@ -851,13 +869,23 @@ function tick(now) {
     }
     draw();
     if (frame % 6 === 0) { hud(); if (tabOpen && frame % 30 === 0) renderTablet(); }
+    if (frame % 60 === 0) snap();   // (the HUD's height can change)
   }
   requestAnimationFrame(tick);
 }
 function fit() {
   const st = $('stage'), w = innerWidth - 16, h = innerHeight - 70;
-  zoom = Math.max(1, Math.min(Math.floor(w / CW), Math.floor(h / CH)));
-  cv.style.width = CW * zoom + 'px'; cv.style.height = CH * zoom + 'px'; st.style.width = CW * zoom + 'px';
+  // (each pixel of the art a whole number of the screen's own pixels, whatever the display's scaling: 125% and 150% included)
+  const dpr = devicePixelRatio || 1, k = Math.max(1, Math.min(Math.floor(w * dpr / CW), Math.floor(h * dpr / CH)));
+  zoom = k / dpr;
+  cv.style.width = CW * zoom + 'px'; cv.style.height = CH * zoom + 'px'; st.style.width = CW * zoom + 'px'; st.style.setProperty('--z', zoom);
+  snap();
+}
+// (and its corner on a whole screen pixel too: centred, an odd-sized room, or a HUD of a fractional height, puts it on a half one)
+function snap() {
+  const st = $('stage'), d = devicePixelRatio || 1; st.style.transform = '';
+  const r = cv.getBoundingClientRect(), fx = r.left * d - Math.round(r.left * d), fy = r.top * d - Math.round(r.top * d);
+  if (Math.abs(fx) > 0.01 || Math.abs(fy) > 0.01) st.style.transform = `translate(${-fx / d}px, ${-fy / d}px)`;
 }
 addEventListener('resize', fit);
 if (WALK) {
