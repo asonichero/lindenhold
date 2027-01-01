@@ -718,8 +718,15 @@ function arrived() {
   })();
 }
 let preRun = null;
+// (the scene's controls: one column beside the picture, or two if one would need a scroll)
+function fitScene() {
+  const sc = document.getElementById('scene'), ctl = sc && sc.querySelector('.ctl'); if (!ctl) return;
+  sc.classList.remove('twocol');   // (measured as one column; the class goes back in the same moment, so nothing flickers)
+  if (ctl.scrollHeight > ctl.clientHeight + 1) sc.classList.add('twocol');
+}
 function scene(g) {
-  const id = g.id; live = id; $('convo').hidden = true; $('radial').hidden = true;
+  const id = g.id; live = id;
+  const fitT = setInterval(() => { if (live !== id) { clearInterval(fitT); return; } fitScene(); }, 250); $('convo').hidden = true; $('radial').hidden = true;
   const c = S.player.busy.c, st = Sim.view(S).player.station, room = (st && st.room) || S.player.room;
   const setting = { floor: { boards: 'boards', flags: 'flags', tiles: 'flags', grass: 'grass', gravel: 'earth', earth: 'earth', woods: 'grass' }[floorOf(room)], seat: SEAT(st && st.otk), over: st && st.over ? (/desk/i.test(st.over) ? 'desk' : 'table') : null };
   Spank.open({ look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, profile: g.profile, rel: Guests.rel(g), marks: {},

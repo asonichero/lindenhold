@@ -97,3 +97,15 @@ body.play { overflow: hidden; }
 #tablet .ti .btn.mini { margin-left: 6px; }
 #tablet .ti .bar { display: inline-block; height: 6px; width: 60px; background: var(--paper3); box-shadow: 0 0 0 1px var(--ink); vertical-align: middle; }
 #tablet .ti .bar i { display: block; height: 100%; }
+
+/* The correction scene, in landscape like the rest of the game: the picture on the left, as large as the window allows at its own
+   proportions; the controls in a column on its right, all of them in view (Subbi lays it out in portrait, the picture over the controls). */
+body.play #scene { flex-direction: row; align-items: center; justify-content: center; gap: calc(var(--u) * 8); padding: calc(var(--u) * 6); }
+body.play #scene .view { margin: 0; flex: none; width: min(calc(100vw - var(--u) * 234), calc((100vh - var(--u) * 12) * 192 / 120)); }
+body.play #scene .deck { flex: none; width: calc(var(--u) * 210); max-height: calc(100vh - var(--u) * 12); }
+body.play #scene .ctl { padding: 0 calc(var(--u) * 2); }
+/* (too tall for the window, a note or a warning come in: the controls in two columns, never a scroll) */
+body.play #scene.twocol .deck { width: calc(var(--u) * 410); }
+body.play #scene.twocol .ctl { display: block; columns: 2; column-gap: calc(var(--u) * 8); overflow: visible; }
+body.play #scene.twocol .ctl > * { break-inside: avoid; margin-bottom: calc(var(--u) * 4); }
+body.play #scene.twocol .view { width: min(calc(100vw - var(--u) * 434), calc((100vh - var(--u) * 12) * 192 / 120)); }
