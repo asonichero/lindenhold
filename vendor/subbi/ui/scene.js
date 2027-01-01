@@ -24,6 +24,8 @@ const W = 192, H = 120, A = 80;
 const A_ARM = 60, A_BED = 60;
 // (the middle of their seat, over the middle of your lap: everything along them is placed from it)
 const X0 = 114;
+// (your lap, and the chair under you, to your left of that: the middle of their seat over your right thigh, not between your knees)
+const LAP = X0 - 14;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const TIMES = { lift: 0.42, hold: 0.14, strike: 0.1, contact: 0.24, back: 0.4 };
 
@@ -258,7 +260,7 @@ function room(P) {
     P.rect(0, 0, W, 48, ID.floor); for (const y of [9, 19, 29, 39]) P.rect(0, y, W, 1, ID.plank);
     for (const [x, y] of [[30, 0], [92, 0], [150, 0], [60, 10], [124, 10], [12, 20], [84, 20], [170, 20], [44, 30], [110, 30], [160, 30], [20, 40], [98, 40]]) P.rect(x, y, 1, 9, ID.plank);
   } else floorAt(P, 0, 0, W, H);
-  if (seat === 'chair') { P.rect(X0 - 34, 44, 68, 6, ID.sofaFront); P.rect(X0 - 34, 48, 68, 72, ID.sofa); for (const x of [X0 - 12, X0 + 12]) P.rect(x, 50, 1, 70, ID.seam); return; }
+  if (seat === 'chair') { P.rect(LAP - 34, 44, 68, 6, ID.sofaFront); P.rect(LAP - 34, 48, 68, 72, ID.sofa); for (const x of [LAP - 12, LAP + 12]) P.rect(x, 50, 1, 70, ID.seam); return; }
   if (seat === 'bench') { P.rect(0, 44, W, 5, ID.sofaFront); P.rect(0, 48, W, 34, ID.sofa); for (const y of [59, 70]) P.rect(0, y, W, 1, ID.seam); return; }
   P.rect(0, 44, W, 6, ID.sofaFront); P.rect(0, 48, W, 72, ID.sofa); if (seat !== 'bed') for (const x of [64, 128]) P.rect(x, 50, 1, 70, ID.seam);
 }
@@ -330,7 +332,7 @@ function dropAway(P, img, a) {
 // Your lap: thighs from your hips (below the bottom edge: the view ends with the cushions) to your knees (toward the top), past the edge of
 // the seat; the shins going down to the floor beyond, your shoes on it.
 function lap(P) {
-  for (const [x, dx] of [[X0 - 13, -2], [X0 + 11, 2]]) {
+  for (const [x, dx] of [[LAP - 13, -2], [LAP + 11, 2]]) {
     P.ellipse(x + dx * 1.5, 15, 7, 10, ID.yourShoe);
     P.capsule(x + dx, 28, x, 42, 7, 8.6, ID.yourLegD);
     P.capsule(x, 130, x, 46, 11.5, 10.5, ID.yourLeg);
