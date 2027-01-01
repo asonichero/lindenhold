@@ -277,7 +277,11 @@ come out shorter than it did. Hearing and aftercare are added on top (2–5 minu
 27.5 game minutes. It now runs at **one game minute every two real seconds** (30 game minutes per real minute), so
 the day from 07:00 to 22:00 is **30 real minutes**. **In a correction the clock slows back to 10 game minutes
 per real minute**, so a fair Severe still takes about 27.5 game minutes; the scenes themselves are unchanged. The
-correction scene's distress bar shades the band the breach calls for ("Fair: Firm"), per Birchwood's scale. Walking takes the same real time as before, so in game time
+correction scene's distress bar shades the band the breach calls for ("Fair: Firm"), per Birchwood's scale. **The
+scene's controls** sit around the picture: above it, Spank, the pace and how hard, what with, and Soothe; the
+distress bar over the picture beside their face; below it, where, one clothes button (the next layer down, and once
+they're bare, the next one back up) and That's enough. There's no count, no cream, and no change of position: where
+it's done was chosen before it began. Walking takes the same real time as before, so in game time
 it's slow: crossing the house takes about 15 game minutes.
 
 **What this means for the queue:** with hearing and aftercare, the two-hour Reckoning holds about 3 Severe cases,

@@ -95,17 +95,37 @@ body.play { overflow: hidden; }
 #tablet .ti .bar { display: inline-block; height: 6px; width: 60px; background: var(--paper3); box-shadow: 0 0 0 1px var(--ink); vertical-align: middle; }
 #tablet .ti .bar i { display: block; height: 100%; }
 
-/* The correction scene, in landscape like the rest of the game: the picture on the left, as large as the window allows at its own
-   proportions; the controls in a column on its right, all of them in view (Subbi lays it out in portrait, the picture over the controls). */
-body.play #scene { flex-direction: row; align-items: center; justify-content: center; gap: calc(var(--u) * 8); padding: calc(var(--u) * 6); }
-body.play #scene .view { margin: 0; flex: none; width: min(calc(100vw - var(--u) * 234), calc((100vh - var(--u) * 12) * 192 / 120)); }
-body.play #scene .deck { flex: none; width: calc(var(--u) * 210); max-height: calc(100vh - var(--u) * 12); }
-body.play #scene .ctl { padding: 0 calc(var(--u) * 2); }
-/* (too tall for the window, a note or a warning come in: the controls in two columns, never a scroll) */
-body.play #scene.twocol .deck { width: calc(var(--u) * 410); }
-body.play #scene.twocol .ctl { display: block; columns: 2; column-gap: calc(var(--u) * 8); overflow: visible; }
-body.play #scene.twocol .ctl > * { break-inside: avoid; margin-bottom: calc(var(--u) * 4); }
-body.play #scene.twocol .view { width: min(calc(100vw - var(--u) * 434), calc((100vh - var(--u) * 12) * 192 / 120)); }
+/* The correction scene: a bar of controls above the picture, the meter over the picture beside their face, and a row under it; the
+   picture as large as the window allows at its own proportions (vendor/subbi/ui/spank.js, o.compact). */
+body.play #scene.compact { --row: calc(var(--u) * 29); gap: calc(var(--u) * 4); padding: calc(var(--u) * 3); }
+body.play #scene.compact .view { margin: 0; width: min(calc(100vw - var(--u) * 8), calc((100vh - var(--row) * 2 - var(--u) * 16) * 192 / 120)); }
+body.play #scene.compact .top, body.play #scene.compact .deck { width: min(calc(100vw - var(--u) * 8), calc((100vh - var(--row) * 2 - var(--u) * 16) * 192 / 120)); }
+body.play #scene.compact .top { display: flex; align-items: stretch; gap: calc(var(--u) * 3); height: var(--row); }
+body.play #scene.compact .top .run { flex: 0 0 24%; }
+body.play #scene.compact .top .grow { flex: 1; }
+body.play #scene.compact .top .steps { display: flex; flex-direction: column; justify-content: space-between; }
+body.play #scene.compact .top .steps .lab { display: none; }
+body.play #scene.compact .top .step { gap: calc(var(--u) * 2); }
+body.play #scene.compact .top .step .btn { min-height: 0; height: calc(var(--u) * 13); width: calc(var(--u) * 13); padding: 0; font-size: 0.85em; line-height: 1; }
+body.play #scene.compact .top .step .v { min-width: calc(var(--u) * 46); line-height: 1; }
+body.play #scene.compact .top .tools .btn.tool { min-height: 0; }
+body.play #scene.compact .top > .btn:last-child { flex: 0 0 20%; }
+body.play #scene.compact .corner { left: calc(var(--u) * 58); align-items: flex-start; }
+body.play #scene.compact .meter { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 3); padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 2); background: rgba(36, 24, 32, 0.55); }
+body.play #scene.compact .meter .bar { height: calc(var(--u) * 6); background: #4a3a40; position: relative; box-shadow: 0 0 0 var(--u) var(--ink); }
+body.play #scene.compact .meter .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #6aa07a, #e8c050 45%, #e07a4a 70%, #b02a3a); }
+body.play #scene.compact .meter .bar b { position: absolute; top: calc(var(--u) * -2); bottom: calc(var(--u) * -2); width: var(--u); background: var(--paper); }
+body.play #scene.compact .meter .bar b.harsh { background: var(--red); width: calc(var(--u) * 2); }
+body.play #scene.compact .meter .bar u.aim { position: absolute; top: calc(var(--u) * -3); bottom: calc(var(--u) * -3); background: rgba(232, 184, 74, 0.45); box-shadow: inset calc(var(--u) * 2) 0 0 #f2d27a, inset calc(var(--u) * -2) 0 0 #f2d27a; }
+body.play #scene.compact .meter .lab { margin: 0; color: var(--paper2); font-size: 0.8em; }
+body.play #scene.compact .deck { flex: none; }
+body.play #scene.compact .ctl { flex-direction: row; align-items: stretch; gap: calc(var(--u) * 3); padding: 0; overflow: visible; height: calc(var(--u) * 22); }
+body.play #scene.compact .ctl > div > .lab { display: none; }
+body.play #scene.compact .ctl .seg { height: 100%; }
+body.play #scene.compact .ctl > div:last-of-type { flex: 1; }
+body.play #scene.compact .ctl > div:last-of-type .btn { width: 100%; }
+body.play #scene.compact .ctl > .good { flex: 0 0 24%; width: auto; }
+body.play #scene.compact .view .cover { inset: calc(var(--u) * 30) calc(var(--u) * 4) calc(var(--u) * 4) auto; width: 46%; }
 /* (to bed: the night fades through black, to the morning alarm) */
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 0.85s; z-index: 41; pointer-events: none; }
 #fade.on { opacity: 1; pointer-events: auto; }

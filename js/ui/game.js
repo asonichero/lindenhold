@@ -784,20 +784,14 @@ function arrived() {
   })();
 }
 let preRun = null;
-// (the scene's controls: one column beside the picture, or two if one would need a scroll)
-function fitScene() {
-  const sc = document.getElementById('scene'), ctl = sc && sc.querySelector('.ctl'); if (!ctl) return;
-  sc.classList.remove('twocol');   // (measured as one column; the class goes back in the same moment, so nothing flickers)
-  if (ctl.scrollHeight > ctl.clientHeight + 1) sc.classList.add('twocol');
-}
 function scene(g) {
   const id = g.id; live = id;
-  const fitT = setInterval(() => { if (live !== id) { clearInterval(fitT); return; } fitScene(); }, 250); $('convo').hidden = true; closeMenu();
+  $('convo').hidden = true; closeMenu();
   const c = S.player.busy.c, st = Sim.view(S).player.station, room = (st && st.room) || S.player.room;
   const setting = { floor: { boards: 'boards', flags: 'flags', tiles: 'flags', grass: 'grass', gravel: 'earth', earth: 'earth', woods: 'grass' }[floorOf(room)], seat: SEAT(st && st.otk), over: st && st.over ? (/desk/i.test(st.over) ? 'desk' : 'table') : null };
   Spank.open({ look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, profile: g.profile, rel: Guests.rel(g), marks: {},
     rng: Engine.Rng.create((S.t * 31 + 7) >>> 0), name: g.name, word: 'Red', scale: 1, hideMarks: false, still: false, setting,
-    clothes: { top: 'down', bottoms: 'up', under: 'up' },   // (always clothed to begin with)
+    clothes: { top: 'down', bottoms: 'up', under: 'up' }, compact: true,   // (always clothed to begin with; the controls around the picture)
     handOnly: !!(S.player.busy.x && S.player.busy.x.immediate && S.player.busy.station !== 'study'),   // (away from your study: the hand alone)
     voice: Talk ? { you: k => Talk.SCENE.you[k] || null, react: k => Talk.SCENE.you[k] ? Talk.say(Talk.SCENE.react, g, ur) : null } : { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12],
     aim: Object.assign({}, Engine.BANDS[c.band]), overLabel: st && st.over || undefined, otkOnly: !!(st && !st.over), position: st && st.place === 'over' && st.over ? 'arm' : 'otk' }).then(res => {

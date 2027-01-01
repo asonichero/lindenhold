@@ -76,7 +76,8 @@ function open(o) {
     // (as wide as the controls under it: css/app.css)
     const V = SceneView.create(cv, { look: o.look, body: o.body, hideMarks: !!o.hideMarks, still: !!o.still, setting: o.setting || null });   // (Linden Hold: o.setting, the room)
     // ── The controls ──
-    const ctl = el('div', 'ctl');
+    const ctl = el('div', 'ctl'), COMPACT = !!o.compact, topBar = el('div', 'top');
+    const ctlB = () => [...ctl.querySelectorAll('button'), ...topBar.querySelectorAll('button')];
     // (what's owed, kept in sight all through; or, their attitude called, what it is now)
     const noteL = el('div', 'owed', SET && SET.owed ? SET.owed : '');
     const dist = el('div', 'dist'), bar = el('div', 'bar'), fill = el('i'), bandLab = el('span', null, '');
@@ -87,7 +88,7 @@ function open(o) {
     let aimL = null;
     if (o.aim) { const z = el('u', 'aim'); z.style.left = (o.aim.lo / MAX * 100) + '%'; z.style.width = ((Math.min(o.aim.hi, MAX) - o.aim.lo) / MAX * 100) + '%'; bar.insertBefore(z, bar.firstChild); aimL = el('span', 'aimlab', 'Fair: ' + o.aim.label); }
     dist.append(el('span', null, '{Them}'), bar);
-    const bandRow = el('div', 'lab'); bandRow.appendChild(bandLab); if (aimL) bandRow.appendChild(aimL);
+    const bandRow = el('div', 'lab'), meterBox = el('div', 'meter'); bandRow.appendChild(bandLab); if (aimL) bandRow.appendChild(aimL);
     // ── Their colours (play): where they are, Colour? to ask, a line of guidance, and yellow's what-for and what'd put it right ──
     const LIGHT = { green: 'Green', yellow: 'Yellow', red: 'Red' }, WHY = { fast: 'too fast', hard: 'too hard', implement: 'not that', much: 'it’s a lot' };
     const FIX = { fast: 'Slow the pace, and {they}’ll say green.', hard: 'Go lighter, and {they}’ll say green.', implement: 'Back to your hand (or something else), and {they}’ll say green.', much: 'Let {them} breathe: soothe, or bring it to an end.' };
@@ -244,8 +245,16 @@ function open(o) {
     // (clothes: the bottoms and the underwear, as they are; the underwear can't come down with the bottoms still up. The top stays down: it
     // comes to just above their seat)
     const clothes = el('div'), cl = el('div', 'seg'); cl.setAttribute('role', 'group'); cl.setAttribute('aria-label', pn('{Their} clothes')); clothes.append(cl);
+    // (o.compact: one button, the next layer down, or once they're bare, the next one back up)
+    let dressDir = 'down';
     const drawClothes = () => {
       const C = c.clothes; cl.innerHTML = '';
+      if (COMPACT) {
+        if (C.bottoms === 'up' && C.under === 'up') dressDir = 'down'; else if (C.bottoms === 'down' && C.under === 'down') dressDir = 'up';
+        const W = dressDir === 'down' ? (C.bottoms === 'up' ? { bottoms: 'down' } : { under: 'down' }) : (C.under === 'down' ? { under: 'up' } : { bottoms: 'up' });
+        const lab = W.bottoms === 'down' ? (skirt ? 'Lift skirt' : 'Lower bottoms') : W.under === 'down' ? 'Lower underwear' : W.under === 'up' ? 'Underwear up' : skirt ? 'Skirt down' : 'Pull bottoms up';
+        cl.appendChild(btn(lab, '', () => { c.dress(W); sync(); })); return;
+      }
       cl.appendChild(btn(C.bottoms === 'up' ? (skirt ? 'Lift skirt' : 'Lower bottoms') : (skirt ? 'Skirt down' : 'Pull bottoms up'), '', () => { c.dress({ bottoms: C.bottoms === 'up' ? 'down' : 'up' }); sync(); }));
       const u = btn(C.under === 'up' ? 'Lower underwear' : 'Underwear up', '', () => { c.dress({ under: C.under === 'up' ? 'down' : 'up' }); sync(); });
       if (C.under === 'up' && C.bottoms === 'up') u.disabled = true;
@@ -343,6 +352,13 @@ function open(o) {
     // (the controls for what it is now: a count, or as it comes; the belt lands across both at once, so no side to choose)
     function layout() {
       ctl.innerHTML = '';
+      if (COMPACT) {
+        topBar.innerHTML = ''; toolRow.innerHTML = ''; toolRow.append(...TOOLS.map(k => toolB[k]), moreB);
+        const steps = el('div', 'steps'); steps.append(pace.box, hard.box);
+        topBar.append(runB, steps, toolRow, el('span', 'grow'), sootheB);
+        if (!meterBox.isConnected) { meterBox.append(bar, bandRow); corner.insertBefore(meterBox, corner.firstChild); }
+        ctl.append(areaS, clothes, endB); return;
+      }
       smackB.textContent = c.st.implement === 'hand' ? 'Smack' : 'Stroke';
       const belt = c.st.implement === 'belt' || !!(c.st.act && c.st.act.move && c.st.act.move.implement === 'belt');
       const note = noteL.textContent ? noteL : null;
@@ -358,7 +374,11 @@ function open(o) {
       btn('Tell {them} to move it', 'go big wide', () => { c.handDown(); sync(); }), btn('Hold {their} wrist', 'big wide', () => { c.takeHand(); sync(); }));
     const word = el('div', 'word panel hide'); view.append(word);
     const deck = el('div', 'deck'); deck.append(ctl, cover, cntBox, toolBox, askBox, offerBox);
-    wrap.append(view, deck); document.body.appendChild(wrap);
+    // (Linden Hold: o.compact. A bar above the picture (spank, pace and how hard, what with, soothe), the meter over the picture beside
+    // their face, and a row under it (where, their clothes, that's enough). What covers the controls covers the picture's right half)
+    if (COMPACT) { wrap.classList.add('compact'); view.append(cover, toolBox, askBox, offerBox); wrap.append(topBar, view, deck); }
+    else wrap.append(view, deck);
+    document.body.appendChild(wrap);
     // (centred on the screen: the controls hold their tallest, so the view stays put as a line or a panel comes and goes)
     const unsteady = SceneView.steady(ctl);
 
@@ -498,11 +518,11 @@ function open(o) {
       runB.textContent = c.st.running ? 'Stop' : 'Spank'; runB.classList.toggle('on', c.st.running);
       sootheB.classList.toggle('on', !!c.st.soothe); creamB.classList.toggle('on', !!(c.st.cream || c.st.creamNext));
       const busy = c.st.phase !== 'turn' || !!c.st.ending || c.st.word || c.st.red;
-      for (const b of ctl.querySelectorAll('button')) b.disabled = busy;
+      for (const b of ctlB()) b.disabled = busy;
       askB.disabled = busy || !c.lights || c.lights.color !== 'green';
       pace.draw(); hard.draw(); segs.forEach(f => f()); drawClothes();
       if (!c.hits) creamB.disabled = true;
-      if (busy || (c.st.act && c.st.act.move)) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
+      if (busy || (c.st.act && c.st.act.move)) for (const b of ctlB()) b.disabled = true;
       const off = busy || c.covering || !!c.st.act;
       for (const k of TOOLS) {
         const lk = locked(k) || cold(k);
@@ -514,7 +534,7 @@ function open(o) {
       fitTools();
       if (setB) setB.disabled = busy || !setReady();
       countB.disabled = busy || !countReady();
-      if (PF) for (const b of ctl.querySelectorAll('button')) b.disabled = true;
+      if (PF) for (const b of ctlB()) b.disabled = true;
       if (cntOpen && (busy || c.covering)) cntOpen = false;
       cntBox.classList.toggle('hide', !cntOpen);
       if (toolsOpen && (busy || c.covering || c.st.act)) toolsOpen = false;
@@ -524,7 +544,7 @@ function open(o) {
       askBox.classList.toggle('hide', !askOpen);
       if (offerState === 'open' && (busy || c.covering)) offerState = 'done';
       offerBox.classList.toggle('hide', offerState !== 'open');
-      if (askWait || offerState === 'open') for (const b of ctl.querySelectorAll('button')) b.disabled = true;
+      if (askWait || offerState === 'open') for (const b of ctlB()) b.disabled = true;
       cover.classList.toggle('hide', !c.covering);
     }
     function syncF() {
