@@ -79,7 +79,8 @@ function make(policy = 'balanced', o = {}) {
     // After an appointment's conversation: the balanced way (the house's usual); the others always spank, but for the lax, who sets lines.
     if (P.busy && P.busy.kind === 'decide') {
       const g = Sim.byId(S, P.busy.id); st.lastBand = (Sim.caseOf(g) || {}).band || 0;
-      A.decide(g.id, policy === 'balanced' ? Sim.decideFor(S, g) : policy === 'lax' ? 'lines' : 'spank'); return;
+      // (from the bench by day, not an appointment: a spanking, as it always was before the hearing came to it)
+      A.decide(g.id, P.busy.bench && policy !== 'lax' ? 'spank' : policy === 'balanced' ? Sim.decideFor(S, g) : policy === 'lax' ? 'lines' : 'spank'); return;
     }
     if (P.busy || P.asleep || P.who === 'away' || P.lunch) return;
     const T = Sim.turnsOf(S);
@@ -95,7 +96,7 @@ function make(policy = 'balanced', o = {}) {
       if (kq.length && !S.deputy.on && tod < T.defer) { if (P.room === 'study' || P.room === 'stairs') { A.serve(kq[0].id); return; } if (!P.path.length || P.path[P.path.length - 1].room !== 'study') { A.goTo(House.SUITE); return; } return; } }
     // Someone coming to find you: wait for them.
     { const a = S.guests.find(g => g.present && g.approach); if (a && Math.hypot(a.x - P.x, a.y - P.y) < 14 && tod < T.reckoning) { if (P.path.length) A.goTo({ x: P.x, y: P.y, room: P.room }); return; } }
-    const reck = tod >= T.reckoning && tod < T.lightsOut && !S.deputy.on;
+    const reck = (tod >= T.reckoning && tod < T.lightsOut || S.late) && !S.deputy.on;
     // The Reckoning: in your suite, seeing the queue in your order.
     if (reck) {
       if (P.room !== 'study') { if (!P.path.length) A.goTo(House.SUITE); return; }

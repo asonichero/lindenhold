@@ -84,6 +84,16 @@ function figure(look, body, e, o = {}) {
   ctx.save();
   const W = lift < 0 && pic.wells && pic.wells.find(w => e.x >= w.x - 0.05 && e.x <= w.x + w.w + 0.05 && e.y >= w.y - 0.05 && e.y <= w.y + w.h + 0.05);
   if (W) { ctx.beginPath(); ctx.rect(W.L - cam.x, -1e3, W.R - W.L, W.f - cam.y + 1e3); ctx.clip(); }
+  if (o.pose === 'over' && o.facing === 'back') {
+    // (bent over the desk, away from you: the legs as they stand; above the hips, foreshortened over it)
+    const sp = sprite(look, body, 'stand', 'back', 0), w = sp.c.width * SX, h = sp.c.height * SX, cut = Math.round(sp.c.height * 0.56), up = Math.round(cut * 0.42);
+    const x0 = Math.round(px - sp.ax * SX), y0 = Math.round(py - sp.ay * SX);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(px, py, 9, 3, 0, 0, 7); ctx.fill();
+    ctx.drawImage(sp.c, 0, cut, sp.c.width, sp.c.height - cut, x0, y0 + cut * SX, w, (sp.c.height - cut) * SX);
+    ctx.drawImage(sp.c, 0, 0, sp.c.width, cut, x0, y0 + (cut - up) * SX, w, up * SX);
+    ctx.restore();
+    return { px, py, top: y0 + (cut - up) * SX };
+  }
   if (o.pose === 'lie' || o.pose === 'over') {
     const sp = sprite(look, body, 'stand', 'front', 0), w = sp.c.width * SX, h = sp.c.height * SX;
     ctx.translate(px, py - 6); ctx.rotate(o.pose === 'lie' ? -Math.PI / 2 : Math.PI / 2.4); ctx.drawImage(sp.c, -w / 2, -h / 2, w, h); ctx.restore();
@@ -103,7 +113,7 @@ const WAITC = { green: '#6aa05a', amber: '#e8b84a', red: '#c8443a' };
 function drawGuest(v, g) {
   const moving = g.path.length > 0, B = S.player.busy;
   // (in the conversation, and while you decide, they stand at your desk: across it comes later)
-  const pz = B && B.id === g.id && B.kind && !moving ? { pose: 'stand', facing: 'back' } : v.pose || { pose: 'stand' };
+  const pz = v.pose || { pose: 'stand' };
   const st = stance(g.id, g, moving, pz.pose === 'walk' ? 'stand' : pz.pose, pz.facing, pz.arms), seed = g.id.charCodeAt(g.id.length - 1) || 0;
   if (st.pose !== 'walk') {
     if (pz.work) st.frame = Math.floor(animT / 0.38 + seed) % 2;   // (at it: the arms working)
@@ -165,7 +175,7 @@ function draw() {
   const St = S.steward; if (sees(P, St)) people.push({ at: atOf(St, St.asleep ? 'lie' : !(St.path && St.path.length) && restOn(St) ? restOn(St).pose : null), f: () => drawStaff(NIGHT_STEWARD_LOOK, 'f', St, St.on ? 'Night Steward' + (St.asleep ? ' (asleep)' : '') : 'Night Steward (off)', '#9ab0e8', St.asleep ? 'lie' : null) });
   if (S.deputy.on && sees(P, S.deputy)) people.push({ at: atOf(S.deputy, S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null), f: () => drawStaff(DEPUTY_LOOK, 'm', S.deputy, 'Deputy', '#d8a0c0', S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null, 'left') });
   if (P.who === 'warden') { const pp = v.player.pose, pose = pp.pose === 'lie' || pp.pose === 'sit' ? pp.pose : 'stand'; people.push({ at: atOf(P, P.path.length ? null : pose), f: () => {
-    const { px, py } = figure(WARDEN_LOOK, 'm', P, stance('warden', P, P.path.length > 0, pose, pp.facing));
+    const { px, py } = figure(WARDEN_LOOK, 'm', P, stance('warden', P, P.path.length > 0, pose, pp.facing, pp.arms));
     ctx.strokeStyle = '#e8b84a'; ctx.beginPath(); ctx.ellipse(px, py, 11, 4, 0, 0, 7); ctx.stroke();
   } }); }
   people.sort((a, b) => a.at - b.at).forEach(p => p.f());
@@ -252,11 +262,11 @@ function hud() {
   const v = Sim.view(S), P = S.player;
   $('when').textContent = v.clock;
   const doing = P.asleep ? 'asleep' : P.lunch ? 'at lunch' : P.busy ? (P.busy.kind === 'hearing' ? 'talking it over' : P.busy.kind === 'decide' ? 'deciding' : P.busy.kind === 'after' ? 'aftercare' : P.busy.kind === 'talk' ? 'talking' : 'busy') : '';
-  $('block').textContent = v.block + (doing ? ' · you: ' + doing : '') + (held ? ' · paused' : '') + (P.busy && !held ? ' · slowed' : '');
+  $('block').textContent = v.block + (doing ? ' · you: ' + doing : '') + (held ? ' · paused' : live || preRun || noticeOn || thought || Sim.paused(S) ? ' · the clock stops' : P.busy ? ' · slowed' : '');
   $('where').textContent = indoor(P.room) ? House.room(P.room).label : 'The grounds' + (House.room(P.room) ? ' · ' + House.room(P.room).label : '');
   const n = unread(); $('unread').textContent = n ? n : ''; $('pager').classList.toggle('lit', n > 0);
   $('tabBtn').classList.toggle('alert', v.phone.some(p => p.still) || v.queues.warden.some(id => { const g = v.guests.find(x => x.id === id); return g && g.wait && g.wait.band === 'red'; }));
-  talk(v); talkRun(v); afterTalk(v); chatterIn(v);
+  talk(v); hearTalk(v); talkRun(v); afterTalk(v); chatterIn(v); noticeStep(); thinkStep();
 }
 
 // ── Messages: from the staff (the Deputy, the cook, the Night Steward), the counsellor and the oversight board, to your tablet. The
@@ -270,12 +280,14 @@ function msgLog() {
   for (; seenLog < L.length; seenLog++) {
     const l = L[seenLog];
     if (NOTED[l.kind] && !jumping && !l.quiet && (l.kind !== 'sentBack' || /^You /.test(l.text))) note = { text: l.text, until: animT + (l.kind === 'inspect' ? 7 : 4) };
-    if (l.kind === 'ping' && !jumping && !/^Night Steward/.test(l.text) && l.t > pingSeen) { pingSeen = l.t; if (Sound) Sound.play('pager'); }
+    if (l.kind === 'ping' && !jumping && !/^Night Steward/.test(l.text) && l.t > pingSeen) { pingSeen = l.t; if (Sound) Sound.play('pager'); notify({ ping: true, t: l.t, text: l.text.replace(/^Your tablet: /, ''), id: l.id }); }
+    if (l.kind === 'slipped' && !jumping) { if (Sound) Sound.play('pager'); notify({ ping: true, t: l.t, text: l.text, id: l.id }); }
     if (!FROM[l.kind]) continue;
     if ((l.kind === 'decide' || l.kind === 'answered') && !/Deputy/.test(l.text)) continue;
     if (jumping) { jumping.lines.push(l); continue; }
     if (l.kind === 'verdict') setTimeout(() => openTablet('house'), 50);
-    msgs.push({ t: l.t, from: FROM[l.kind], text: l.text, id: l.id, read: false });
+    const m = { t: l.t, from: FROM[l.kind], kind: l.kind, text: l.text, id: l.id, read: false };
+    msgs.push(m); notify({ m });
     if (Sound) Sound.play('pager');
   }
   if (msgs.length > 150) msgs.splice(0, msgs.length - 150);
@@ -310,14 +322,90 @@ function endJump() {
   const facts = [['I found or heard', J.lines.filter(l => l.kind === 'night' && /found|heard/.test(l.text)).length],
     ['the cook caught', count('cook')], ['caught', J.lines.filter(l => l.kind === 'deputy').length], ['seen in the study', J.lines.filter(l => l.kind === 'answered').length]].filter(([, n]) => n);
   const text = head + (facts.length ? ': ' + facts.map(([k, n]) => `${k} ${n}`).join('; ') + '.' : ': a quiet one.');
-  msgs.push({ t: S.t, from: J.why === 'night' ? 'Night Steward' : 'Deputy Warden', text, lines: J.lines.slice(-30).map(l => `${Sim.hhmm(l.t)} ${l.text}`), read: false, summary: true });
+  const m = { t: S.t, from: J.why === 'night' ? 'Night Steward' : 'Deputy Warden', text, lines: J.lines.slice(-30).map(l => `${Sim.hhmm(l.t)} ${l.text}`), read: false, summary: true, head };
+  msgs.push(m); notify({ m });
   if (Sound) Sound.play('pager');   // (the Night Steward or the Deputy tells you in person; it's on the tablet too)
+}
+
+// ── Notices: a bracelet's ping, or a new message, stops the clock and comes up by itself, one at a time, once nothing else is on
+// screen. A ping, or a short note from the staff: in full, to mark as read, or to open the tablet on it (Guests for a ping, Now for a
+// note). A long one (the counsellor, the board, a handover you weren't there for): its subject only, to read on the tablet. ──
+let notices = [], noticeOn = null;
+const isLong = m => m.summary || m.kind === 'counsel' || m.from === 'Oversight Board' || (m.kind === 'night' && /report|book/.test(m.text));
+function subjectOf(m) {
+  const who = (S.guests.find(g => g.id === m.id) || {}).name;
+  if (m.summary) return m.head || 'The handover';
+  if (m.kind === 'counsel') return /worried/i.test(m.text) ? `Worried about ${who}` : /more than they'd earned/.test(m.text) ? `${who}: it felt too hard` : `About ${who}`;
+  if (m.kind === 'night') return "The night's report";
+  if (m.kind === 'verdict') return "The season's review";
+  return (m.text.match(/^[^:.]+/) || [m.text])[0];
+}
+function notify(n) { if (intro || tabOpen) return; notices.push(n); }
+function noticeStep() {
+  if (noticeOn || !notices.length || live || preRun || jumping || tabOpen || intro || document.getElementById('talk')) return;
+  if (notices.length > 3) {   // (a pile of them, after a long stretch: one notice for all of them)
+    const all = notices; notices = []; noticeOn = { all };
+    const box = $('notice'), c = box.firstElementChild, nm = all.filter(n => n.m).length, np = all.length - nm;
+    c.className = 'panel card staff';
+    c.innerHTML = `<div class="mh"><b>Your tablet</b><span class="dim">${Sim.hhmm(S.t)}</span></div><div class="nt">${[nm && `${nm} new message${nm > 1 ? 's' : ''}`, np && `${np} bracelet ping${np > 1 ? 's' : ''}`].filter(Boolean).join(' and ')}.</div>` +
+      `<div class="row"><button class="btn" data-n="ok">Mark all as read</button><button class="btn go" data-n="tab">Open the tablet</button></div>`;
+    box.hidden = false;
+    for (const b of c.querySelectorAll('[data-n]')) b.onclick = () => { const k = b.dataset.n; closeNotice(); if (k === 'ok') for (const n of all) if (n.m) n.m.read = true; if (k === 'tab') openTablet(nm ? 'messages' : 'now'); };
+    return;
+  }
+  const n = noticeOn = notices.shift(), m = n.m, long = m && isLong(m), box = $('notice'), c = box.firstElementChild;
+  const who = n.id || (m && m.id), name = who && (S.guests.find(g => g.id === who) || {}).name;
+  c.className = 'panel card ' + (n.ping ? 'ping' : FROM_CLASS[m.from] || 'staff');
+  c.innerHTML = `<div class="mh"><b>${n.ping ? 'Bracelet' : esc(m.from)}</b><span class="dim">${Sim.hhmm(n.ping ? n.t : m.t)}</span>${notices.length ? `<span class="dim">${notices.length} more</span>` : ''}</div>` +
+    (long ? `<div class="mt">${esc(subjectOf(m))}</div>` : `<div class="nt">${esc(n.ping ? n.text : m.text)}</div>`) +
+    `<div class="row">${long ? `<button class="btn go" data-n="read">Read it on the tablet</button>` : `<button class="btn" data-n="ok">Mark as read</button><button class="btn go" data-n="tab">Open the tablet</button>`}</div>`;
+  box.hidden = false;
+  for (const b of c.querySelectorAll('[data-n]')) b.onclick = () => {
+    const k = b.dataset.n; closeNotice();
+    if (m && k !== 'read') m.read = true;
+    if (k === 'tab') openTablet(n.ping ? 'guests' : 'now');
+    if (k === 'read') openTablet('messages');
+  };
+}
+function closeNotice() { noticeOn = null; $('notice').hidden = true; }
+
+// Between guests: back in your chair, and someone's still on the bench, you think who's next: see them (in the order they were told
+// to report, or booked), or look at the tablet first. The last of them gone: that's everyone seen.
+let thought = null, benchIds = [], fromBench = null, nextDue = false, leftBy = null;
+function nextUp() {
+  return S.queues.warden.map(id => S.guests.find(g => g.id === id)).filter(g => g && g.present && g.state === 'waiting' && g.wait && !g.enter)
+    .sort((a, z) => a.wait.order - z.wait.order)[0] || null;
+}
+function thinkStep() {
+  const P = S.player, B = P.busy;
+  if (B) { if (benchIds.includes(B.id)) fromBench = B.id; }
+  else if (fromBench) { leftBy = { id: fromBench, at: performance.now() }; fromBench = null; nextDue = P.room === 'study'; }
+  benchIds = S.queues.warden.slice();
+  if (P.room !== 'study' || P.asleep || P.who !== 'warden') nextDue = false;
+  if (!nextDue || thought || B || P.path.length || Math.hypot(P.x - House.SUITE.x, P.y - House.SUITE.y) > 0.1) return;
+  if (noticeOn || notices.length || live || preRun || jumping || tabOpen || intro || document.getElementById('talk') || !Dialogue) return;
+  const gone = leftBy && S.guests.find(x => x.id === leftBy.id);   // (once they're out of the room)
+  if (gone && gone.room === 'study' && performance.now() - leftBy.at < 8000) return;
+  nextDue = false;
+  const g = nextUp(), on = S.guests.some(x => x.present && x.state === 'reporting');
+  const D = Dialogue.create({ name: 'You', look: Engine.Sub.create({ name: 'Warden', age: 40, look: WARDEN_LOOK }).look, body: 'm', expr: 'neutral' }), run = thought = { D };
+  const done = () => { D.close(); if (thought === run) thought = null; };
+  (async () => {
+    if (!g) { await D.line({ who: 'sub', text: on ? "That's everyone on the bench seen. There are more on their way." : "That's everyone seen." }, 'click'); return done(); }
+    const more = S.queues.warden.filter(id => { const x = S.guests.find(y => y.id === id); return x && x.state === 'waiting' && x.id !== g.id; }).length;
+    const why = g.wait.kind === 'intake' ? ', for their intake' : g.wait.kind === 'review' ? ', for their review' : g.wait.kind === 'leaving' ? ', to say goodbye' : g.wait.appt ? ', for their appointment' : '';
+    await D.line({ who: 'sub', text: `Who next? ${g.name}${why}.${more ? ` ${more === 1 ? 'One more' : more + ' more'} waiting after them.` : ''}` }, 'choices');
+    const o = await D.choose([{ k: 'see', label: `See ${g.name}` }, { k: 'tablet', label: 'Check the tablet' }]);
+    done();
+    if (o.k === 'tablet') { openTablet('now'); return; }
+    if (g.state === 'waiting' && !S.player.busy) correct(g.id, 'serve');
+  })();
 }
 
 // ── The tablet: Now (who needs you, and the rest of today), Guests (everyone, and their files), Messages, the House (standing, the
 // review, the week). Saves from its foot. ──
 const TABS = [['now', 'Now'], ['guests', 'Guests'], ['messages', 'Messages'], ['house', 'House']];
-function openTablet(which) { if (live || (!intro && document.getElementById('talk'))) return; tabOpen = true; if (which) tab = which; $('tablet').hidden = false; renderTablet(); }
+function openTablet(which) { if (live || (!intro && document.getElementById('talk'))) return; notices = []; closeNotice(); tabOpen = true; if (which) tab = which; $('tablet').hidden = false; renderTablet(); }
 function closeTablet() { if (intro) return; tabOpen = false; $('tablet').hidden = true; fileOf = null; for (const p of msgs) if (p.seen) p.read = true; }
 const unread = () => msgs.filter(p => !p.read).length;
 const roomName = id => House.room(id) ? House.room(id).label : id;
@@ -459,52 +547,87 @@ function portrait(g, expr) {
   const look = Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, p = Figure.portrait(look, { body: g.body, expr });
   const c = Pix.toCanvas(p.data, p.w, p.h); c.className = 'face'; return c;
 }
-function talk(v) {
-  const T = $('convo'), P = S.player, g = P.busy && S.guests.find(x => x.id === P.busy.id);
-  const kind = live ? null : v.hearing ? 'hearing' : v.decide ? 'decide' : null;   // (aftercare: afterTalk)
-  const ac = v.account, key = kind && g ? kind + ':' + g.id + (ac ? ':' + ac.state + ac.pressed + ac.log + (ac.said || '') : '') : '';
-  if (!key) { T.hidden = true; talkKey = ''; return; }
-  if (key === talkKey) return;
-  talkKey = key; T.hidden = false; T.innerHTML = '';
-  T.appendChild(portrait(g, kind === 'after' ? 'soft' : g.stats.defiance > 0.5 ? 'neutral' : 'shy'));
-  const box = document.createElement('div'); box.className = 'words'; T.appendChild(box);
-  // (what they say for themselves, and what you make of it: accept it, press them once, or check the bracelet's log)
-  const said = () => !ac ? '' : `<p class="say">“${esc(ac.text)}”</p>` + (ac.said ? `<p class="dim">${esc(ac.said)}</p>` : '') +
-    (ac.state === 'open' ? `<div class="row"><button class="btn" data-ask="accept">Accept it</button><button class="btn" data-ask="press" ${ac.pressed ? 'disabled' : ''}>Press them</button>${ac.log ? '<button class="btn" data-ask="log">Check the bracelet log</button>' : ''}</div>`
-      : `<p class="dim">${{ caught: 'A lie, and owned: a band more.', believed: 'You take their word for it.', excused: 'A fair excuse: a band less.', heard: 'Heard.' }[ac.state] || ''}</p>`);
-  const wire = () => { for (const b of box.querySelectorAll('[data-ask]')) b.onclick = () => { A.ask(g.id, b.dataset.ask); talkKey = ''; }; };
-  if (kind === 'hearing') {
-    box.innerHTML = `<b>${esc(g.name)}</b>, across your desk. <p>You go over it: ${g.owed.map(o => esc(C.BREACHES[o.key].label.toLowerCase())).join('; ')}. What do they have to say for themselves?</p>` + said();
-    wire();
-  } else if (kind === 'decide') {
-    const d = v.decide, opts = [['spank', 'A spanking']].concat(['word', 'corner', 'lines', 'chore', 'early'].map(k => [k, C.SANCTIONS[k].label]));
-    box.innerHTML = said() + `<b>${esc(d.name)}</b> <p>${d.owed.map(o => `${esc(o.label)} (${Engine.BANDS[o.band].label})`).join('; ')}. It needs <b>${Engine.BANDS[d.band].label}</b>; the house's usual would be ${d.usual === 'spank' ? 'a spanking' : esc(C.SANCTIONS[d.usual].label.toLowerCase())}.</p><div class="row">${opts.map(([k, l]) => `<button class="btn${k === 'spank' ? ' go' : ''}" data-k="${k}" title="${k === 'spank' ? '' : esc(C.SANCTIONS[k].blurb)}">${esc(l)}</button>`).join('')}</div>`;
-    wire();
-    for (const b of box.querySelectorAll('[data-k]')) b.onclick = () => {
-      if (b.dataset.k === 'spank') S.player.busy.live = !!Spank;
-      A.decide(d.id, b.dataset.k); talkKey = '';
-    };
-  }
+function talk(v) { $('convo').hidden = true; }   // (the old box: the hearing and the decision are conversations now, hearTalk)
+// The hearing, as a conversation across your desk, once you're both sat: what they did; what they say for themselves (and your answer to
+// it: take their word, press them, or the bracelet's log); then what it's to be, and for a spanking, how; you say it, they answer.
+let hearRun = null;
+function hearTalk(v) {
+  const B = S.player.busy, id = live ? null : B && (B.kind === 'hearing' || B.kind === 'decide') ? B.id : null;
+  if (!id) { if (hearRun) { hearRun.D.close(); hearRun = null; } return; }
+  if (hearRun && hearRun.id === id) return;
+  const g = S.guests.find(x => x.id === id); if (!g || !Dialogue || !Talk) return;
+  if (g.enter || g.path.length || S.player.path.length) return;   // (once you're sat, and they are)
+  const D = Dialogue.create(lookOf(g)), run = hearRun = { id, D }, H = Talk.HEAR, job = () => S.player.busy;
+  const gone = () => hearRun !== run || !job() || job().id !== id, ex = () => Talk.tier(g) === 'defiant' ? 'defiant' : Talk.tier(g) === 'contrite' ? 'sad' : 'neutral';
+  const end = () => { D.close(); if (hearRun === run) hearRun = null; };
+  (async () => {
+    const what = g.owed.map(o => C.BREACHES[o.key].label.toLowerCase()).filter((x, i, a) => a.indexOf(x) === i).join(', ');
+    await D.line({ who: 'you', text: Talk.fill(ur.pick(H.open), { what, What: what[0].toUpperCase() + what.slice(1) }) }, 'click');
+    if (gone()) return end();
+    let ac = job().account;
+    if (ac) await D.line({ who: 'sub', text: ac.text, expr: ex() }, 'choices');
+    while (ac && ac.state === 'open') {
+      const o = await D.choose(H.ask.filter(o => (o.k !== 'press' || !ac.pressed) && (o.k !== 'log' || (ac.log && !ac.logged))));
+      if (gone()) return end();
+      await D.line({ who: 'you', text: o.label }, 'click');
+      A.ask(id, o.k);
+      if (gone()) { await D.line({ who: 'you', text: H.nothing }, 'click'); return end(); }   // (a denial believed: nothing left to answer for)
+      ac = job().account;
+      if (ac.state === 'caught') { await D.line({ who: 'sub', text: Talk.say(H.caught, g, ur), expr: 'sad' }, 'click'); await D.line({ who: 'you', text: H.caughtYou }, 'click'); }
+      else if (ac.state === 'open') await D.line({ who: 'sub', text: Talk.say(H.stand, g, ur), expr: ex() }, 'choices');
+      else if (ac.said === 'The log bears it out.') await D.line({ who: 'you', text: H.logOk }, 'click');
+      else await D.line({ who: 'you', text: H[ac.state] || H.heard }, 'click');
+      if (gone()) return end();
+    }
+    const c = Sim.caseOf(g); if (!c) return end();
+    const usual = Sim.decideFor(S, g), tod = S.t % 86400;
+    const note = `${H.prompt} It needs ${Engine.BANDS[c.band].label}; the house's usual: ${usual === 'spank' ? 'a spanking' : C.SANCTIONS[usual].label.toLowerCase()}.`;
+    const k = (await D.choose(H.decide.filter(o => o.k !== 'early' || tod < 20.5 * 3600), null, note)).k;
+    if (gone()) return end();
+    const place = k === 'spank' ? (await D.choose(H.place, null, H.placePrompt)).k : null;
+    if (gone()) return end();
+    const rule = C.RULES[C.BREACHES[c.key].rule] || '';
+    await D.line({ who: 'you', text: Talk.fill(ur.pick(H.you[place || k]), { Rule: rule }) }, 'click');
+    if (gone()) return end();
+    await D.line({ who: 'sub', text: Talk.say(H.reply[place || k], g, ur), expr: ex() }, 'click');
+    end();
+    if (job() && job().id === id) { if (k === 'spank') job().live = !!Spank; A.decide(id, k, place); }
+  })();
 }
 // Aftercare, as a conversation: how they are (by how it went: v.afterQ), what you say (which is what aftercare it is: Talk.AFTER), and theirs.
 let afterRun = null;
 function afterTalk(v) {
-  const id = live ? null : v.after;
-  if (!id) { if (afterRun && !v.after) { afterRun.D.close(); afterRun = null; } return; }
-  if (afterRun && afterRun.id === id) return;
+  const B = S.player.busy, id = live ? null : B && B.kind === 'after' ? B.id : null;
+  if (!id) { if (afterRun) { afterRun.D.close(); afterRun = null; } return; }
+  const key = id + (B.thanks ? ':thanks' : '');
+  if (afterRun && afterRun.key === key) return;
+  if (B.chosen && !B.thanks) return;   // (held: that plays in the room; then they thank you)
   const g = S.guests.find(x => x.id === id); if (!g || !Dialogue || !Talk) return;
-  const D = Dialogue.create(lookOf(g)), run = afterRun = { id, D }, q = v.afterQ || 'fair', T = Talk.AFTER;
+  if (afterRun) afterRun.D.close();
+  const D = Dialogue.create(lookOf(g)), run = afterRun = { id, key, D }, q = B.q || 'fair', T = Talk.AFTER;
+  const gone = () => afterRun !== run, end = () => { D.close(); if (afterRun === run) afterRun = null; };
   (async () => {
-    await D.line({ who: 'sub', text: Talk.say(T.theirs[q], g, ur), expr: q === 'over' ? 'crying' : q === 'word' ? 'sad' : Talk.tier(g) === 'defiant' ? 'sulk' : 'sad' }, 'choices');
-    const opts = T.choices.filter(o => !o.accord || g.accord[o.accord]);
+    // Held, and they let go: they thank you, and go.
+    if (B.thanks) { await D.line({ who: 'sub', text: Talk.say(T.thanks, g, ur), expr: 'tender' }, 'click'); end(); A.done(id); return; }
+    // After Red: no choice of yours. You say sorry and ask what they need; they say; you answer.
+    if (q === 'word') {
+      await D.line({ who: 'sub', text: Talk.say(T.theirs.word, g, ur), expr: 'sad' }, 'click'); if (gone()) return;
+      await D.line({ who: 'you', text: ur.pick(T.red.you), react: 'tender' }, 'click'); if (gone()) return;
+      const need = B.need || 'rest';
+      await D.line({ who: 'sub', text: Talk.say(T.red.need[need], g, ur), expr: need === 'held' ? 'tender' : need === 'decline' ? 'sulk' : 'sad' }, 'click'); if (gone()) return;
+      await D.line({ who: 'you', text: T.red.reply[need], react: 'tender' }, 'click'); if (gone()) return;
+      end(); A.after(id, []); return;
+    }
+    await D.line({ who: 'sub', text: Talk.say(T.theirs[q], g, ur), expr: q === 'over' ? 'crying' : Talk.tier(g) === 'defiant' ? 'sulk' : 'sad' }, 'choices');
+    if (gone()) return;
+    // (after an induction: nothing to forgive yet; by day, not "tomorrow")
+    const day = S.t % 86400 < 17 * 3600;
+    const opts = T.choices.filter(o => !o.accord || g.accord[o.accord]).map(o => Object.assign({}, o, { label: B.induction && T.induction[o.k] || (day && o.day) || o.label }));
     const o = await D.choose(opts);
-    if (afterRun !== run) return;
-    await D.line({ who: 'you', text: o.label, react: o.k === 'held' ? 'tender' : 'neutral' }, 'click');
-    if (afterRun !== run) return;
-    await D.line({ who: 'sub', text: Talk.say(T.reply[o.k], g, ur), expr: o.k === 'held' || o.k === 'kind' ? 'tender' : o.k === 'none' ? 'sulk' : 'neutral' }, 'click');
-    if (afterRun !== run) return;
-    A.after(id, o.kinds);
-    D.close(); afterRun = null;
+    if (gone()) return;
+    await D.line({ who: 'you', text: o.say || o.label, react: o.k === 'held' ? 'tender' : 'neutral' }, 'click'); if (gone()) return;
+    await D.line({ who: 'sub', text: Talk.say(T.reply[o.k], g, ur), expr: o.k === 'held' || o.k === 'kind' ? 'tender' : o.k === 'none' ? 'sulk' : 'neutral' }, 'click'); if (gone()) return;
+    end(); A.after(id, o.kinds);
   })();
 }
 
@@ -520,7 +643,7 @@ function talkRun(v) {
   if (!convo || convo.key !== key) {
     if (convo) convo.D.close();
     const g = t.staff ? null : S.guests.find(x => x.id === t.id);
-    if (g && g.path.length) { if (convo) { convo.D.close(); convo = null; } return; }   // (they come in and sit down first)
+    if (g && (g.path.length || g.enter || S.player.path.length)) { if (convo) { convo.D.close(); convo = null; } return; }   // (you sit, they come in and sit down, first)
     const who = g ? lookOf(g) : Object.assign({ name: t.name, expr: 'neutral' }, STAFF_LOOK[t.staff]());
     convo = { key, n: 0, D: Dialogue.create(who), echo: null };
   }
@@ -548,11 +671,18 @@ function correct(id, how, place) {
   const g = S.guests.find(x => x.id === id); if (!g) return;
   if (how === 'here') A.here(id, { live: !!Spank, place }); else A.serve(id, { live: !!Spank });
 }
-const walking = () => { const B = S.player.busy, g = B && ((!B.kind && B.until == null) || B.kind === 'talk' || B.kind === 'hearing') && S.guests.find(x => x.id === B.id); return !!g && (S.player.path.length > 0 || g.path.length > 0); };
+const walking = () => { const B = S.player.busy, g = B && ((!B.kind && B.until == null) || B.kind === 'talk' || B.kind === 'hearing' || B.kind === 'after') && S.guests.find(x => x.id === B.id); return !!g && (S.player.path.length > 0 || g.path.length > 0); };
+let beat = null;
 function arrived() {
   const B = S.player.busy; if (live || jumping || !Spank || !B || B.kind || B.until != null) return;
   const g = S.guests.find(x => x.id === B.id); if (!g || S.player.path.length || g.path.length) return;
-  if (B.x && B.x.induction || !Dialogue || !Talk) { scene(g); return; }
+  if (B.x && (B.x.induction || B.x.heard) || !Dialogue || !Talk) {
+    // (a beat in place, over the desk or across your knee, before it begins)
+    if (!B.x || B.x.station !== 'study') { scene(g); return; }
+    if (!beat || beat.id !== g.id) beat = { id: g.id, at: performance.now() };
+    if (performance.now() - beat.at > 900) { beat = null; scene(g); }
+    return;
+  }
   if (B.pre || preRun) return;
   // (before it begins: they say something; you explain it, ask them why, or say nothing; they answer; then it begins)
   const D = Dialogue.create(lookOf(g)), run = preRun = { id: g.id }, rule = C.RULES && C.RULES[C.BREACHES[B.c.key].rule], T = Talk.PRE;
@@ -577,7 +707,12 @@ function scene(g) {
     voice: Talk ? { you: k => Talk.SCENE.you[k] || null, react: k => Talk.SCENE.you[k] ? Talk.say(Talk.SCENE.react, g, ur) : null } : { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12],
     aim: Object.assign({}, Engine.BANDS[c.band]), overLabel: st && st.over || undefined, otkOnly: !!(st && !st.over), position: st && st.place === 'over' && st.over ? 'arm' : 'otk' }).then(res => {
     live = null;
-    if (S.player.busy && S.player.busy.id === id) A.finish(id, { peak: res && res.peak || 0, word: res && res.outcome === 'word' });
+    const B = S.player.busy;
+    if (B && B.id === id) {
+      // (the clock stopped for it; now the time it takes, by what you set out to give: CORRECTION)
+      for (let t = 0, n = C.CORRECTION[B.c.band] || 0; t < n; t += 10) Sim.step(S, 10, ctl);
+      A.finish(id, { peak: res && res.peak || 0, word: res && res.outcome === 'word' });
+    }
   });
 }
 
@@ -708,7 +843,7 @@ function tick(now) {
       for (let i = 0; i < 54 && away(); i++) Sim.step(S, 10, ctl);
       msgLog(); $('jumpClock').textContent = Sim.view(S).clock;
       if (!away()) endJump();
-    } else if (!tabOpen && !held) {
+    } else if (!tabOpen && !held && !live && !preRun && !noticeOn && !thought && !Sim.paused(S)) {
       let game = real * (S.player.busy && !walking() ? C.CLOCK.scene : Sim.R) * speed;
       while (game > 0) { const dt = Math.min(10, game); steer(dt); Sim.step(S, dt, ctl); game -= dt; }
       animT += real; msgLog(); arrived();
@@ -775,7 +910,7 @@ function loadFrom(k) {
   let d; try { d = JSON.parse(localStorage.getItem(SAVE + k)); } catch (e) { d = null; }
   if (!d || !d.S) return false;
   S = Sim.revive(d.S); S.human = true; A = Sim.api(S); heardT = S.t;
-  if (convo) { convo.D.close(); convo = null; } if (afterRun) { afterRun.D.close(); afterRun = null; } intro = null; msgs = d.msgs || (d.pages || []).filter(p => p.from !== 'Bracelet'); pingSeen = S.t; seenLog = Math.min(d.seenLog || 0, S.log.length);
+  if (convo) { convo.D.close(); convo = null; } if (afterRun) { afterRun.D.close(); afterRun = null; } if (thought) { thought.D.close(); thought = null; } notices = []; closeNotice(); fromBench = null; nextDue = false; intro = null; msgs = d.msgs || (d.pages || []).filter(p => p.from !== 'Bracelet'); pingSeen = S.t; seenLog = Math.min(d.seenLog || 0, S.log.length);
   live = null; jumping = null; talkKey = ''; note = { text: `Loaded: ${Sim.view(S).clock}.`, until: animT + 3 }; sinceSave = 0;
   // (saved mid-walk to a correction: it opens when you're both there, as ever)
   return true;

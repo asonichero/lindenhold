@@ -255,8 +255,8 @@ const AFTER = {
   },
   choices: [
     { k: 'kind', kinds: ['kind'], label: 'It\'s done now. You\'re forgiven.' },
-    { k: 'firm', kinds: ['firm'], label: 'I expect better from you tomorrow.' },
-    { k: 'held', kinds: ['held'], label: 'Come here.', accord: 'held' },
+    { k: 'firm', kinds: ['firm'], label: 'I expect better from you tomorrow.', day: 'I expect better from you from now on.' },
+    { k: 'held', kinds: ['held'], label: 'Come here. (Hold them)', say: 'Come here.', accord: 'held' },
     { k: 'corner', kinds: ['corner', 'kind'], label: 'Ten minutes in the corner, then it\'s forgotten.' },
     { k: 'none', kinds: [], label: 'That\'s all. Go.' },
   ],
@@ -268,6 +268,67 @@ const AFTER = {
     none: { defiant: ['Gladly.'], any: ['Oh. Okay.'] },
   },
   word: { any: ['Thank you for stopping.'] },
+  // After an induction: nothing to forgive, and nothing yet to do better; what it was for.
+  induction: {
+    kind: 'You took that well. That\'s the worst of it over.',
+    firm: 'Now you know what the rules here mean.',
+    corner: 'Ten minutes in the corner to think about it, then we\'re done.',
+    none: 'That\'s all. Off you go.',
+  },
+  // After Red: no choice of yours. You say sorry and ask what they need; they tell you: nothing (and get on), to rest, or to be held.
+  red: {
+    you: ['I\'m sorry. I took that too far, and you were right to stop it. Is there anything you need from me?',
+      'That was too much, and that\'s on me, not you. I\'m sorry. What do you need?'],
+    need: {
+      decline: { defiant: ['No. I just want to go.', 'I\'m fine. Can I go?'], any: ['No. I\'m all right. I\'d just like to get on.', 'No, thank you. I\'ll be fine.'] },
+      rest: { any: ['Could I go and lie down for a bit?', 'I\'d like to rest, if that\'s all right.', 'Can I go to bed? I just want to lie down.'] },
+      held: { any: ['Could you… hold me? Just for a minute.', 'Would you hold me? Please.'] },
+    },
+    reply: {
+      decline: 'Of course. Go on. And thank you for telling me.',
+      rest: 'Of course. Go and rest. Nobody will expect you until you\'re ready.',
+      held: 'Of course. Come here.',
+    },
+  },
+  // Held: when they let go.
+  thanks: { defiant: ['…Thanks.'], any: ['Thank you.', 'Thank you. I needed that.', '…thank you.'] },
+};
+
+// ── The hearing: across your desk, what they did, what they say for themselves (CLAIMS), your answer to it, and then what it's to be ──
+const HEAR = {
+  open: ['Sit down. You know why you\'re here: {what}.', 'Sit. {What}. Well?', 'Take a seat. {What}. What have you got to say for yourself?'],
+  ask: [{ k: 'accept', label: 'I\'ll take your word for it.' }, { k: 'press', label: 'Is that really what happened?' }, { k: 'log', label: 'Let\'s see what your bracelet says.' }],
+  // (what comes of it, by the account's state)
+  caught: { defiant: ['Fine. I lied.', '…So what if it wasn\'t?'], any: ['…All right. It wasn\'t like that.', 'I\'m sorry. It wasn\'t true.'] },
+  caughtYou: 'Then that\'s something else to answer for.',
+  stand: { defiant: ['I\'m not lying.', 'That\'s what happened.'], any: ['It\'s the truth, I promise.', 'That\'s really what happened.'] },
+  heard: 'Very well.',
+  believed: 'Very well.',
+  excused: 'That\'s fair. I\'ll bear it in mind.',
+  logOk: 'The log bears you out.',
+  nothing: 'Then there\'s nothing to answer for. Off you go.',
+  prompt: 'What\'s it to be?',
+  decide: [{ k: 'spank', label: 'A spanking' }, { k: 'word', label: 'A firm word' }, { k: 'corner', label: 'Corner time, now' }, { k: 'lines', label: 'Lines, now' }, { k: 'chore', label: 'Extra chores' }, { k: 'early', label: 'Early to bed' }],
+  place: [{ k: 'otk', label: 'Over my knee' }, { k: 'over', label: 'Over the desk' }],
+  placePrompt: 'How?',
+  you: {
+    otk: ['Stand up. Over my knee.', 'On your feet. Over my knee, now.'],
+    over: ['Stand up. Round this side of the desk, and bend over it.', 'Up. Come round here and bend over the desk.'],
+    word: ['Listen to me. {Rule}. You know that, and I expect you to keep to it.', 'That\'s not how we do things here. {Rule}. Don\'t make me say it again.'],
+    corner: ['Corner time. The hall, ten minutes, nose to the wall. Go on.', 'Go and stand in the corner of the hall until I say.'],
+    lines: ['Lines, at the library table, now. I\'ll read every one.', 'Go to the library and write your lines. Now, please.'],
+    chore: ['Extra chores, in your free time. You\'ll be told which.', 'You can make it up to the house: extra chores, later.'],
+    early: ['Bed at half past eight tonight.', 'You\'re in bed early tonight. Half past eight.'],
+  },
+  reply: {
+    otk: { defiant: ['Fine.', 'Whatever you say.'], contrite: ['Yes, Warden.'], warm: ['Okay. Yes, Warden.'], wary: ['…okay.'] },
+    over: { defiant: ['Fine.', 'Great.'], contrite: ['Yes, Warden.'], warm: ['Yes, Warden.'], wary: ['…okay.'] },
+    word: { defiant: ['Yeah, yeah.', 'Fine.'], any: ['Yes, Warden.', 'I understand. I will.'] },
+    corner: { defiant: ['Great.', 'Fine.'], any: ['Yes, Warden.'] },
+    lines: { defiant: ['Brilliant.'], any: ['Yes, Warden.'] },
+    chore: { defiant: ['Fine.'], any: ['Yes, Warden.', 'Okay.'] },
+    early: { defiant: ['Seriously?'], any: ['Yes, Warden.'] },
+  },
 };
 
 // ── Overheard: what guests say to each other when they think you're not listening (or know you are) ──
@@ -311,7 +372,7 @@ const STAFF = {
   },
 };
 
-const api = { tier, say, fill, origin, lv, by, RULE_SAY, INTAKE, CHAT, APPROACH, REVIEW, LEAVING, PRE, SCENE, AFTER, CHATTER, STAFF };
+const api = { tier, say, fill, origin, lv, by, RULE_SAY, INTAKE, CHAT, APPROACH, REVIEW, LEAVING, PRE, SCENE, AFTER, HEAR, CHATTER, STAFF };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Talk = api;
 })(typeof window !== 'undefined' ? window : globalThis);

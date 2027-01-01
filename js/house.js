@@ -147,7 +147,15 @@ const BENCH_SPOT = Object.assign(L('stairs', 5.5, 3.5), { room: 'stairs' });
 // Where you sit at your desk (side on, facing west across it), and where someone you're seeing stands, by it; where you sleep.
 const SUITE = Object.assign(L('study', 6.85, 2.5), { room: 'study', pose: 'sit', facing: 'left' }), SUITE_GUEST = Object.assign(L('study', 5.2, 3.95), { room: 'study', facing: 'back' });
 // (the chair across the desk from yours: where a guest sits to talk it over, at intake, a review, or to say goodbye)
-const SUITE_SEAT = Object.assign(L('study', 5.15, 2.5), { room: 'study', pose: 'sit', facing: 'right' });
+const SUITE_SEAT = Object.assign(L('study', 5.15, 2.5), { room: 'study', pose: 'sit', facing: 'right', study: true });
+// (the rest of the study's places for a guest seen there: in through its door from the stairwell; standing in front of your desk, after; and
+// where you stand to hold them; behind the desk, the way round to their chair)
+const STUDY = {
+  door: Object.assign(L('study', 0.4, 3.5), { room: 'study' }),
+  front: Object.assign(L('study', 6.0, 3.9), { room: 'study', pose: 'stand', facing: 'back', study: true }),
+  hold: Object.assign(L('study', 6.0, 3.6), { room: 'study', pose: 'stand', facing: 'front', arms: 'hold' }),
+  behind: Object.assign(L('study', 6.0, 1.0), { room: 'study' }),
+};
 const BED = Object.assign(L('bedroom', 5.2, 1.0), { room: 'bedroom', pose: 'lie' });
 // The staff's own places: the Night Steward's desk (their tablet) and the cook's armchair.
 // (each in their own chair; the Night Steward, off duty by day, asleep in bed)
@@ -425,7 +433,7 @@ use('landing', 'chore', 6.9, 2.9, 'stand', 'back', { chore: 'linen' });
 const ST = (rid, otk, over) => { for (const p of [otk, over]) if (p) for (const k of ['w', 'g']) Object.assign(p[k], OUTDOORS.has(rid) ? { y: so(p[k].y) } : L(rid, p[k].x, p[k].y)); return { room: rid, otk, over }; };
 const P_ = (wx, wy, gx, gy, label, wpose) => ({ w: { x: wx, y: wy, pose: wpose || 'sit', facing: 'front' }, g: { x: gx, y: gy }, label });
 const STATIONS = {
-  study: ST('study', P_(5.15, 2.55, 5.15, 3.45, 'the chair, turned out'), P_(6.9, 3.95, 6.0, 3.75, 'Over the desk', 'stand')),
+  study: ST('study', Object.assign(P_(5.15, 2.55, 5.15, 3.45, 'the chair, turned out'), { wf: 'right' }), P_(6.9, 3.95, 6.0, 3.75, 'Over the desk', 'stand')),
   refectory: ST('refectory', P_(5.6, 9.55, 5.6, 10.45, 'the top-table chair, turned out'), P_(5.9, 7.6, 4.8, 7.85, 'Over the top table', 'stand')),
   kitchen: ST('kitchen', P_(6.45, 3.6, 6.45, 4.5, 'the kitchen chair'), P_(2.3, 4.7, 2.9, 4.35, 'Over the kitchen table', 'stand')),
   library: ST('library', P_(2.25, 3.2, 2.25, 4.1, 'a reading chair, turned out'), P_(6.8, 4.2, 5.85, 3.95, 'Over the reading table', 'stand')),
@@ -457,7 +465,7 @@ const DUTY_ROOMS = ROOMS.filter(r => r.duty).map(r => r.id);
 const HIDES = ['barn', 'orchard', 'landing', 'passage', 'dormA', 'dormB', 'bathA', 'bathB', 'bootroom'];
 
 const solid = (x, y, pad = 0) => solidAt(x, y, pad);
-const api = { HX, IRON_GATE, STEWARD_SPOT, STEWARD_BED, COOK_SPOT, solid, STAIR, stairHeight, FLIGHT_COST, openNear, stairLift, OUTDOORS, BOUNDS, STATIONS, stationFor, USES, usesIn, useById, CORNERS, isOpen, nearestOpen, CELL, BATH_OF, FURNITURE, ROOMS, DOORS, STAIRS, STAIR_FOOT, STAIR_HEAD, UP_X, room, at, route, dist, spot, sees, BENCH, BENCHES, WALL, BENCH_SPOT, SUITE, SUITE_GUEST, SUITE_SEAT, BED, DUTY_ROOMS, HIDES, rooms };
+const api = { HX, IRON_GATE, STEWARD_SPOT, STEWARD_BED, COOK_SPOT, solid, STAIR, stairHeight, FLIGHT_COST, openNear, stairLift, OUTDOORS, BOUNDS, STATIONS, stationFor, USES, usesIn, useById, CORNERS, isOpen, nearestOpen, CELL, BATH_OF, FURNITURE, ROOMS, DOORS, STAIRS, STAIR_FOOT, STAIR_HEAD, UP_X, room, at, route, dist, spot, sees, BENCH, BENCHES, WALL, BENCH_SPOT, SUITE, SUITE_GUEST, SUITE_SEAT, STUDY, BED, DUTY_ROOMS, HIDES, rooms };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.House = api;
 })(typeof window !== 'undefined' ? window : globalThis);

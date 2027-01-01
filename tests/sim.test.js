@@ -286,8 +286,16 @@ test('after a spanking in your study: aftercare, then corner time facing the sta
   g.state = 'waiting'; g.wait = { queue: 'warden', since: S.t - 30 * M, arrivedAt: S.t }; S.queues.warden.push(g.id);
   Object.assign(g, House.BENCH[0], { room: 'stairs', path: [] });
   assert.ok(A.serve(g.id));
-  assert.strictEqual(S.player.busy.station, 'study');
+  assert.strictEqual(S.player.busy.kind, 'hearing', 'from the bench: a hearing across your desk first');
+  assert.ok(g.enter, 'they wait to come in until you\'re sat');
+  while (g.enter) Sim.step(S, 2);
+  assert.strictEqual(g.room, 'study'); assert.ok(Math.hypot(S.player.x - House.SUITE.x, S.player.y - House.SUITE.y) < 0.05, 'you sat first');
+  while (g.path.length) Sim.step(S, 2);
+  assert.ok(Math.hypot(g.x - House.SUITE_SEAT.x, g.y - House.SUITE_SEAT.y) < 0.05, 'in the chair across the desk');
+  assert.ok(A.decide(g.id, 'spank', 'over'));
+  assert.strictEqual(S.player.busy.station, 'study'); assert.strictEqual(S.player.busy.x.place, 'over');
   while (!(S.player.busy && S.player.busy.kind === 'after')) Sim.step(S, 10);
+  assert.ok(Math.hypot(S.player.x - House.SUITE.x, S.player.y - House.SUITE.y) < 0.05 && Math.hypot(g.x - House.STUDY.front.x, g.y - House.STUDY.front.y) < 0.05, 'back at the desk: you sat, they in front of it');
   assert.strictEqual(g.state, 'after');
   assert.ok(A.after(g.id, ['corner', 'kind']));
   for (let i = 0; i < 30; i++) Sim.step(S, 10);
@@ -593,7 +601,7 @@ test('terms: reviewed two weeks before the end on a Sunday, extended a fortnight
     const B = S2.player.busy;
     if (S2.day !== 14 && !(B && B.kind === 'talk')) return bot(S2, A2);
     if (S2.day === 14 && !state) { g.stats.trust = 0.8; g.stats.resentment = 0; for (const k in g.habits) g.habits[k] = 0.4; }
-    if (B && B.kind === 'talk') { if (B.conv.topic === 'review' && !state) state = B.conv.data.state; const c = B.conv; A2.say(c.done ? 'end' : c.choices.some(x => x.k === 'extend') ? (S2.day === 14 ? 'extend' : 'finish') : c.choices[0].k); return; }
+    if (B && B.kind === 'talk') { if (B.conv.topic === 'review' && B.id === g.id && !state) state = B.conv.data.state; const c = B.conv; A2.say(c.done ? 'end' : c.choices.some(x => x.k === 'extend') ? (S2.day === 14 ? 'extend' : 'finish') : c.choices[0].k); return; }
     if (B && (B.kind === 'hearing' || B.kind === 'decide')) { if (B.account && B.account.state === 'open') A2.ask(B.id, 'accept'); if (S2.player.busy && S2.player.busy.kind === 'decide') A2.decide(B.id, 'word'); return; }
     if (B && B.kind === 'after') { A2.after(B.id, ['kind']); return; }
     if (!B && S2.day === 14 && S2.t % (24 * H) >= 18.5 * H) { Object.assign(S2.player, House.SUITE, { path: [] }); const w = S2.queues.warden.map(id => Sim.byId(S2, id)).find(x => x && x.state === 'waiting'); if (w) A2.serve(w.id); }
@@ -603,7 +611,7 @@ test('terms: reviewed two weeks before the end on a Sunday, extended a fortnight
   assert.strictEqual(g.term.weeks, 6); assert.strictEqual(g.term.ends, 42);
   const T = Sim.TERMS; assert.strictEqual(T.cap, 12);
   // their last Sunday: to the bench at 16:00 to see you, and gone by 17:00
-  while (S.day < 42 || S.t % (24 * H) < 16.2 * H) Sim.step(S, 10, ctl);
+  while (S.day < 42 || S.t % (24 * H) < 16.03 * H) Sim.step(S, 10, ctl);
   assert.strictEqual(g.term.weeks, 6, 'kept to six at the second review'); g.stats.resentment = 0; g.stats.trust = 0.8;
   assert.ok(g.leaving && g.wait && g.wait.kind === 'leaving' || g.state === 'reporting');
   while (S.t % (24 * H) < 17.1 * H) Sim.step(S, 10);

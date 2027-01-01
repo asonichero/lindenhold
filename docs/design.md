@@ -495,6 +495,53 @@ can slip away before 22:00 if left waiting. The most compliant would wait about 
 Waits reset at lunch and at 18:00 (§4), but *P* doesn't change. So at the Reckoning, the order you choose is a
 real decision: the most defiant first, before they slip away, or the most sorry while they're in amber.
 
+### In the study, step by step
+
+The same sequence for an intake, an appointment, the Reckoning and the daytime bench:
+
+1. **You sit first.** You choose who to see; you take your chair behind the desk; they come in from the door and sit
+   opposite. Their walk from the bench isn't counted: they come in the moment they're seen.
+2. **The conversation.** An intake runs as before. Otherwise, the hearing: you name what they did; they say something
+   for themselves; you take their word, press them, or check the bracelet's log; then you choose what it's to be.
+   That can be a spanking, a firm word, corner time now, lines now, extra chores, or early bed (early bed only
+   before 20:30). The note over the choices gives the band it needs and the house's usual.
+3. **What you chose plays out.** Corner time or lines: they leave to do them, and you stay seated. Chores or early
+   bed: they leave and go back to their day. A spanking: over your knee or over the desk (an induction is always
+   over the knee). You both stand. Either they come round to the near side of the desk and bend over it, facing
+   away, or you walk round behind the desk and sit in the chair they left. After a beat in position, the scene
+   opens.
+4. **After it** you're back in your chair, with them standing in front of the desk, for the aftercare.
+   - **Their choices.** The kind word and the firm word (by day, "from now on", not "tomorrow"); "Come here. (Hold
+     them)", if their Accord allows it; ten minutes in the corner, in the stairwell; or nothing.
+   - **After an induction** the words change: "You took that well…" and "Now you know what the rules here mean."
+     Corner time is still offered, for a guest who was defiant at intake.
+   - **After Red** you have no choice. You apologise sincerely and ask what they need, and they say:
+     - nothing (an angry guest), and they go;
+     - rest: in bed early after the Reckoning or an induction; by day, they miss the rest of the current duty and
+       get up for the next meal;
+     - to be held: only if their Accord allows it and they're upset rather than angry.
+   - **Held:** you stand, go to them and hold them until they let go; they thank you and leave.
+5. **The clock stops** for the conversation before it, the scene and the aftercare. The scene's time is added when it
+   ends, set by the level you aimed for (Red doesn't shorten it): Minimal 3 minutes, Light 5, Moderate 15, Firm or
+   Severe 30.
+6. **Who next.** When they've gone and someone's still on the bench, you think who's next: the next in the order
+   they were told to report (or were booked), or the tablet first (it opens on Now). When the last has gone: that's
+   everyone seen. If someone slipped off the bench meanwhile, their ping comes first.
+
+On day zero the Reckoning runs past lights out until every guest has had their intake.
+
+### Pings and messages
+
+A bracelet ping, or a new message, stops the clock and comes up by itself, once nothing else is on screen:
+
+- **A ping, or a short note from the staff:** shown in full. Mark it as read, or open the tablet (on Guests for a
+  ping, on Now for a note).
+- **A long message** (the counsellor, the Oversight Board, a handover you weren't there for): its subject only, with
+  one choice, to read it on the tablet.
+- **More than three at once** (after a long correction, say): a single notice for all of them.
+
+Opening the tablet clears whatever is queued; it's all there.
+
 ### 22:00: undisciplined
 
 Anyone not yet seen at lights out goes undisciplined. By default the case is **not** carried over:

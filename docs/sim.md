@@ -471,3 +471,31 @@ Balanced: verdict 3/1/0, mean score 65.
   the trust.
 - **The smacker's guests still walk out**, but now the empty beds wait for Sunday, so the house runs at 4 or so by the
   end and a smacker's standing counts the few left (28, up from 23).
+
+## Round 14: the study in order, aftercare by case, the clock stopped
+
+- **Changes.** Every study visit runs one sequence (design §8, *In the study, step by step*): you sit first, they come
+  in, a hearing in the intake's conversation format, then the decision plays out. The daytime bench gets a hearing
+  too; the bots keep their old habit there (a spanking, but for the lax). A spanking is over the knee or over the
+  desk, with staging for each. Aftercare varies after an induction and after Red (an apology, then the guest's
+  need: nothing, rest, or to be held). Holding is a short animation that the guest ends. A correction's time is
+  fixed by the level aimed for (3/5/15/30/30 minutes). Only the talk before a correction, the scene and the
+  aftercare stop the clock. Day zero's Reckoning runs late until every intake is done.
+- **A bug fixed: arrivals are capped at the free beds.** A leaver still in the study at 16:00 keeps their bed, and
+  Sunday's arrivals would otherwise look for one that isn't there (a crash seen in a sender run).
+
+8 weeks × 4 seeds:
+
+| | balanced | sender | dealer | smacker | lax |
+|---|---|---|---|---|---|
+| Trust at the end | 0.81 | 0.74 | 0.78 | 0.39 | 0.42 |
+| Terms finished (settled), a run | 8.8 (8.3) | 7.3 (1.3) | 11.5 (9) | 0 | 11.8 (0) |
+| Walked out, a run | 0 | 0 | 0 | 33.8 | 1 |
+| Verdict score | 64.5 | 60.5 | 64 | 31.5 | 20.5 |
+| Verdict (renewed/conditions/revoked of 4) | 3/1/0 | 0/4/0 | 3/1/0 | 0/0/4 | 0/0/4 |
+
+- **The sender settles fewer guests** (1.3 of 7.3, down from 3 of 9). It sends everything to the bench, and every
+  visit there is now a hearing. Neither the correction lengths, the hearing's time, checking the log, nor pressing
+  only denials explains the drop on its own (each run 59–60), so it is spread across the new flow. Balanced and
+  dealer play are about where they were.
+

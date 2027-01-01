@@ -140,7 +140,10 @@ const AFTER = {
   corner: { label: 'Corner time', mins: 10, habit: 0.02, defiance: -0.02, guilt: 0.5 },
   kind: { label: 'A kind word', mins: 1, trust: 0.03, resentment: -0.03 },
   firm: { label: 'A firm word', mins: 1, certainty: 0.04, defiance: -0.03, trust: -0.005 },
-  held: { label: 'Held after', mins: 4, trust: 0.05, resentment: -0.05, guilt: 0, accord: 'held' },
+  held: { label: 'Held after', mins: 1, trust: 0.05, resentment: -0.05, guilt: 0, accord: 'held' },
+  // (after Red: your apology, and what they ask for: nothing, to rest, or to be held)
+  sorry: { label: 'An apology', mins: 0, trust: 0.04, resentment: -0.06 },
+  rest: { label: 'Rest', mins: 0, resentment: -0.02 },
 };
 // Appointments: "see me at" a time, to the bench then (a slot by day: the break, or free time; or tonight).
 const SLOTS = [10 * H + 30 * M, 16 * H, 16 * H + 20 * M, 16 * H + 40 * M, 17 * H, 17 * H + 20 * M];
@@ -214,6 +217,8 @@ const INTAKE = { start: 6, minEach: 2, cap: 12, referred: 0.5 };
 const PASSING = { realSecs: 1, markerSecs: 4, lateSecs: 3, lateFactor: 0.5 };
 const HEARING = [2, 2.5, 3, 4, 5].map(x => x * M);    // hearing and aftercare, each, by band
 const AFTERCARE = [0.5, 1, 1, 1.5, 2].map(x => x * M);     // (getting up and dressed; the aftercare proper is chosen: AFTER)
+// How long a correction takes on the clock, by the band you set out to give: Minimal to Severe (Firm and Severe both at most half an hour).
+const CORRECTION = [3, 5, 15, 30, 30].map(x => x * M);
 
 // ── Balance (docs/sim.md). habit: every habit gain is multiplied by this. settle: new arrivals' temptation, ×(1 + k·e^(−days/tau)),
 // so referred guests come in hot and cool over their first fortnight. answer: how much habit an answer builds, by when it comes: there
@@ -244,7 +249,7 @@ const LOGGABLE = { late: 1, skipping: 1, kitchen: 1, bounds: 1, noise: 1, noRepo
 // leave behind. Looked over after a duty block (within inspectFor), a room shows who did their share, and turns up idling nobody saw. ──
 const MESS = { drift: 0.05, work: 0.7, meal: { kitchen: 0.55, refectory: 0.5 }, wake: { dormA: 0.4, dormB: 0.4, bathA: 0.35, bathB: 0.35 }, start: 0.35, inspectFor: 4 * H };
 
-const api = { CLAIMS, LOGGABLE, MESS, CHORES, TEAMS, TEAM_ORDER, WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE };
+const api = { CLAIMS, LOGGABLE, MESS, CHORES, TEAMS, TEAM_ORDER, WEEK, WEEKDAY, SUNDAY, dayPlan, TURNS, turnsFor, STAFF, SUNDAY_SLOTS, MORNING, ROTA, SANCTIONS, AFTER, SLOTS, TUNING, INTAKE, NIGHT, BRACELET, H, M, CLOCK, DAY, BENCH, RULES, BREACHES, AGGRAVATE, TRAITS, STREAMS, WAIT, PASSING, HEARING, AFTERCARE, CORRECTION };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.Content = api;
 })(typeof window !== 'undefined' ? window : globalThis);
