@@ -41,7 +41,7 @@ const EVIDENCE = { kitchen: 0.5, bounds: 0.35, skipping: 0.6, noise: 0.5, idling
 // ── Creation ──
 function create(o = {}) {
   const seed = o.seed == null ? 1 : o.seed, rng = Engine.Rng.create(seed);
-  const S = { seed, grow: o.grow !== false, size: o.guests || INTAKE.start, rng: rng.state, t: o.dayZero ? 6 * 24 * H + 16 * H + 55 * M : CLOCK.dayStart, day: o.dayZero ? 0 : 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [], completed: [], chatter: [], verdict: null,
+  const S = { seed, grow: o.grow !== false, size: o.guests || INTAKE.start, rng: rng.state, t: o.dayZero ? 6 * 24 * H + 18 * H + 30 * M : CLOCK.dayStart, day: o.dayZero ? 0 : 1, nextId: 0, log: [], days: [], cur: null, standing: [], left: [], movedOn: [], completed: [], chatter: [], verdict: null,
     guests: [], player: { x: 26, y: 20, room: 'hall', path: [], busy: null, sightAt: 0, asleep: false },
     queues: { warden: [] }, ledger: [], deferred: [], phone: [], mess: {}, inspect: {}, phase: null, intake: 0, book: [], appts: [], rota: [], rotaNext: 0, reported: true,
     steward: { on: false, who: 'A', x: House.STEWARD_BED.x, y: House.STEWARD_BED.y, room: 'stewardRoom', path: [], plan: [], task: null, answer: null, doing: 'asleep (off duty by day)' },
@@ -53,7 +53,18 @@ function create(o = {}) {
   // Day zero (o.dayZero): Sunday evening, the first of them at the door; their intakes at the Reckoning, and the house proper from Monday.
   // Otherwise straight into Monday morning, intakes long done.
   for (const g of S.guests) if (o.dayZero) newcomer(S, g, r); else { firstTerm(S, g, r); g.welcome = { done: true, band: 0, day: 0 }; }
-  if (o.dayZero) { Object.assign(S.player, House.SUITE); log(S, 'arrived', `Sunday evening: the first ${S.guests.length} arrive, for cold supper, and to see you at the Reckoning.`); }
+  // (day zero starts at the Reckoning: they came this afternoon, have had supper, and sit on the bench outside your study, in the order
+  // they'll be seen)
+  if (o.dayZero) {
+    Object.assign(S.player, House.SUITE, { path: [] });
+    S.guests.forEach((g, i) => {
+      const p = House.BENCH[Math.min(i, House.BENCH.length - 1)];
+      Object.assign(g, { x: p.x, y: p.y, room: 'stairs', path: [], goal: null, state: 'waiting', wait: { queue: 'warden', since: S.t, arrivedAt: S.t + i, order: S.t + i, appt: false, kind: 'intake' } });
+      S.queues.warden.push(g.id);
+    });
+    seat(S); for (const g of S.guests) { g.path = []; Object.assign(g, { x: g.goal.x, y: g.goal.y }); }
+    log(S, 'arrived', `Sunday evening: the first ${S.guests.length} came this afternoon and have had supper. They're on the bench outside your study, waiting for their intakes.`);
+  }
   S.rng = r.state;
   S.cur = newDay(S);
   postRota(S);
@@ -405,7 +416,7 @@ function api(S) {
       { const T = turnsOf(S); if (tod(S) >= T.defer && tod(S) < T.reckoning) return false; }
       if (P.who === 'warden' && S.deputy.on) return false;   // (on your day off the bench is the Deputy's)
       const g = byId(S, id); if (!g || P.busy || P.asleep || g.state !== 'waiting' || g.wait.queue !== 'warden' || P.room !== 'study' && P.room !== 'stairs') return false;
-      if (g.wait.kind) { const rr = r(), kind = g.wait.kind; dropFromQueue(S, g); walkTo(g, Object.assign({ room: 'study' }, House.SUITE_GUEST)); openTalk(S, g, kind, rr); save(rr); return true; }
+      if (g.wait.kind) { const rr = r(), kind = g.wait.kind; dropFromQueue(S, g); openTalk(S, g, kind, rr); walkTo(g, Object.assign({}, House.SUITE_SEAT)); save(rr); return true; }   // (in, and into the chair across your desk: the talk starts once they're sat)
       const c = caseOf(g); if (!c) { dropFromQueue(S, g); return false; }
       const rr = r();
       if (g.wait.appt || tod(S) >= turnsOf(S).reckoning) { hearing(S, g, rr); P.busy.live = o.live; save(rr); return true; }   // (an appointment, or the Reckoning)
@@ -673,6 +684,7 @@ function end(S, g, res) {
   if (job.by === 'deputy') S.cur.deputy++;
   g.lastRule = BREACHES[main.key].rule;
   // Then aftercare (AFTER), which the controller chooses (A.after); left unchosen, a kind word.
+  if (worst === 'over' && job.by !== 'deputy' && g.counselOver !== S.day) { g.counselOver = S.day; log(S, 'counsel', `${g.name} came to see me after you'd seen them: they felt it was more than they'd earned. Worth a word, and a lighter hand next time.`, { id: g.id }); }
   P.busy = { id: g.id, kind: 'after', start: S.t, until: null, q: worst };
   g.state = 'after'; g.path = []; g.correctedAt = S.t; g.lastQ = worst;
   log(S, 'answered', `${g.name}: ${worst === 'fair' ? 'a fair answer' : worst === 'under' ? 'let off lightly' : worst === 'over' ? 'too hard' : 'their word'}.`, { id: g.id, q: worst });
@@ -1426,6 +1438,11 @@ function morning(S, r) {
   S.day++; S.cur = newDay(S);
   if (z) for (const k of ['talks', 'intakes', 'inductions', 'approaches']) S.cur[k] = z[k];   // (day zero's intakes count with Monday)
   if (dowOf(S) === 0) postRota(S);
+  // Each Monday, the oversight board's note on the week.
+  if (dowOf(S) === 0 && S.day > 1 && S.day <= SEASON.days) {
+    const wk = S.standing.slice(-7), avg = Math.round(wk.reduce((a, x) => a + x, 0) / Math.max(1, wk.length)), left = SEASON.days - S.day + 1;
+    log(S, 'board', `Week ${Math.floor((S.day - 1) / 7)} of 8: the house's standing was ${avg}. ${avg >= SEASON.renew ? 'On course for renewal.' : avg >= SEASON.conditions ? 'At this level the licence would be renewed with conditions.' : 'At this level the licence would not be renewed.'} The review is in ${left} days.`);
+  }
   for (const g of S.guests) { g.today = {}; g.smacked = {}; g.log = g.log.filter(br => !br.seen && S.t - br.t < 24 * H); }
 }
 function standingToday(S) {
@@ -1448,6 +1465,14 @@ function endDay(S, r) {
   d.trust = +(gs.reduce((a, g) => a + g.stats.trust, 0) / Math.max(1, gs.length)).toFixed(3);
   d.resentment = +(gs.reduce((a, g) => a + g.stats.resentment, 0) / Math.max(1, gs.length)).toFixed(3);
   S.days.push(d); S.standing.push(d.standing);
+  // The counsellor: anyone close to walking out (resentful, and not trusting you), at most every few days each.
+  for (const g of gs) {
+    const at = STREAMS[g.stream].leaveAt - 0.15;
+    if (g.stats.resentment >= at && g.stats.trust < 0.45 && (g.counselAt == null || g.counselAt <= S.day - 3) && g.present) {
+      g.counselAt = S.day;
+      log(S, 'counsel', `I'm worried about ${g.name}. They're resentful, and they don't trust you${g.stream === 'referred' ? '; if it goes on they may walk out and take their chances with the officer' : '; if it goes on they may simply go home'}. A fair hand, and a kind word after, would help more than anything.`, { id: g.id });
+    }
+  }
   // Walking out: their bed waits for Sunday's arrivals. (Finishing a term is a Sunday's: sundayLeavers.)
   for (const g of gs) {
     const leaveAt = STREAMS[g.stream].leaveAt;

@@ -69,8 +69,12 @@ win; walking out through resentment is the loss.
 
 ### Day zero, intake and the induction
 
-The game starts on **day zero**, a Sunday evening: the first six arrive, eat cold supper, and wait on the bench for their
-intakes at the Reckoning; you go to bed, and the house proper begins on Monday. **Nothing counts against a newcomer until
+The game starts on **day zero**, a Sunday evening at the Reckoning: the first six came that afternoon, have had cold
+supper, and sit on the bench outside your study. It opens on your tablet, with a **briefing**: a few in-world messages
+from the Oversight Board (the Accord Scheme, the licence and its review), the Counsellor (the intakes, what to listen
+for, the induction) and the Deputy Warden (the week, the staff, getting about). When you've read them (or skip), the
+tablet closes and the first of them comes in and sits in the chair across your desk. You see them all, go to bed, and
+the house proper begins on Monday. **Nothing counts against a newcomer until
 07:00 the next morning** (their night of grace): no temptations, no cheek, no lateness, no untidy bed.
 
 An **intake** is a conversation across your desk (`js/talk.js`, `INTAKE`):
@@ -560,7 +564,18 @@ until they've had a fortnight (from 15% to full), and their first week's breache
   the controller answers (`Bot.talkPick`), or the first choice after four minutes. You're busy meanwhile, and the clock
   runs at the scene rate. **Overheard**: guests talk to each other within earshot (the same room, or the next one
   through the doorway), as bubbles; out of your sight they say what they think, and a plan overheard is noted.
-- **Saves.** The whole house is plain JSON (the sim's state), so a save is that, with your tablet's pages, in the
+- **The tablet** (T; the clock stops while it's open) has four tabs. **Now**: a line of the state of things (the
+  bench, tonight's list, the next appointment, standing and its trend, days to the review), then *needs you* (a
+  bracelet ping, whoever's on the bench with how long they've waited, who's on their way, a punishment dodged, anyone
+  who owes with nothing set) beside *later today* (appointments, punishments, tonight's list, the evening's times,
+  Sunday's changeover, terms ending). **Guests**: one table, a row each (where, a ping, their team, what's next for
+  them, weeks left), those who need something first; a name opens their file. **Messages** (M): from the staff (the
+  Deputy Warden, the cook, the Night Steward), the Counsellor (newcomers and leavers, a guest close to walking out, a
+  correction they felt was too hard) and the Oversight Board (each Monday, the week's standing against the licence;
+  the verdict). Bracelet pings aren't messages: they're on Now while they last. **House**: standing over the last
+  fortnight, the review, terms finished, today's figures, the week's teams and the day's timetable. Saves are at its
+  foot.
+- **Saves.** The whole house is plain JSON (the sim's state), so a save is that, with your tablet's messages, in the
   browser's storage (about 300 KB after eight weeks). It saves itself every minute of play and when you leave the page,
   never mid-scene; three slots of your own besides, on the tablet; the gate offers to continue. Loading ties back
   together the breach records several lists share (`Sim.revive`); a test checks a loaded house runs on exactly as the

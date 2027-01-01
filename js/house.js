@@ -146,6 +146,8 @@ const WALL = [5.1, 5.9, 6.7].map(x => Object.assign(L('stairs', x, 0.4), { room:
 const BENCH_SPOT = Object.assign(L('stairs', 5.5, 3.5), { room: 'stairs' });
 // Where you sit at your desk (side on, facing west across it), and where someone you're seeing stands, by it; where you sleep.
 const SUITE = Object.assign(L('study', 6.85, 2.5), { room: 'study', pose: 'sit', facing: 'left' }), SUITE_GUEST = Object.assign(L('study', 5.2, 3.95), { room: 'study', facing: 'back' });
+// (the chair across the desk from yours: where a guest sits to talk it over, at intake, a review, or to say goodbye)
+const SUITE_SEAT = Object.assign(L('study', 5.15, 2.5), { room: 'study', pose: 'sit', facing: 'right' });
 const BED = Object.assign(L('bedroom', 5.2, 1.0), { room: 'bedroom', pose: 'lie' });
 // The staff's own places: the Night Steward's desk (their tablet) and the cook's armchair.
 // (each in their own chair; the Night Steward, off duty by day, asleep in bed)
@@ -455,7 +457,7 @@ const DUTY_ROOMS = ROOMS.filter(r => r.duty).map(r => r.id);
 const HIDES = ['barn', 'orchard', 'landing', 'passage', 'dormA', 'dormB', 'bathA', 'bathB', 'bootroom'];
 
 const solid = (x, y, pad = 0) => solidAt(x, y, pad);
-const api = { HX, IRON_GATE, STEWARD_SPOT, STEWARD_BED, COOK_SPOT, solid, STAIR, stairHeight, FLIGHT_COST, openNear, stairLift, OUTDOORS, BOUNDS, STATIONS, stationFor, USES, usesIn, useById, CORNERS, isOpen, nearestOpen, CELL, BATH_OF, FURNITURE, ROOMS, DOORS, STAIRS, STAIR_FOOT, STAIR_HEAD, UP_X, room, at, route, dist, spot, sees, BENCH, BENCHES, WALL, BENCH_SPOT, SUITE, SUITE_GUEST, BED, DUTY_ROOMS, HIDES, rooms };
+const api = { HX, IRON_GATE, STEWARD_SPOT, STEWARD_BED, COOK_SPOT, solid, STAIR, stairHeight, FLIGHT_COST, openNear, stairLift, OUTDOORS, BOUNDS, STATIONS, stationFor, USES, usesIn, useById, CORNERS, isOpen, nearestOpen, CELL, BATH_OF, FURNITURE, ROOMS, DOORS, STAIRS, STAIR_FOOT, STAIR_HEAD, UP_X, room, at, route, dist, spot, sees, BENCH, BENCHES, WALL, BENCH_SPOT, SUITE, SUITE_GUEST, SUITE_SEAT, BED, DUTY_ROOMS, HIDES, rooms };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.House = api;
 })(typeof window !== 'undefined' ? window : globalThis);

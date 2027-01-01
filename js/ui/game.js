@@ -1,7 +1,7 @@
 // Linden Hold: the game (play.html). Top-down, at Subbi's pixel scale: you see the room you're in, at most your study's depth (10 m) by 16 m;
 // a bigger room scrolls as you pass its middle, a smaller one sits in black. Outdoors the grounds are one view that follows you, the house
 // and the barn under their roofs. Nobody on the estate has a phone: you, the Deputy, the cook and the Night Steward each have a palm-sized
-// tablet. Pings and the staff's reports arrive as pages (Subbi's pager); opening the tablet pauses the clock. Conversations run at the
+// tablet. The staff, the counsellor and the oversight board send you messages; the bracelets ping; opening the tablet pauses the clock. Conversations run at the
 // correction speed. While you're asleep, or away on a day off you skip, the clock jumps forward, and what happened is waiting on the tablet.
 (function () {
 'use strict';
@@ -21,7 +21,7 @@ let S, A, speed = 1, held = false, keys = {}, live = null, last = performance.no
 let animT = 0;   // (real seconds the house has been running: the figures' work and glances, still while it's paused)
 let note = null;   // (what you've just seen for yourself, across the top of the view a few seconds: a room looked over, someone sent back)
 const NOTED = { inspect: 1, sentBack: 1, defied: 1, lying: 1, caught: 1, overheard: 1, told: 1, term: 1, intake: 1 };
-let tabOpen = false, tab = 'pages', fileOf = null, pages = [], seenLog = 0, jumping = null, cam = { x: 0, y: 0 }, pic = null;
+let tabOpen = false, tab = 'now', fileOf = null, seenLog = 0, jumping = null, cam = { x: 0, y: 0 }, pic = null;
 const WARDEN_LOOK = { skin: '#c98d68', hair: '#3a3a3e', hairStyle: 'short', eyes: '#4a3020', top: '#3a3a3e', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
 const DEPUTY_LOOK = { skin: '#8d5a3c', hair: '#1a1416', hairStyle: 'short', eyes: '#3a2418', top: '#5a3a4a', bottoms: '#2a2a2e', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'trousers' };
 const COOK_LOOK = { skin: '#e0b090', hair: '#6a4028', hairStyle: 'ponytail', eyes: '#3a4a2a', top: '#e8e0d0', bottoms: '#4a4a52', shoes: '#2a201c', topStyle: 'long', bottomsStyle: 'skirt' };
@@ -254,28 +254,47 @@ function hud() {
   const doing = P.asleep ? 'asleep' : P.lunch ? 'at lunch' : P.busy ? (P.busy.kind === 'hearing' ? 'talking it over' : P.busy.kind === 'decide' ? 'deciding' : P.busy.kind === 'after' ? 'aftercare' : P.busy.kind === 'talk' ? 'talking' : 'busy') : '';
   $('block').textContent = v.block + (doing ? ' · you: ' + doing : '') + (held ? ' · paused' : '') + (P.busy && !held ? ' · slowed' : '');
   $('where').textContent = indoor(P.room) ? House.room(P.room).label : 'The grounds' + (House.room(P.room) ? ' · ' + House.room(P.room).label : '');
-  const n = pages.filter(p => !p.read).length; $('unread').textContent = n ? n : ''; $('pager').classList.toggle('lit', n > 0);
+  const n = unread(); $('unread').textContent = n ? n : ''; $('pager').classList.toggle('lit', n > 0);
+  $('tabBtn').classList.toggle('alert', v.phone.some(p => p.still) || v.queues.warden.some(id => { const g = v.guests.find(x => x.id === id); return g && g.wait && g.wait.band === 'red'; }));
   talk(v); talkRun(v); afterTalk(v); chatterIn(v);
 }
 
-// ── Pages: the bracelets and the staff's tablets, as they come ──
-const PAGED = { ping: 'Bracelet', cook: 'Cook', deputy: 'Deputy', night: 'Night Steward', staff: 'Staff', decide: 'Deputy', answered: 'Deputy', rise: 'Morning', arrived: 'The house', departed: 'The house', left: 'The house', leaving: 'The house', verdict: 'The licence' };
-function pageLog() {
+// ── Messages: from the staff (the Deputy, the cook, the Night Steward), the counsellor and the oversight board, to your tablet. The
+// bracelets' pings aren't messages: they're on Now, and on the Guests list, while they last. ──
+const FROM = { cook: 'Cook', deputy: 'Deputy Warden', decide: 'Deputy Warden', answered: 'Deputy Warden', night: 'Night Steward', counsel: 'Counsellor', board: 'Oversight Board', verdict: 'Oversight Board', arrived: 'Counsellor', departed: 'Counsellor', left: 'Counsellor', leaving: 'Counsellor' };
+const FROM_CLASS = { 'Deputy Warden': 'staff', Cook: 'staff', 'Night Steward': 'staff', Counsellor: 'counsel', 'Oversight Board': 'board' };
+let msgs = [], intro = null, pingSeen = 0;
+function msgLog() {
   const L = S.log;
   if (seenLog > L.length) seenLog = 0;
   for (; seenLog < L.length; seenLog++) {
     const l = L[seenLog];
     if (NOTED[l.kind] && !jumping && !l.quiet && (l.kind !== 'sentBack' || /^You /.test(l.text))) note = { text: l.text, until: animT + (l.kind === 'inspect' ? 7 : 4) };
-    if (!PAGED[l.kind]) continue;
-    if (l.kind === 'ping' && /^Night Steward/.test(l.text)) { if (jumping) jumping.lines.push(l); continue; }
-    if (l.kind === 'decide' && !/Deputy/.test(l.text)) continue;
-    if (l.kind === 'answered' && !/Deputy/.test(l.text)) continue;
+    if (l.kind === 'ping' && !jumping && !/^Night Steward/.test(l.text) && l.t > pingSeen) { pingSeen = l.t; if (Sound) Sound.play('pager'); }
+    if (!FROM[l.kind]) continue;
+    if ((l.kind === 'decide' || l.kind === 'answered') && !/Deputy/.test(l.text)) continue;
     if (jumping) { jumping.lines.push(l); continue; }
     if (l.kind === 'verdict') setTimeout(() => openTablet('house'), 50);
-    pages.push({ t: l.t, from: PAGED[l.kind], text: l.text, id: l.id, read: false });
+    msgs.push({ t: l.t, from: FROM[l.kind], text: l.text, id: l.id, read: false });
     if (Sound) Sound.play('pager');
   }
-  if (pages.length > 120) pages.splice(0, pages.length - 120);
+  if (msgs.length > 150) msgs.splice(0, msgs.length - 150);
+}
+// The opening briefing, on a new house: read through on the tablet, and then the first of them comes in.
+function briefing() {
+  const first = S.guests.find(g => g.id === S.queues.warden[0]), n = S.guests.length;
+  return [
+    ['Oversight Board', 'Welcome to Linden Hold', `Welcome, Warden. Linden Hold is licensed under the Accord Scheme. Its guests are adults, all 18 or over: some here by their own choice (electives), some referred by an officer as an alternative to a minor sanction. Each has signed an Accord that sets out what may happen to them, and each has a word, Red, that stops anything at once and is never held against them. Your licence is reviewed at the end of the season, eight weeks from tonight, on the house's standing: how well the guests keep the rules, not how much you punish them.`],
+    ['Counsellor', 'Tonight: intakes', `${n} guests arrived this afternoon and have had supper. They're on the bench outside your study. See them one at a time: set the tone, go over their Accord with them, hear why they're here, and settle their term. Listen to how they talk. It tells you who's defiant, who's wary, who's carrying something, and who's already on side. What they say goes in their file. — Ruth`],
+    ['Counsellor', 'Their induction', `End each intake by deciding their induction: a spanking for nothing they've done, so they know from the first night that the rules here are real. Light for someone already on side, Moderate for most, Firm for the openly defiant, or none if the talk was enough. Too light and they'll test you; too hard and they'll resent you. It stays within their Accord, and Red stops it. — Ruth`],
+    ['Deputy Warden', 'The week', `Weekdays are yours, 06:00 to 22:00. I run the house on Fridays and Saturdays and on Sunday until 16:00, and hand over to you then. The Night Steward has the nights and brings you the night's report at 06:00; the cook has the kitchen and will send you anyone caught where they shouldn't be. Evenings end with the Reckoning in your study: whoever's still owed something, seen before lights out at 22:00. — Sam`],
+    ['Deputy Warden', 'Getting about', `Click the floor to walk, or use WASD; click a doorway's sign to go through. Click a guest for what you can do: talk, a passing smack for their mood, correct them there and then, send them to wait on the bench, or see them later. This tablet (T) has Now (who needs you), Guests, Messages and the House; the clock stops while it's open. Space pauses. — Sam`],
+    ['Counsellor', 'Ready when you are', `Nothing they do tonight counts against them; from seven tomorrow morning it does. First in is ${first ? first.name : 'the first of them'}. Good luck. — Ruth`],
+  ].map(([from, title, text]) => ({ t: S.t, from, title, text, read: true, intro: true }));
+}
+function endBriefing() {
+  intro = null; closeTablet();
+  const id = S.queues.warden[0]; if (id) { Object.assign(S.player, House.SUITE, { path: [] }); A.serve(id); }
 }
 
 // ── Asleep, or away on a day you skip: the clock jumps forward, and it's all on the tablet when you're back ──
@@ -288,83 +307,132 @@ function endJump() {
   const J = jumping; jumping = null; $('jump').hidden = true;
   const count = k => J.lines.filter(l => l.kind === k).length;
   const head = J.why === 'night' ? `Overnight, ${Sim.hhmm(J.from)}–${Sim.hhmm(S.t)}` : `While you were off, ${Sim.hhmm(J.from)}–${Sim.hhmm(S.t)}`;
-  const facts = [['the Night Steward found or heard', J.lines.filter(l => l.kind === 'night' && /found|heard/.test(l.text)).length], ['bracelet pings', count('ping')],
-    ['the cook caught', count('cook')], ['the Deputy caught', J.lines.filter(l => l.kind === 'deputy').length], ['the Deputy saw', J.lines.filter(l => l.kind === 'answered').length]].filter(([, n]) => n);
+  const facts = [['I found or heard', J.lines.filter(l => l.kind === 'night' && /found|heard/.test(l.text)).length],
+    ['the cook caught', count('cook')], ['caught', J.lines.filter(l => l.kind === 'deputy').length], ['seen in the study', J.lines.filter(l => l.kind === 'answered').length]].filter(([, n]) => n);
   const text = head + (facts.length ? ': ' + facts.map(([k, n]) => `${k} ${n}`).join('; ') + '.' : ': a quiet one.');
-  pages.push({ t: S.t, from: 'Summary', text, lines: J.lines.slice(-30).map(l => `${Sim.hhmm(l.t)} ${l.text}`), read: false, summary: true });
-  if (Sound) Sound.play('pager');
-  openTablet('pages');
+  msgs.push({ t: S.t, from: J.why === 'night' ? 'Night Steward' : 'Deputy Warden', text, lines: J.lines.slice(-30).map(l => `${Sim.hhmm(l.t)} ${l.text}`), read: false, summary: true });
+  if (Sound) Sound.play('pager');   // (the Night Steward or the Deputy tells you in person; it's on the tablet too)
 }
 
-// ── The tablet ──
-const TABS = [['pages', 'Pages'], ['bracelets', 'Bracelets'], ['bench', 'Bench'], ['today', 'Today'], ['rota', 'Rota'], ['guests', 'Guests'], ['house', 'Standing'], ['saves', 'Saves']];
-function openTablet(which) { if (live) return; tabOpen = true; if (which) tab = which; $('tablet').hidden = false; renderTablet(); }
-function closeTablet() { tabOpen = false; $('tablet').hidden = true; fileOf = null; for (const p of pages) if (p.seen) p.read = true; }
+// ── The tablet: Now (who needs you, and the rest of today), Guests (everyone, and their files), Messages, the House (standing, the
+// review, the week). Saves from its foot. ──
+const TABS = [['now', 'Now'], ['guests', 'Guests'], ['messages', 'Messages'], ['house', 'House']];
+function openTablet(which) { if (live || (!intro && document.getElementById('talk'))) return; tabOpen = true; if (which) tab = which; $('tablet').hidden = false; renderTablet(); }
+function closeTablet() { if (intro) return; tabOpen = false; $('tablet').hidden = true; fileOf = null; for (const p of msgs) if (p.seen) p.read = true; }
+const unread = () => msgs.filter(p => !p.read).length;
+const roomName = id => House.room(id) ? House.room(id).label : id;
+const standingAvg = () => S.standing.length ? Math.round(S.standing.slice(-7).reduce((a, x) => a + x, 0) / Math.min(7, S.standing.length)) : null;
+function statusOf(v, g) {
+  const G = S.guests.find(x => x.id === g.id);
+  if (g.state === 'waiting') return g.wait && g.wait.kind ? 'on the bench: ' + ({ intake: 'their intake', review: 'their review', leaving: 'to say goodbye' })[g.wait.kind] : 'on the bench';
+  if (g.state === 'reporting') return 'on their way to the bench';
+  if (g.state === 'correcting' || g.state === 'after' || (G && G.talking)) return 'with you';
+  const sx = v.sanctions.find(x => x.id === g.id); if (sx) return sx.label.toLowerCase() + (sx.state === 'dodging' ? ' <em class="red">(not there)</em>' : sx.state === 'on' ? ' (now)' : ' at ' + sx.at);
+  const ap = v.appts.find(a => a.id === g.id); if (ap) return 'seeing you at ' + ap.at;
+  if (v.ledger.includes(g.id)) return 'seeing you tonight';
+  if (g.owed.length) return `<em class="red">owes ${g.owed.length === 1 ? esc(C.BREACHES[g.owed[0].key].label.toLowerCase()) : g.owed.length + ' things'}</em>`;
+  return g.markers.includes('defiant') ? '<em class="amber">defiant</em>' : '';
+}
 function renderTablet() {
   if (!tabOpen) return;
-  const v = Sim.view(S);
-  $('tclock').textContent = v.clock;
-  $('tabs').innerHTML = TABS.map(([k, l]) => `<button class="btn${k === tab ? ' on' : ''}" data-tab="${k}">${l}${k === 'pages' && pages.some(p => !p.read) ? ' •' : ''}</button>`).join('');
+  const v = Sim.view(S), P = S.player, sc = $('screen'), name = id => esc((S.guests.find(g => g.id === id) || {}).name || id), who = id => `<button class="link" data-file="${id}">${name(id)}</button>`;
+  $('tabs').hidden = !!intro; $('tfoot').hidden = !!intro;
+  $('tabs').innerHTML = TABS.map(([k, l]) => `<button class="btn${k === tab ? ' on' : ''}" data-tab="${k}">${l}${k === 'messages' && unread() ? ` <span class="badge">${unread()}</span>` : ''}</button>`).join('');
   for (const b of $('tabs').children) b.onclick = () => { tab = b.dataset.tab; fileOf = null; renderTablet(); };
-  const sc = $('screen'), name = id => esc((S.guests.find(g => g.id === id) || {}).name || id);
   let h = '';
-  if (tab === 'pages') {
-    if (!pages.length) h = '<p class="dim">No pages.</p>';
-    for (const p of pages.slice().reverse()) {
-      p.seen = true;
-      h += `<div class="pg${p.read ? '' : ' new'}${p.summary ? ' sum' : ''}"><div><b>${esc(p.from)}</b> <span class="dim">${Sim.hhmm(p.t)}</span>${p.id ? ` <button class="btn mini" data-file="${p.id}">File</button>` : ''}</div><div>${esc(p.text)}</div>${p.lines ? `<details><summary>The log</summary>${p.lines.map(l => `<div class="dim">${esc(l)}</div>`).join('')}</details>` : ''}</div>`;
-    }
-  } else if (tab === 'bracelets') {
-    h = '<p class="dim">Where each guest\'s bracelet puts them. A ping means somewhere the timetable doesn\'t.</p>' + v.track.map(t => `<div class="rowi"><b>${esc(t.name)}</b><span>${esc(t.where)}${t.ok ? '' : ' <em class="red">pinged</em>'}</span>${t.log ? `<button class="btn mini" data-check="${t.id}">${t.log} in the log</button>` : ''}</div>`).join('');
-  } else if (tab === 'bench') {
-    const inSuite = S.player.room === 'study' || S.player.room === 'stairs';
-    h = `<h3>Waiting for you <span class="dim">(${v.bench} of ${House.BENCH.length})</span></h3>`;
-    const q = v.queues.warden.map(id => v.guests.find(g => g.id === id)).filter(Boolean);
-    h += q.length ? q.map(g => `<div class="rowi"><b>${esc(g.name)}</b>${g.wait && g.wait.kind ? `<span class="dim">${{ intake: 'their intake', review: 'their review', leaving: 'to say goodbye' }[g.wait.kind]}</span>` : g.wait ? `<span class="bar"><i style="width:${Math.min(100, 100 * g.wait.mins / g.wait.of)}%;background:${WAITC[g.wait.band]}"></i></span><span>${Math.round(g.wait.mins)} min</span>` : `<span>${esc(g.state)}</span>`}${g.wait ? `<button class="btn mini" data-serve="${g.id}" ${inSuite && !S.player.busy ? '' : 'disabled title="From your study"'}>See now</button>` : ''}</div>`).join('') : '<p class="dim">Nobody.</p>';
-    const coming = v.guests.filter(g => g.report); if (coming.length) h += `<p>On their way: ${coming.map(g => `${esc(g.name)} (${g.report.left > 0 ? Math.ceil(g.report.left) + ' min' : 'late'})`).join(', ')}</p>`;
-    h += `<h3>See me tonight <span class="dim">(${v.tonight} of ${House.BENCH.length})</span></h3><p>${v.ledger.length ? v.ledger.map(name).join(', ') : '<span class="dim">Nobody.</span>'}</p>`;
-  } else if (tab === 'today') {
-    const T = Sim.turnsOf(S);
-    h = `<h3>${esc(v.weekday)}: ${esc(v.block)}</h3><p>In charge: <b>${v.inCharge === 'warden' ? 'you' : v.inCharge === 'deputy' ? 'the Deputy Warden' : 'the staff'}</b>. ${v.cook.who === 'relief' ? 'Relief cook' : 'Cook'}: ${esc(v.cook.on ? v.cook.doing : v.cook.away ? 'gone home' : 'off duty')}. Night Steward ${esc(v.steward.who)}: ${esc(v.steward.on ? v.steward.doing : 'off duty')}.</p>`;
-    h += `<h3>Appointments</h3>` + (v.appts.length ? v.appts.map(a => `<div>${a.at} · ${esc(a.name)}</div>`).join('') : '<p class="dim">None.</p>');
-    h += `<p class="dim">Slots today: ${v.slots.join(', ')} · the bench at ${Sim.hhmm(T.bench)}, the Reckoning at ${Sim.hhmm(T.reckoning)}.</p>`;
-    h += `<h3>Punishments set</h3>` + (v.sanctions.length ? v.sanctions.map(x => `<div>${x.at} · ${esc(x.name)}: ${esc(x.label)}${x.state === 'on' ? ' (now)' : x.state === 'dodging' ? ' <em class="red">not there</em>' : ''}</div>`).join('') : '<p class="dim">None.</p>');
-    if (v.rota.length) h += `<p>Breakfast rota: ${v.rota.map(esc).join(', ')}</p>`;
-    const plan = C.dayPlan(Sim.dowOf(S)); h += `<h3>The day</h3><div class="cols">${plan.map(b => `<div>${Sim.hhmm(b.from % 86400)} ${esc(b.label)}</div>`).join('')}</div>`;
-  } else if (tab === 'rota') {
-    const by = {}; for (const g of v.guests) (by[g.team || '—'] = by[g.team || '—'] || []).push(g);
-    h = '<p class="dim">The week\'s duty teams, about four and a half hours a day.</p>' + Object.entries(by).map(([t, gs]) => `<div class="rowi"><b>${esc(t)}</b><span>${gs.map(g => esc(g.name) + (g.duty && House.room(g.duty) ? ` (${esc(House.room(g.duty).label)})` : '')).join(', ')}</span></div>`).join('');
-  } else if (tab === 'guests') {
+  if (intro) {
+    const list = msgs.filter(m => m.intro).slice(0, intro.i + 1), last = intro.i >= msgs.filter(m => m.intro).length - 1, first = S.guests.find(g => g.id === S.queues.warden[0]);
+    h = `<div class="thread">${list.map((m, i) => msgCard(m, i === list.length - 1)).join('')}</div><div class="row introBar"><button class="link" data-intro-skip>Skip the briefing</button><button class="btn go" data-intro-next>${last ? `Send ${first ? esc(first.name) : 'them'} in` : 'Next ›'}</button></div>`;
+  } else if (tab === 'now') h = nowTab(v, who);
+  else if (tab === 'guests') {
     if (fileOf) h = guestFile(fileOf);
-    else h = v.guests.map(g => `<div class="rowi"><button class="btn mini" data-file="${g.id}">${esc(g.name)}</button><span>${esc(House.room(g.room) ? House.room(g.room).label : g.room)}${g.owed.length ? ` · <em class="red">owes ${g.owed.length}</em>` : ''}</span></div>`).join('');
-    if (v.sunday) h += `<h3>Changeover</h3><p>Leaving today (to see you from 16:00, gone by 17:00): ${v.sunday.leaving.length ? v.sunday.leaving.map(esc).join(', ') : 'nobody'}. Intakes still to do: ${v.sunday.intakes.length ? v.sunday.intakes.map(esc).join(', ') : 'none'}.</p>`;
-    const ending = S.guests.filter(g => g.present && g.term && g.term.ends - S.day <= 14 && g.term.ends > S.day).map(g => `${esc(g.name)} (${g.term.ends - S.day <= 7 ? 'this Sunday' : 'in a fortnight'})`);
-    if (ending.length) h += `<p>Terms ending soon: ${ending.join(', ')}. Reviews are two weeks before, at the Sunday Reckoning.</p>`;
-  } else if (tab === 'house') {
-    const d = v.today, avg = S.standing.length ? Math.round(S.standing.slice(-7).reduce((a, x) => a + x, 0) / Math.min(7, S.standing.length)) : null;
-    const V = S.verdict, wk = Math.max(0, 56 - S.day);
-    h = (V ? `<div class="panel verdict"><h3>The season's review: ${V.score}</h3><p>The licence is <b>${V.level === 'renewed' ? 'renewed' : V.level === 'conditions' ? 'renewed, with conditions' : 'revoked'}</b>. ${V.completed} finished their terms (${V.well} settled); ${V.left} walked out.</p><p class="dim">The house runs on.</p></div>` : `<p class="dim">The licence is reviewed at the end of the season: day 56, ${wk ? wk + ' days from now' : 'today'}. ${Sim.SEASON.renew} or more renews it; ${Sim.SEASON.conditions} renews it with conditions; under that, it's revoked.</p>`) +
-      `<p>Finished their terms: <b>${S.completed.length}</b> (${S.completed.filter(c => c.well).length} settled) · walked out: <b>${S.left.length}</b></p>` +
-      `<h3>The house's standing: ${avg == null ? '—' : avg}</h3><p class="dim">The last seven days. It rises as the guests' habits settle and the breaches thin out (a newcomer counts for less until they've had a fortnight).</p>` +
-      [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Owned up', d.confessions], ['Passing smacks', d.smacks], ['Fair / too light / too hard', `${d.fair} / ${d.under} / ${d.over}`], ['Punishments set / done / dodged', `${d.sanctions} / ${d.sanctionsDone} / ${d.dodged}`], ['Aftercare given', d.aftercare], ['Undisciplined', d.undisciplined]].map(([k, x]) => `<div class="rowi"><span>${k}</span><b>${x}</b></div>`).join('');
-  } else if (tab === 'saves') {
-    h = `<p class="dim">The house saves itself every minute, and when you leave the page. Three slots of your own besides, kept in this browser.</p>` +
+    else {
+      const rank = g => (v.phone.some(p => p.id === g.id && p.still) ? 0 : g.state === 'waiting' || g.state === 'reporting' ? 1 : g.owed.length ? 2 : 3);
+      const gs = v.guests.slice().sort((a, z) => rank(a) - rank(z) || (a.name < z.name ? -1 : 1));
+      h = `<table class="gl"><thead><tr><th>Guest</th><th>Where</th><th>Team</th><th>Status</th><th>Term</th></tr></thead><tbody>${gs.map(g => {
+        const G = S.guests.find(x => x.id === g.id), ping = v.phone.some(p => p.id === g.id && p.still), tr = v.track.find(t => t.id === g.id);
+        const left = G.term ? Math.max(0, Math.ceil((G.term.ends - S.day) / 7)) : null;
+        return `<tr><td><button class="link" data-file="${g.id}">${esc(g.name)}</button> <span class="dim small">${G.stream === 'referred' ? 'R' : 'E'}</span></td><td>${ping ? `<em class="red">${esc(tr ? tr.where : roomName(g.room))} ⚑</em>` : esc(roomName(g.room))}${tr && tr.log ? ` <button class="btn mini" data-check="${g.id}">log ${tr.log}</button>` : ''}</td><td>${esc(g.team || '—')}</td><td>${statusOf(v, g)}</td><td class="dim">${left == null ? '' : left ? left + ' wk' : 'last week'}</td></tr>`;
+      }).join('')}</tbody></table><p class="dim small">⚑ a bracelet ping: somewhere the timetable doesn't allow. E elective, R referred. Click a name for their file.</p>`;
+    }
+  } else if (tab === 'messages') {
+    const list = msgs.slice().reverse();
+    h = list.length ? list.map(m => { const c = msgCard(m, !m.read); m.seen = true; return c; }).join('') : '<p class="dim">No messages.</p>';
+  } else if (tab === 'house') h = houseTab(v);
+  else if (tab === 'saves') {
+    h = `<h3>Saves</h3><p class="dim">The house saves itself every minute, and when you leave the page. Three slots of your own besides, kept in this browser.</p>` +
       SLOTS.map(k => { const m = saveInfo(k);
         return `<div class="slot"><div><b>${k === 'auto' ? 'Autosave' : 'Slot ' + k}</b> ${m ? `${esc(m.clock)} <span class="dim">· saved ${ago(m.at)}</span>` : '<span class="dim">Empty</span>'}</div><div>` +
           (k !== 'auto' ? `<button class="btn mini" data-save="${k}" ${canSave() ? '' : 'disabled'}>${m ? 'Save over' : 'Save here'}</button>` : '') +
           (m ? `<button class="btn mini" data-load="${k}">${loadArm === k ? 'Sure? Load' : 'Load'}</button>` : '') + (m && k !== 'auto' ? `<button class="btn mini" data-del="${k}">Delete</button>` : '') + '</div></div>'; }).join('');
   }
   sc.innerHTML = h;
-  for (const b of sc.querySelectorAll('[data-file]')) b.onclick = () => { tab = 'guests'; fileOf = b.dataset.file; renderTablet(); };
-  for (const b of sc.querySelectorAll('[data-save]')) b.onclick = () => { saveTo(b.dataset.save); renderTablet(); };
-  for (const b of sc.querySelectorAll('[data-del]')) b.onclick = () => { try { localStorage.removeItem(SAVE + b.dataset.del); } catch (e) { /* (storage unavailable) */ } renderTablet(); };
-  for (const b of sc.querySelectorAll('[data-load]')) b.onclick = () => { if (loadArm !== b.dataset.load) { loadArm = b.dataset.load; renderTablet(); return; } loadArm = null; loadFrom(b.dataset.load); closeTablet(); };
-  for (const b of sc.querySelectorAll('[data-check]')) b.onclick = () => { A.check(b.dataset.check); renderTablet(); };
-  for (const b of sc.querySelectorAll('[data-serve]')) b.onclick = () => { closeTablet(); correct(b.dataset.serve, 'serve'); };
-  for (const b of sc.querySelectorAll('[data-appt]')) b.onclick = () => { A.appoint(fileOf, +b.dataset.appt); renderTablet(); };
-  for (const b of sc.querySelectorAll('[data-tonight]')) b.onclick = () => { A.writeUp(fileOf); renderTablet(); };
-  for (const b of sc.querySelectorAll('[data-sanction]')) b.onclick = () => { A.sanction(fileOf, b.dataset.sanction); renderTablet(); };
-  for (const b of sc.querySelectorAll('[data-back]')) b.onclick = () => { fileOf = null; renderTablet(); };
+  if (intro) sc.scrollTop = sc.scrollHeight;
+  $('tabSaves').classList.toggle('on', tab === 'saves');
+  const on = (sel, f) => { for (const b of sc.querySelectorAll(sel)) b.onclick = e => { e.stopPropagation(); f(b); }; };
+  on('[data-file]', b => { tab = 'guests'; fileOf = b.dataset.file; renderTablet(); });
+  on('[data-save]', b => { saveTo(b.dataset.save); renderTablet(); });
+  on('[data-del]', b => { try { localStorage.removeItem(SAVE + b.dataset.del); } catch (e) { /* (storage unavailable) */ } renderTablet(); });
+  on('[data-load]', b => { if (loadArm !== b.dataset.load) { loadArm = b.dataset.load; renderTablet(); return; } loadArm = null; loadFrom(b.dataset.load); closeTablet(); });
+  on('[data-check]', b => { A.check(b.dataset.check); renderTablet(); });
+  on('[data-serve]', b => { closeTablet(); correct(b.dataset.serve, 'serve'); });
+  on('[data-go]', b => { const g = S.guests.find(x => x.id === b.dataset.go); if (g) { closeTablet(); A.goTo({ x: g.x, y: g.y, room: g.room }); } });
+  on('[data-appt]', b => { A.appoint(fileOf, +b.dataset.appt); renderTablet(); });
+  on('[data-tonight]', () => { A.writeUp(fileOf); renderTablet(); });
+  on('[data-sanction]', b => { A.sanction(fileOf, b.dataset.sanction); renderTablet(); });
+  on('[data-back]', () => { fileOf = null; renderTablet(); });
+  on('[data-tab]', b => { tab = b.dataset.tab; fileOf = null; renderTablet(); });
+  on('[data-intro-next]', () => { const n = msgs.filter(m => m.intro).length; if (intro.i >= n - 1) endBriefing(); else { intro.i++; renderTablet(); } });
+  on('[data-intro-skip]', () => endBriefing());
+}
+function msgCard(m, fresh) {
+  const cls = FROM_CLASS[m.from] || 'staff';
+  return `<div class="msg ${cls}${fresh ? ' new' : ''}"><div class="mh"><b>${esc(m.from)}</b><span class="dim">${Sim.hhmm(m.t)}</span>${m.id ? `<button class="link" data-file="${m.id}">${esc((S.guests.find(g => g.id === m.id) || {}).name || '')}</button>` : ''}</div>${m.title ? `<div class="mt">${esc(m.title)}</div>` : ''}<div>${esc(m.text)}</div>${m.lines ? `<details><summary>The log</summary>${m.lines.map(l => `<div class="dim small">${esc(l)}</div>`).join('')}</details>` : ''}</div>`;
+}
+// Now: the state of things in a line, then what needs you (left) and the rest of today (right).
+function nowTab(v, who) {
+  const T = Sim.turnsOf(S), tod = S.t % 86400, inSuite = S.player.room === 'study' || S.player.room === 'stairs', avg = standingAvg();
+  const prev = S.standing.length >= 14 ? Math.round(S.standing.slice(-14, -7).reduce((a, x) => a + x, 0) / 7) : null, trend = avg == null || prev == null ? '' : avg > prev + 1 ? ' ↑' : avg < prev - 1 ? ' ↓' : ' →';
+  const plan = C.dayPlan(Sim.dowOf(S)), ht = tod < 7 * 3600 ? tod + 86400 : tod, i = plan.findIndex(b => ht >= b.from && ht < b.to), cur = plan[i], nxt = plan[i + 1];
+  const next = v.appts[0], days = Math.max(0, 56 - S.day);
+  let h = `<div class="strip"><span>Bench <b>${v.bench}/${House.BENCH.length}</b></span><span>Tonight <b>${v.tonight}/${House.BENCH.length}</b></span><span>Next <b>${next ? esc(next.at + ' ' + next.name) : '—'}</b></span><span>Standing <b>${avg == null ? '—' : avg}${trend}</b></span><span>${S.verdict ? 'Reviewed' : `Review in <b>${days}</b> days`}</span></div>`;
+  h += `<p class="dim">${cur ? `${esc(cur.label)} until ${Sim.hhmm(cur.to % 86400)}` : esc(v.block)}${nxt ? `, then ${esc(nxt.label.toLowerCase())}` : ''}. ${v.inCharge === 'warden' ? '' : `In charge: ${v.inCharge === 'deputy' ? 'the Deputy Warden' : 'the staff'}.`}</p>`;
+  // Needs you
+  const need = [];
+  for (const p of v.phone.filter(p => p.still)) { const g = v.guests.find(x => x.id === p.id); if (g && !need.some(n => n.id === g.id)) need.push({ id: g.id, html: `${who(g.id)} <em class="red">${esc((v.track.find(t => t.id === g.id) || {}).where || roomName(g.room))}</em>, not where they should be <span class="dim">(${Math.round(p.mins)} min)</span> <button class="btn mini" data-go="${g.id}">Go there</button>` }); }
+  for (const id of v.queues.warden) { const g = v.guests.find(x => x.id === id); if (!g) continue;
+    need.push({ id, html: `${who(id)} on the bench${g.wait && g.wait.kind ? `: ${({ intake: 'their intake', review: 'their review', leaving: 'to say goodbye' })[g.wait.kind]}` : g.wait ? ` <span class="bar"><i style="width:${Math.min(100, 100 * g.wait.mins / g.wait.of)}%;background:${WAITC[g.wait.band]}"></i></span> ${Math.round(g.wait.mins)} min` : ''} ${g.wait ? `<button class="btn mini" data-serve="${id}" ${inSuite && !S.player.busy ? '' : 'disabled title="From your study"'}>See now</button>` : ''}` }); }
+  for (const g of v.guests.filter(g => g.report)) need.push({ id: g.id, html: `${who(g.id)} on their way to the bench <span class="dim">(${g.report.left > 0 ? Math.ceil(g.report.left) + ' min' : 'late'})</span>` });
+  for (const x of v.sanctions.filter(x => x.state === 'dodging')) need.push({ id: x.id, html: `${who(x.id)} <em class="red">isn't at</em> ${esc(x.label.toLowerCase())}` });
+  for (const g of v.guests) { const G = S.guests.find(x => x.id === g.id); if (g.owed.length && !['waiting', 'reporting', 'correcting', 'after'].includes(G.state) && !G.talking && !v.sanctions.some(x => x.id === g.id) && !v.ledger.includes(g.id) && !v.appts.some(a => a.id === g.id) && !need.some(n => n.id === g.id))
+    need.push({ id: g.id, html: `${who(g.id)} owes for <em class="red">${g.owed.map(o => esc(C.BREACHES[o.key].label.toLowerCase())).join(', ')}</em>. Nothing set yet.` }); }
+  for (const t of v.track.filter(t => t.log)) if (!need.some(n => n.id === t.id)) need.push({ id: t.id, html: `${who(t.id)}: ${t.log} unread in the bracelet log <button class="btn mini" data-check="${t.id}">Check</button>` });
+  // The rest of today
+  const later = [];
+  for (const a of v.appts) later.push(`${a.at} · ${who(a.id)}, to see you`);
+  for (const x of v.sanctions.filter(x => x.state !== 'dodging')) later.push(`${x.at} · ${who(x.id)}: ${esc(x.label.toLowerCase())}${x.state === 'on' ? ' (now)' : ''}`);
+  if (v.ledger.length) later.push(`Tonight: ${v.ledger.map(who).join(', ')}`);
+  later.push(`<span class="dim">The bench from ${Sim.hhmm(T.bench)}, the Reckoning at ${Sim.hhmm(T.reckoning)}, lights out ${Sim.hhmm(T.lightsOut % 86400)}.</span>`);
+  if (v.sunday && (v.sunday.leaving.length || v.sunday.intakes.length)) later.push(`Changeover: ${v.sunday.leaving.length ? 'leaving, ' + v.sunday.leaving.map(esc).join(', ') + ' (to see you from 16:00)' : ''}${v.sunday.leaving.length && v.sunday.intakes.length ? '; ' : ''}${v.sunday.intakes.length ? 'intakes, ' + v.sunday.intakes.map(esc).join(', ') : ''}.`);
+  const ending = S.guests.filter(g => g.present && g.term && g.term.ends - S.day <= 14 && g.term.ends > S.day);
+  if (ending.length) later.push(`Terms ending: ${ending.map(g => `${who(g.id)} (${g.term.ends - S.day <= 7 ? 'this Sunday' : 'in a fortnight: review this Sunday'})`).join(', ')}`);
+  if (v.rota.length) later.push(`<span class="dim">Breakfast rota: ${v.rota.map(esc).join(', ')}</span>`);
+  h += `<div class="cols2"><div><h3>Needs you</h3>${need.length ? need.map(n => `<div class="ti">${n.html}</div>`).join('') : '<p class="dim">Nothing. Walk the house.</p>'}</div><div><h3>Later today</h3>${later.map(x => `<div class="ti">${x}</div>`).join('')}</div></div>`;
+  return h;
+}
+// The House: standing and the review, terms, today's figures, the week's teams and the day.
+function houseTab(v) {
+  const d = v.today, avg = standingAvg(), V = S.verdict, days = Math.max(0, 56 - S.day), last = S.standing.slice(-14);
+  let h = `<div class="cols2"><div><h3>Standing: ${avg == null ? '—' : avg}</h3><div class="spark">${last.map(x => `<i style="height:${Math.max(2, x)}%" title="${x}"></i>`).join('') || '<span class="dim small">From tomorrow.</span>'}</div>` +
+    `<p class="dim small">The last fortnight, a bar a day. It rises as their habits settle and the breaches thin out; a newcomer counts for less until they've had a fortnight.</p>` +
+    (V ? `<div class="panel verdict"><b>The season's review: ${V.score}</b><br>The licence is <b>${V.level === 'renewed' ? 'renewed' : V.level === 'conditions' ? 'renewed, with conditions' : 'revoked'}</b>. ${V.completed} finished their terms (${V.well} settled); ${V.left} walked out. The house runs on.</div>`
+      : `<p>The licence review: <b>day 56</b>, in ${days} days. ${Sim.SEASON.renew}+ renews it; ${Sim.SEASON.conditions}+ with conditions; below that, it's revoked.</p>`) +
+    `<p>Terms finished: <b>${S.completed.length}</b> (${S.completed.filter(c => c.well).length} settled) · walked out: <b>${S.left.length}</b></p></div>`;
+  h += `<div><h3>Today</h3>` + [['Breaches', d.breaches.minor + d.breaches.moderate + d.breaches.serious], ['Caught', d.caught], ['Owned up', d.confessions], ['Fair / light / hard', `${d.fair} / ${d.under} / ${d.over}`], ['Passing smacks', d.smacks], ['Punishments set / done / dodged', `${d.sanctions} / ${d.sanctionsDone} / ${d.dodged}`], ['Aftercare', d.aftercare], ['Talks', d.talks], ['Undisciplined', d.undisciplined]].map(([k, x]) => `<div class="rowi"><span>${k}</span><b>${x}</b></div>`).join('') + `</div></div>`;
+  const by = {}; for (const g of v.guests) (by[g.team || '—'] = by[g.team || '—'] || []).push(g);
+  h += `<div class="cols2"><div><h3>This week's teams</h3>${Object.entries(by).map(([t, gs]) => `<div class="rowi"><b>${esc(t)}</b><span>${gs.map(g => esc(g.name)).join(', ')}</span></div>`).join('')}</div>`;
+  const plan = C.dayPlan(Sim.dowOf(S)); h += `<div><h3>${esc(v.weekday)}</h3><div class="cols">${plan.map(b => `<div class="small">${Sim.hhmm(b.from % 86400)} ${esc(b.label)}</div>`).join('')}</div></div></div>`;
+  return h;
 }
 // A guest's file: their Accord, what they owe, the bracelet, and what you can set from here (appointments, tonight, a punishment).
 function guestFile(id) {
@@ -451,7 +519,9 @@ function talkRun(v) {
   const key = t.id + ':' + t.topic;
   if (!convo || convo.key !== key) {
     if (convo) convo.D.close();
-    const g = t.staff ? null : S.guests.find(x => x.id === t.id), who = g ? lookOf(g) : Object.assign({ name: t.name, expr: 'neutral' }, STAFF_LOOK[t.staff]());
+    const g = t.staff ? null : S.guests.find(x => x.id === t.id);
+    if (g && g.path.length) { if (convo) { convo.D.close(); convo = null; } return; }   // (they come in and sit down first)
+    const who = g ? lookOf(g) : Object.assign({ name: t.name, expr: 'neutral' }, STAFF_LOOK[t.staff]());
     convo = { key, n: 0, D: Dialogue.create(who), echo: null };
   }
   if (convo.n === t.n || convo.running) return;
@@ -478,7 +548,7 @@ function correct(id, how, place) {
   const g = S.guests.find(x => x.id === id); if (!g) return;
   if (how === 'here') A.here(id, { live: !!Spank, place }); else A.serve(id, { live: !!Spank });
 }
-const walking = () => { const B = S.player.busy, g = B && !B.kind && B.until == null && S.guests.find(x => x.id === B.id); return !!g && (S.player.path.length > 0 || g.path.length > 0); };
+const walking = () => { const B = S.player.busy, g = B && ((!B.kind && B.until == null) || B.kind === 'talk' || B.kind === 'hearing') && S.guests.find(x => x.id === B.id); return !!g && (S.player.path.length > 0 || g.path.length > 0); };
 function arrived() {
   const B = S.player.busy; if (live || jumping || !Spank || !B || B.kind || B.until != null) return;
   const g = S.guests.find(x => x.id === B.id); if (!g || S.player.path.length || g.path.length) return;
@@ -599,7 +669,7 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (WALK) { keys[k] = true; return; }
   if (k === 't' || k === 'escape' && tabOpen) { tabOpen ? closeTablet() : openTablet(); e.preventDefault(); return; }
-  if (k === 'p') { openTablet('pages'); return; }
+  if (k === 'm') { openTablet('messages'); return; }
   if (tabOpen) return;
   if (k === ' ') { held = !held; e.preventDefault(); return; }
   keys[k] = true;
@@ -636,12 +706,12 @@ function tick(now) {
     if (jumping) {
       // (nine game minutes a frame: a night in about a second)
       for (let i = 0; i < 54 && away(); i++) Sim.step(S, 10, ctl);
-      pageLog(); $('jumpClock').textContent = Sim.view(S).clock;
+      msgLog(); $('jumpClock').textContent = Sim.view(S).clock;
       if (!away()) endJump();
     } else if (!tabOpen && !held) {
       let game = real * (S.player.busy && !walking() ? C.CLOCK.scene : Sim.R) * speed;
       while (game > 0) { const dt = Math.min(10, game); steer(dt); Sim.step(S, dt, ctl); game -= dt; }
-      animT += real; pageLog(); arrived();
+      animT += real; msgLog(); arrived();
       if ((sinceSave += real) > 60) autosave();
     }
     draw();
@@ -678,11 +748,12 @@ function walkAlong(real) {
     else { P.x += (n.x - P.x) / d * left; P.y += (n.y - P.y) / d * left; const r = House.at(P.x, P.y); if (r && (r === n.room || r === P.room)) P.room = r; left = 0; }
   }
 }
-$('pager').querySelector('img').src = Icons.url('pager', 2);
-$('pager').onclick = () => openTablet('pages');
+$('pager').querySelector('img').src = Icons.url('talk', 2);
+$('pager').onclick = () => openTablet('messages');
+$('tabSaves').onclick = () => { if (intro) return; tab = 'saves'; fileOf = null; renderTablet(); };
 $('tabBtn').onclick = () => tabOpen ? closeTablet() : openTablet();
 $('tabClose').onclick = closeTablet;
-// ── Saving: the whole house is plain JSON (Sim's state), so a save is that, with your pages. An autosave each minute of play and when you
+// ── Saving: the whole house is plain JSON (Sim's state), so a save is that, with your messages. An autosave each minute of play and when you
 // leave the page (never mid-scene: the one before it stands), and three slots of your own; all in this browser's storage. ──
 const SAVE = 'lindenhold.save.', SLOTS = ['auto', '1', '2', '3'];
 let sinceSave = 0, loadArm = null;
@@ -693,7 +764,7 @@ function saveTo(k, quiet) {
   if (!canSave()) return false;
   const meta = { v: 1, at: Date.now(), clock: Sim.view(S).clock };
   try {
-    localStorage.setItem(SAVE + k, JSON.stringify({ v: 1, S, pages, seenLog }));
+    localStorage.setItem(SAVE + k, JSON.stringify({ v: 2, S, msgs, seenLog }));
     localStorage.setItem(SAVE + k + '.meta', JSON.stringify(meta));
   } catch (e) { note = { text: 'Couldn\'t save: this browser\'s storage is full or switched off.', until: animT + 5 }; return false; }
   if (!quiet) note = { text: k === 'auto' ? 'Saved.' : `Saved to slot ${k}.`, until: animT + 2.5 };
@@ -704,7 +775,7 @@ function loadFrom(k) {
   let d; try { d = JSON.parse(localStorage.getItem(SAVE + k)); } catch (e) { d = null; }
   if (!d || !d.S) return false;
   S = Sim.revive(d.S); S.human = true; A = Sim.api(S); heardT = S.t;
-  if (convo) { convo.D.close(); convo = null; } if (afterRun) { afterRun.D.close(); afterRun = null; } pages = d.pages || []; seenLog = Math.min(d.seenLog || 0, S.log.length);
+  if (convo) { convo.D.close(); convo = null; } if (afterRun) { afterRun.D.close(); afterRun = null; } intro = null; msgs = d.msgs || (d.pages || []).filter(p => p.from !== 'Bracelet'); pingSeen = S.t; seenLog = Math.min(d.seenLog || 0, S.log.length);
   live = null; jumping = null; talkKey = ''; note = { text: `Loaded: ${Sim.view(S).clock}.`, until: animT + 3 }; sinceSave = 0;
   // (saved mid-walk to a correction: it opens when you're both there, as ever)
   return true;
@@ -713,15 +784,14 @@ addEventListener('pagehide', () => { if (S && !WALK) autosave(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && S && !WALK) autosave(); });
 function start(o) {
   S = Sim.create({ seed: o.seed, offMode: o.off, dayZero: true }); S.human = true; A = Sim.api(S);
-  Object.assign(S.player, House.SUITE); seenLog = S.log.length; pages = [];
-  pages.push({ t: S.t, from: 'Linden Hold', text: 'Welcome, Warden. Your tablet takes the bracelets\' pings and the staff\'s reports. Click the floor to walk (or WASD), click a guest for what you can do (Talk, among the rest), a doorway\'s sign to go through. T opens the tablet (the clock stops while it\'s open); Space pauses.', read: false });
-  pages.push({ t: S.t, from: 'Linden Hold', text: 'Sunday evening. The first six are arriving for cold supper. At the Reckoning (18:30) see each of them in your study for their intake: go over their Accord, hear them out, settle their term, and decide their induction. Listen to how they talk: it tells you what they\'ll need. Nothing counts against them until 07:00 tomorrow.', read: false });
+  Object.assign(S.player, House.SUITE, { path: [] }); seenLog = S.log.length; pingSeen = S.t;
+  msgs = briefing(); intro = { i: 0 };
 }
 const q = new URLSearchParams(location.search);
 function enter() {
   $('gate').remove(); $('game').hidden = false; if (Sound && Sound.unlock) Sound.unlock();
   start({ seed: +q.get('seed') || ((Math.random() * 1e6) | 0), off: q.get('off') || ($('offSel') && $('offSel').value) || 'skip' });
-  fit(); openTablet('pages');
+  fit(); openTablet('messages');
 }
 $('enter').onclick = enter;
 // (a house saved before: carry on with it, from the gate)
@@ -736,6 +806,6 @@ function resume(k) { $('gate').remove(); $('game').hidden = false; if (Sound && 
   }
 }
 if (q.has('adult')) { if (q.has('continue') && saveInfo(q.get('continue') || 'auto')) resume(q.get('continue') || 'auto'); else enter(); }
-window.__S = () => S; window.__G = { correct, openTablet, closeTablet, pages: () => pages, scene, saveTo, loadFrom };
+window.__S = () => S; window.__G = { correct, openTablet, closeTablet, msgs: () => msgs, intro: () => intro, scene, saveTo, loadFrom };
 requestAnimationFrame(tick);
 })();
