@@ -5,6 +5,7 @@
 //
 //   const D = Dialogue.create({ name, look, body }) · await D.line({ who, text, expr, react }, hold) · await D.choose(options, prompt, note) → option
 //   (note: a word to you, over the choices, that isn't theirs to say: that they're grounded, say; or an element: their drawing, held up)
+//   (opt.bare: the choices alone, without the cards: a decision of yours that follows no line of theirs)
 //   · D.io({ took }) (for Talk.play) · D.close() · await D.say(text, expr, who?) (a single line, then a tap)
 (function (root) {
 'use strict';
@@ -47,6 +48,7 @@ function create(who) {
       them.box.classList.add('listening'); me.box.style.display = '';
       reactT = setTimeout(() => face(step.react || 'concerned'), Math.min(700, 12 * (step.text || '').length));
     } else { them.box.classList.remove('listening'); me.box.style.display = 'none'; face(step.expr || who.expr); }
+    them.box.style.display = '';
     await type(c, pn(step.text) || '…');
     if (you) { clearTimeout(reactT); face(step.react || 'concerned'); }
     if (hold === 'choices') return;
@@ -54,8 +56,9 @@ function create(who) {
     await new Promise(r => { onTap = r; });
     c.next.style.visibility = 'hidden';
   }
-  function choose(options, prompt, note) {
-    if (prompt && prompt.trim()) { them.box.classList.remove('listening'); them.txt.textContent = pn(prompt); }
+  function choose(options, prompt, note, opt = {}) {
+    if (opt.bare) { them.box.style.display = 'none'; me.box.style.display = 'none'; }
+    else if (prompt && prompt.trim()) { them.box.classList.remove('listening'); them.txt.textContent = pn(prompt); }
     return new Promise(res => {
       choices.innerHTML = '';
       if (note) choices.appendChild(typeof note === 'string' ? el('div', 'note panel small', note) : note);

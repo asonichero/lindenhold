@@ -236,6 +236,8 @@ const T = {
     'XXXXXXXXXXXXX.',
   ],
   footS: ['xxx...', 'xxxxx.', 'xxxxxx', 'XXXXXX'],
+  // (a skirt, standing in profile: from the waist, flaring a little to the hem)
+  skirtP: ['xxxxxxxxxX', 'xxxxxxxxxX', 'xxxxxxxxxxX', 'xxxxxxxxxxX', 'xxxxxxxxxxxX', 'XXXXXXXXXXXX'],
   // (sitting on the floor, legs crossed)
   crossed: [
     '..xxxxxxxxxxxxx...',
@@ -466,7 +468,8 @@ function finish(C) {
 // ── A figure ──
 function draw(look, opts) {
   const o = opts || {}, L = lookOf(look), K = colours(L), m = o.body === 'm', back = o.facing === 'back', pose = o.pose || 'stand';
-  const side = o.facing === 'side' && pose === 'sit';
+  // (side on: sat, or standing in profile ('profile': facing the one they're with, across a desk, say, or held))
+  const profile = pose === 'profile', side = o.facing === 'side' && (pose === 'sit' || profile);
   const C = canvas(), f = (o.frame || 0) % 4;
   // (how far the top half's lowered: sitting on a chair, on the floor; and a bob as they walk)
   const sit = pose === 'sit', floor = pose === 'floor', walk = pose === 'walk' ? f : 0;
@@ -476,7 +479,8 @@ function draw(look, opts) {
   const torso = side ? (m ? T.torsoSM : T.torsoSF) : m ? T.torsoM : T.torsoF, tx = side ? 9 : 7, hem = 12;
   const Z = { armFar: 1, legFar: 2, hairBack: 0.5, legNear: 3, neck: 3.6, torso: 4, skirt: 5, armNear: 6, head: 7, face: 7.2, hair: 8 };
   // legs
-  if (side) sideLegs(C, K, bs, TORSO + hem + dy, Z);
+  if (side && profile) profileLegs(C, K, bs, Z);
+  else if (side) sideLegs(C, K, bs, TORSO + hem + dy, Z);
   else if (!sit && !floor) {
     const step = walk === 1 ? 1 : walk === 3 ? -1 : 0;
     const top = near => near ? K.bottoms : K.bottomsFar, split = bs === 'trousers' ? null : bs === 'shorts' ? 4 : 0;
@@ -509,7 +513,8 @@ function draw(look, opts) {
   const armTop = near => near ? K.top : K.topFar;
   const corner = back && o.arms && (pose === 'stand' || pose === 'walk');
   const working = o.arms && WORK_ARMS[o.arms] && !side && pose !== 'walk' && pose !== 'sit';
-  if (side) sideArm(C, K, longSleeve, TORSO + dy, Z.armNear);
+  if (side && profile) profileArms(C, K, longSleeve, o.arms === 'hold', Z);
+  else if (side) sideArm(C, K, longSleeve, TORSO + dy, Z.armNear);
   else if (working) workArms(C, K, longSleeve, o.arms, dy, f, back);
   else if (corner) cornerArms(C, K, longSleeve, o.arms, dy, f);
   else {
@@ -520,7 +525,8 @@ function draw(look, opts) {
   // no line and meets the top with one (the hem)
   stamp(C, torso, tx, TORSO + dy, Z.torso, K.top, { split: hem, R2: K.bottoms, Z2: Z.legNear + 0.4 });
   const bared = back && o.bare != null && o.bare !== false && !sit && !floor && !side;
-  if (bs === 'skirt' && side) stamp(C, T.skirtS, 8, TORSO + hem - 1 + dy, Z.skirt, K.bottoms);
+  if (bs === 'skirt' && side && profile) stamp(C, T.skirtP, 9, TORSO + hem, Z.skirt, K.bottoms);
+  else if (bs === 'skirt' && side) stamp(C, T.skirtS, 8, TORSO + hem - 1 + dy, Z.skirt, K.bottoms);
   else if (bs === 'skirt' && !floor && !bared) stamp(C, T.skirt, 7, TORSO + hem + dy, Z.skirt, K.bottoms);
   if (bared) bare(C, K, bs, +o.bare || 0, dy, Z);
   // neck, head, face
@@ -539,7 +545,7 @@ function draw(look, opts) {
   let data = finish(C);
   if (o.flip) data = mirror(data);
   if (!m) return { w: W, h: H, data, ax: o.flip ? W - AX : AX, ay: AY };
-  const rows = side ? LONGER_SIDE : LONGER[pose] || LONGER.stand;
+  const rows = side && !profile ? LONGER_SIDE : LONGER[pose] || LONGER.stand;
   return { w: W, h: H + rows.length, data: longer(data, rows), ax: o.flip ? W - AX : AX, ay: AY + rows.length };
 }
 // In the corner, from behind. (a limb: a segment so many pixels wide, lit, with its shade along the side away from the light)
@@ -635,6 +641,39 @@ function sideLegs(C, K, bs, hy, Z) {
     stamp(C, T.shin, 20 + x, sy, Zl + 0.1, shinR(near));
     for (let y = sy + T.shin.length; y < FEET; y++) { C.put(21 + x, y, Zl + 0.1, shinR(near), 'b'); C.put(22 + x, y, Zl + 0.1, shinR(near), 'd'); }
     stamp(C, T.footS, 20 + x, FEET, Zl + 0.2, near ? K.shoes : K.shoesFar);
+  }
+}
+// Standing in profile, facing right: the far leg a pixel behind the near one, both under the hips, the feet pointing the way they face.
+function profileLegs(C, K, bs, Z) {
+  for (const near of [false, true]) {
+    const x = near ? 11 : 10, Zl = near ? Z.legNear : Z.legFar, R = near ? K.bottoms : K.bottomsFar, skin = near ? K.skin : K.skinFar;
+    if (bs === 'trousers') stamp(C, T.leg, x, LEGS, Zl, R);
+    else stamp(C, T.leg, x, LEGS, Zl, R, { split: bs === 'shorts' ? 4 : 0, R2: skin, Z2: Zl - 0.1 });
+    stamp(C, T.footS, x + 1, FEET, Zl + 0.2, near ? K.shoes : K.shoesFar);
+    if (bs === 'trousers') for (let c = 1; c < 4; c++) C.put(x + c, FEET - 1, Zl + 0.1, R, 'd');
+  }
+}
+// (their arms, in profile: hanging, the near one over the body and the far one just showing behind; or held, both reaching forward round the
+// one they're holding, the far one a little higher. The sleeve to above the elbow, or to the wrist; the hands bare)
+function profileArms(C, K, longSleeve, hold, Z) {
+  const y = TORSO;
+  const arm = (pts, Za, near) => {
+    const top = near ? K.top : K.topFar, skin = near ? K.skin : K.skinFar;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t, along = i + t;   // (0 the shoulder, 1 the elbow, 2 the hand)
+        const sleeve = longSleeve ? along < 1.8 : along < 0.7;
+        limb(C, px, py, px, py, 3, Za - (sleeve ? 0 : 0.1), sleeve ? top : skin);
+      }
+    }
+  };
+  if (hold) {
+    arm([[13, y + 2], [18, y + 6], [23, y + 4]], Z.armFar, false);
+    arm([[14, y + 3], [19, y + 8], [24, y + 6]], Z.armNear, true);
+  } else {
+    arm([[12, y + 2], [12, y + 8], [13, y + 14]], Z.armFar, false);
+    arm([[14, y + 2], [14, y + 8], [15, y + 14]], Z.armNear, true);
   }
 }
 // (the near arm, side on: from the shoulder down to the elbow, then the forearm forward, the hand resting in front of them; a sleeve to above

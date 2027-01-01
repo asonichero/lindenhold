@@ -152,8 +152,11 @@ const SUITE_SEAT = Object.assign(L('study', 5.15, 2.5), { room: 'study', pose: '
 // where you stand to hold them; behind the desk, the way round to their chair)
 const STUDY = {
   door: Object.assign(L('study', 0.4, 3.5), { room: 'study' }),
-  front: Object.assign(L('study', 6.0, 3.9), { room: 'study', pose: 'stand', facing: 'back', study: true }),
-  hold: Object.assign(L('study', 6.0, 3.6), { room: 'study', pose: 'stand', facing: 'front', arms: 'hold' }),
+  // (after a correction: across the desk from you, beside their chair, in profile, facing you)
+  front: Object.assign(L('study', 5.3, 3.0), { room: 'study', pose: 'profile', facing: 'right', study: true }),
+  // (held: at the near side of the desk, the two of you in profile, facing each other; they, then you)
+  holdG: Object.assign(L('study', 5.8, 3.85), { room: 'study', pose: 'profile', facing: 'right', study: true }),
+  hold: Object.assign(L('study', 6.2, 3.85), { room: 'study', pose: 'profile', facing: 'left', arms: 'hold' }),
   behind: Object.assign(L('study', 6.0, 1.0), { room: 'study' }),
 };
 const BED = Object.assign(L('bedroom', 5.2, 1.0), { room: 'bedroom', pose: 'lie' });

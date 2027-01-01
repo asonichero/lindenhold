@@ -65,7 +65,7 @@ function gait(key, e) {
 function stance(key, e, moving, pose, facing, arms) {
   const G = gait(key, e);
   if (moving || performance.now() - (G.t || 0) < 160) return { pose: 'walk', facing: G.dir === 'up' ? 'back' : 'front', flip: G.hx < 0, frame: Math.floor(G.d / 0.14) % 4 };
-  if (facing === 'left' || facing === 'right') return { pose, facing: pose === 'sit' ? 'side' : 'front', flip: facing === 'left', frame: 0, arms };
+  if (facing === 'left' || facing === 'right') return { pose, facing: pose === 'sit' || pose === 'profile' ? 'side' : 'front', flip: facing === 'left', frame: 0, arms };
   return { pose, facing: facing || 'front', flip: G.hx < 0, frame: 0, arms };
 }
 // (where they come in the drawing order: by where they stand; sat or lying, after what they're on; climbing, after the flight)
@@ -192,7 +192,7 @@ function draw() {
   const K = S.cook; if (!K.away && sees(P, K)) people.push({ at: atOf(K, !(K.path && K.path.length) && restOn(K) ? restOn(K).pose : null), f: () => drawStaff(COOK_LOOK, 'f', K, K.who === 'relief' ? 'Relief cook' : 'Cook', '#e8d8a0') });
   const St = S.steward; if (sees(P, St)) people.push({ at: atOf(St, St.asleep ? 'lie' : !(St.path && St.path.length) && restOn(St) ? restOn(St).pose : null), f: () => drawStaff(NIGHT_STEWARD_LOOK, 'f', St, St.on ? 'Night Steward' + (St.asleep ? ' (asleep)' : '') : 'Night Steward (off)', '#9ab0e8', St.asleep ? 'lie' : null) });
   if (S.deputy.on && sees(P, S.deputy)) people.push({ at: atOf(S.deputy, S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null), f: () => drawStaff(DEPUTY_LOOK, 'm', S.deputy, 'Deputy', '#d8a0c0', S.deputy.room === 'study' && !S.deputy.path.length ? 'sit' : null, 'left') });
-  if (P.who === 'warden') { const pp = v.player.pose, pose = pp.pose === 'lie' || pp.pose === 'sit' ? pp.pose : 'stand'; people.push({ at: atOf(P, P.path.length ? null : pose), f: () => {
+  if (P.who === 'warden') { const pp = v.player.pose, pose = pp.pose === 'lie' || pp.pose === 'sit' || pp.pose === 'profile' ? pp.pose : 'stand'; people.push({ at: atOf(P, P.path.length ? null : pose), f: () => {
     const { px, py } = figure(WARDEN_LOOK, 'm', P, stance('warden', P, P.path.length > 0, pose, pp.facing, pp.arms));
     ctx.strokeStyle = '#e8b84a'; ctx.beginPath(); ctx.ellipse(px, py, 11, 4, 0, 0, 7); ctx.stroke();
   } }); }
@@ -668,14 +668,17 @@ function talkRun(v) {
   if (convo.n === t.n || convo.running) return;
   const c = convo; c.n = t.n; c.running = true;
   (async () => {
-    const lines = (c.echo ? [{ who: 'you', text: c.echo }] : []).concat(t.lines); c.echo = null;
+    // (the induction, once their term's settled: the choices alone. Your "four weeks it is" isn't played; their answer, if you
+    // suggested otherwise, is, and then the cards go)
+    const bare = !t.done && t.choices.some(o => /^i\d$/.test(o.k));
+    const lines = (c.echo && !(bare && !t.lines.length) ? [{ who: 'you', text: c.echo }] : []).concat(t.lines); c.echo = null;
     for (let i = 0; i < lines.length; i++) {
-      const l = lines[i], lastHold = i === lines.length - 1 && !t.done ? 'choices' : 'click';
+      const l = lines[i], lastHold = i === lines.length - 1 && !t.done && !bare ? 'choices' : 'click';
       await c.D.line({ who: l.who === 'you' ? 'you' : 'sub', text: l.text, expr: l.expr }, lastHold);
       if (convo !== c) return;
     }
     if (t.done) { if (!lines.length) await c.D.say('…'); c.running = false; if (convo === c) A.say('end'); return; }
-    const o = await c.D.choose(t.choices, null, t.prompt);
+    const o = await c.D.choose(t.choices, null, bare ? null : t.prompt, { bare });
     if (convo !== c) return;
     c.echo = o.act ? null : o.label; c.running = false; A.say(o.k);
   })();

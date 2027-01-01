@@ -535,7 +535,7 @@ function aftercare(S, g, kinds) {
   if (job.hold) {
     job.until = null; job.holdSecs = AFTER.held.mins * M * (g.stats.resentment < 0.3 ? 1.25 : 0.8);
     const w = Object.assign({}, House.STUDY.hold); S.player.path = House.route(S.player, w); S.player.goal = w;
-    if (g.room !== 'study') job.holdSecs = 0;
+    if (g.room === 'study') walkTo(g, Object.assign({}, House.STUDY.holdG)); else job.holdSecs = 0;   // (they come round to meet you)
   } else job.until = S.t;
   log(S, 'after', `${g.name}: ${kinds.length ? kinds.map(k => AFTER[k].label.toLowerCase()).join(', ') : 'no aftercare'}.`, { id: g.id });
 }
@@ -623,7 +623,7 @@ function studyStep(S, r) {
   if (g.enter && !P.path.length) comeIn(S, g);
   if (B.kind === 'after' && B.hold && !B.holding && !P.path.length && !g.path.length) {
     B.holding = true; B.until = S.t + B.holdSecs;
-    g.goal = Object.assign({}, House.STUDY.front, { arms: 'hold' });
+    g.goal = Object.assign({}, House.STUDY.holdG, { arms: 'hold' });
   }
   if (B.kind === 'after' && B.thanks && !S.human) finishAfter(S, g, B, r);
 }
@@ -661,7 +661,7 @@ function finishJob(S, r) {
   if (job.kind === 'hearing') { P.busy = { id: job.id, kind: 'decide', start: S.t, until: null, account: job.account }; return; }
   if (job.kind === 'word') { P.busy = null; if (g) { finishSanction(S, g, r); } return; }
   if (job.kind === 'after') {
-    if (job.hold && !job.thanks && g) { job.thanks = true; job.until = null; g.goal = Object.assign({}, House.STUDY.front); return; }   // (they let go: and thank you)
+    if (job.hold && !job.thanks && g) { job.thanks = true; job.until = null; g.goal = Object.assign({}, House.STUDY.holdG); return; }   // (they let go: and thank you)
     finishAfter(S, g, job, r); return;
   }
   end(S, g, null);
