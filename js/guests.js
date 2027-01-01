@@ -45,13 +45,15 @@ function generate(rng, o = {}) {
   if (rng.chance(0.85)) implements_.push('hairbrush');
   if (rng.chance(0.55)) implements_.push('paddle');
   if (rng.chance(0.35)) implements_.push('belt');
-  const accord = { witnessed: rng.chance(0.85), bracelet: true, implements: implements_, bare: rng.chance(0.6), held: rng.chance(0.7), word: 'Red' };
+  // (the draw that once set a clothing limit is still made, so a seeded house is the same house: every spanking now starts clothed)
+  const witnessed = rng.chance(0.85); rng.chance(0.6);
+  const accord = { witnessed, bracelet: true, implements: implements_, held: rng.chance(0.7), word: 'Red' };
   const style = { sloucher: 'repetition', restless: 'overt', overachiever: 'control', ringleader: 'overt', sneak: 'charm', mouthy: 'overt', eager: 'control' }[trait];
   const name = rng.pick(FIRST[body]);
   const look = { skin: rng.pick(SKIN), hair: rng.pick(HAIR), eyes: rng.pick(EYES), hairStyle: rng.pick(body === 'f' ? ['long', 'bob', 'ponytail', 'short'] : ['short', 'short', 'bob']),
     top: rng.pick(TOPS), bottoms: rng.pick(BOTTOMS), shoes: '#5a4a42', topStyle: rng.pick(['tee', 'long']), bottomsStyle: body === 'f' && rng.chance(0.4) ? 'skirt' : 'trousers' };
   const profile = Engine.Sub.create({ name, age, pronouns, body, style, reasons: [stream === 'elective' ? rng.pick(['guilt', 'habits', 'behaviour', 'release']) : 'behaviour'],
-    limits: { consequences: ['warning', 'lines', 'corner', 'privileges', 'spanking'], implements: implements_.filter(k => k !== 'hand'), bare: accord.bare },
+    limits: { consequences: ['warning', 'lines', 'corner', 'privileges', 'spanking'], implements: implements_.filter(k => k !== 'hand') },
     pain: { tolerance: rng.range(0.25, 0.8), resilience: rng.range(0.25, 0.8) }, look }, rng);
   const g = { id: o.id || 'g' + rng.int(1e5, 1e6), name, surname: rng.pick(LAST), age, body, pronouns, stream, trait, habits, stats, accord, look, profile, friends: [] };
   g.temper = temper(g);

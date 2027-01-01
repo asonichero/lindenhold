@@ -1785,7 +1785,7 @@ const TOPICS = {
         if (k === 'strict') { nudge(g, 'certainty', 0.06); nudge(g, 'trust', -0.03); if (g.stats.trust < 0.45) nudge(g, 'resentment', 0.03); }
         const t = I.tone[k], reply = r.pick(t[Talk.tier(g)] || t.wary);
         const A = g.accord, imps = A.implements.map(x => x === 'hand' ? 'the hand' : 'the ' + x), list = imps.length > 1 ? imps.slice(0, -1).join(', ') + ' and ' + imps[imps.length - 1] : imps[0];
-        const limits = `It allows ${list}; ${A.bare ? 'bare, when it\'s a spanking' : 'over your underwear, never bare'}; ${A.witnessed ? 'where others can see, if that\'s where it happens' : 'always in private'}${A.held ? '; and being held after, if you want it' : ''}.`;
+        const limits = `It allows ${list}; ${A.witnessed ? 'where others can see, if that\'s where it happens' : 'always in private'}${A.held ? '; and being held after, if you want it' : ''}.`;
         const ac = g.stats.defiance >= 0.55 ? I.accord.dhi : I.accord[Talk.lv(g.stats.trust, 0.45, 0.6)], line = r.pick(ac);
         note(g, S, line);
         return node(S, conv, [you(t.you), them(g, reply, exprOf(g)), you(Talk.fill(I.accord.you, { limits })), them(g, line, exprOf(g))],

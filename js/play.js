@@ -18,7 +18,7 @@ const rank = k => RANK[k] == null ? 0 : RANK[k];
 function play(guest, b, rng, o = {}) {
   const target = o.aim != null ? o.aim : mid(b);
   const c = Correction.create({ profile: guest.profile, rel: Guests.rel(guest), position: 'otk', implement: 'hand',
-    clothes: { top: 'down', bottoms: guest.accord.bare ? 'down' : 'up', under: guest.accord.bare ? 'down' : 'up' }, rng: Rng.create(rng.int(1, 1e9)) });
+    clothes: { top: 'down', bottoms: 'up', under: 'up' }, rng: Rng.create(rng.int(1, 1e9)) });
   let s = 1, pace = 1, best = 0, sinceRise = 0, t = 0, ended = null;
   const firmest = guest.profile.limits.implements.slice().sort((a, z) => rank(z) - rank(a));
   c.set({ strength: s, pace });

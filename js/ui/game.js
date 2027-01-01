@@ -550,7 +550,7 @@ function guestFile(id) {
   if (g.notes && g.notes.length) h += `<p><b>At intake they said:</b></p>${g.notes.slice(0, 5).map(n => `<p class="say">“${esc(n.text)}”</p>`).join('')}`;
   h += `<p><b>Owes:</b> ${owed ? g.owed.map(o => `${esc(C.BREACHES[o.key].label)} (${Engine.BANDS[o.band].label}, ${esc(o.how)})`).join('; ') : 'nothing'}</p>`;
   h += `<p><b>Habits:</b> ${Object.entries(g.habits).map(([k, x]) => `${esc(k)} ${word(x)}`).join(', ')}</p>`;
-  h += `<p><b>Accord:</b> ${g.accord.witnessed ? 'may be witnessed' : 'private only'}; ${g.accord.held ? 'may be held after' : 'not held'}; ${g.accord.implements.map(esc).join(', ')}; ${g.accord.bare ? 'bare' : 'not bare'}. Their word: <b>${esc(g.accord.word)}</b>.</p>`;
+  h += `<p><b>Accord:</b> ${g.accord.witnessed ? 'may be witnessed' : 'private only'}; ${g.accord.held ? 'may be held after' : 'not held'}; ${g.accord.implements.map(esc).join(', ')}. Their word: <b>${esc(g.accord.word)}</b>.</p>`;
   const un = g.log.filter(b => !b.seen).length; if (un) h += `<p><button class="btn mini" data-check="${g.id}">Check the bracelet log (${un})</button></p>`;
   if (free) {
     h += `<h3>See me at…</h3><div class="row">${Sim.slotsFor(S).filter(t => t > tod + 300).map(t => `<button class="btn mini" data-appt="${t}">${Sim.hhmm(t)}</button>`).join('')}<button class="btn mini" data-tonight ${S.ledger.includes(g.id) ? 'disabled' : ''}>Tonight</button></div>`;
@@ -724,7 +724,7 @@ function scene(g) {
   const setting = { floor: { boards: 'boards', flags: 'flags', tiles: 'flags', grass: 'grass', gravel: 'earth', earth: 'earth', woods: 'grass' }[floorOf(room)], seat: SEAT(st && st.otk), over: st && st.over ? (/desk/i.test(st.over) ? 'desk' : 'table') : null };
   Spank.open({ look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, profile: g.profile, rel: Guests.rel(g), marks: {},
     rng: Engine.Rng.create((S.t * 31 + 7) >>> 0), name: g.name, word: 'Red', scale: 1, hideMarks: false, still: false, setting,
-    clothes: { top: 'down', bottoms: g.accord.bare ? 'down' : 'up', under: g.accord.bare ? 'down' : 'up' },
+    clothes: { top: 'down', bottoms: 'up', under: 'up' },   // (always clothed to begin with)
     voice: Talk ? { you: k => Talk.SCENE.you[k] || null, react: k => Talk.SCENE.you[k] ? Talk.say(Talk.SCENE.react, g, ur) : null } : { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12],
     aim: Object.assign({}, Engine.BANDS[c.band]), overLabel: st && st.over || undefined, otkOnly: !!(st && !st.over), position: st && st.place === 'over' && st.over ? 'arm' : 'otk' }).then(res => {
     live = null;

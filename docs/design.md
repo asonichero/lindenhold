@@ -81,7 +81,7 @@ An **intake** is a conversation across your desk (`js/talk.js`, `INTAKE`):
 
 1. **Their first words, and your tone.** Warm (trust, a little less certainty), firm (certainty) or strict (more
    certainty, less trust, and resentment from the wary).
-2. **The Accord**, read back: what it allows (implements, bare or not, private or witnessed, held after) and **Red**,
+2. **The Accord**, read back: what it allows (implements, private or witnessed, held after) and **Red**,
    which stops everything, at once, and is never held against them. Going through it properly reassures the wary.
 3. **Why they're here**, in their words: an elective's reason (guilt, habits, behaviour, a reset); a referred guest's
    sanction, and how they feel about it.

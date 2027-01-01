@@ -247,7 +247,7 @@ function panel() {
       <tr><td>Thinks they'll be caught</td><td>${pct(g.risk)}% (catch rate learned: ${pct(g.certainty)}%)</td></tr>
       <tr><td>Patience</td><td>${Math.round(Sim.patience(g, S) / 60)} min (temper ${g.temper.toFixed(2)})</td></tr>
       <tr><td>Habits</td><td>${Object.entries(g.habits).map(([k, x]) => `${k} ${pct(x)}`).join(', ')}</td></tr>
-      <tr><td>Accord</td><td>${g.accord.witnessed ? 'witnessed' : 'private only'}; ${g.accord.held ? 'held after' : 'not held'}; bracelet; ${g.accord.implements.join(', ')}; ${g.accord.bare ? 'bare' : 'not bare'}; word: ${g.accord.word}</td></tr></table>`;
+      <tr><td>Accord</td><td>${g.accord.witnessed ? 'witnessed' : 'private only'}; ${g.accord.held ? 'held after' : 'not held'}; bracelet; ${g.accord.implements.join(', ')}; word: ${g.accord.word}</td></tr></table>`;
   } else { $('selh').textContent = 'Guest'; $('sel').innerHTML = '<i>Click a guest.</i>'; }
   $('log').innerHTML = S.log.slice(-40).reverse().map(l => `<div class="${l.kind}">${Sim.hhmm(l.t)} ${esc(l.text)}</div>`).join('');
   for (const b of document.querySelectorAll('[data-serve]')) b.onclick = () => serve(b.dataset.serve);
@@ -301,7 +301,7 @@ function scene(g) {
   const c = S.player.busy.c, st = Sim.view(S).player.station;
   Spank.open({ look: Engine.Sub.create({ name: g.name, age: g.age, look: g.look }).look, body: g.body, profile: g.profile, rel: Guests.rel(g), marks: {},
     rng: Engine.Rng.create((S.t * 31 + 7) >>> 0), name: g.name, word: 'Red', scale: 1, hideMarks: false, still: false,
-    clothes: { top: 'down', bottoms: g.accord.bare ? 'down' : 'up', under: g.accord.bare ? 'down' : 'up' },
+    clothes: { top: 'down', bottoms: 'up', under: 'up' },
     voice: { react: () => null, you: () => null }, say: () => null, strokes: [4, 30, 12],
     aim: Object.assign({}, Engine.BANDS[c.band]),
     overLabel: st && st.over || undefined, otkOnly: !!(st && !st.over) }).then(res => {
